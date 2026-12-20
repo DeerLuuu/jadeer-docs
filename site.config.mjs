@@ -11,7 +11,7 @@ export const site = {
   title: "Jadeer 官方文档",
   tagline: "纯 native VM + 自举固定点",
   description:
-    "Jadeer 官方中文文档：纯 native VM + 自举固定点、语言子集、标准库、原生工具链与路线图；无 Rust 实现。",
+    "Jadeer 官方中文文档：纯 native VM + 自举固定点、语言子集、标准库、原生工具链与路线图。",
   version: "0.9.0-dev",
   statusLabel: "纯 native VM · 自举固定点",
   updated: "2026-12-21"

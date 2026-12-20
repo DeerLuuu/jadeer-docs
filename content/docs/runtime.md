@@ -6,7 +6,7 @@ order: 2
 updated: 2026-12-21
 ---
 
-`runtime/` 不是本公开仓库的组成部分——Jadeer 公开仓库没有 Rust 参考实现。这里的“运行时”指两件事：用 Jadeer 自己编写的**自举编译器**（`compiler/src/`）把 `.jde` 变为 `.jbc` v2，以及 C11 原生运行时（`runtime-native/`）加载并执行这些镜像。本页跟随一次编译，从源码走到 native VM。
+`runtime/` 不是本公开仓库的组成部分。这里的“运行时”指两件事：用 Jadeer 自己编写的**自举编译器**（`compiler/src/`）把 `.jde` 变为 `.jbc` v2，以及 C11 原生运行时（`runtime-native/`）加载并执行这些镜像。本页跟随一次编译，从源码走到 native VM。
 
 ## 总览
 
@@ -68,4 +68,4 @@ updated: 2026-12-21
 
 `compiler/src` 的源码是 `.jde`；仓库自带的 `stage1.jbc` 由 `jadeer-vm` 执行，输入 `compiler/src/main.jde --emit-jbc ... --sema-root compiler/src` 后生成 `stage2.jbc`；对 `stage2.jbc` 重复同样的命令生成 `stage3.jbc`。两级镜像均为 585,048 字节、SHA-256 相同。完整流水线与限制见[自举编译器](/docs/selfhost-compiler/)。
 
-公开仓库没有 Rust 源码、Rust 前端或 Rust 解释器；文中所有编译、链接、执行与校验步骤都发生在 Jadeer 自写前端 + C11 native VM 上。
+文中所有编译、链接、执行与校验步骤都发生在 Jadeer 自写前端 + C11 native VM 上。

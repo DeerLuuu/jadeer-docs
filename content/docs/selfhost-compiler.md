@@ -7,11 +7,11 @@ navKey: selfhost
 updated: 2026-12-21
 ---
 
-`compiler/src/` 是用 **Jadeer 自己编写**的编译器前端与字节码发射器。它不依赖 Rust 或任何其他语言实现：**仓库附带的 `stage1.jbc` 是一个可直接由 `jadeer-vm` 执行的镜像**，运行它即可编译用户程序、编译整个 `compiler/src` 项目，并生成下一代镜像。
+`compiler/src/` 是用 **Jadeer 自己编写**的编译器前端与字节码发射器。它不依赖其他语言实现：**仓库附带的 `stage1.jbc` 是一个可直接由 `jadeer-vm` 执行的镜像**，运行它即可编译用户程序、编译整个 `compiler/src` 项目，并生成下一代镜像。
 
 :::status 纯 native 自举固定点已达成 · 2026-12-21
 - **固定点**：`stage1.jbc`、`stage2.jbc`、`stage3.jbc` 均为 **585,048 字节**，SHA-256 均为 `d8222570327e0a8d423c9a303336b57b1c2fc8863a9f6e63a2f6116ffa9ef1c3`；`build/selfhost/fixpoint.txt` 记录 `fixed_point: TRUE`。
-- **无需 Rust**：从编译 hello、跨模块项目到重新生成 stage2/stage3，全程只需要 C11 构建的 `jadeer-vm` 与仓库自带的种子；公开仓库没有 Rust 实现、Rust CLI 或 Cargo 构建步骤。
+- **纯 native**：从编译 hello、跨模块项目到重新生成 stage2/stage3，全程只需要 C11 构建的 `jadeer-vm` 与仓库自带的种子；公开仓库的所有编译与测试步骤都由 native 工具与自举种子完成。
 - **边界**：自举成功不等于语言功能完整；公开自举编译器覆盖固定语言子集，泛型、interface/trait、异常、`match`/`with`、async 等尚未纳入。
 :::
 
@@ -42,7 +42,7 @@ stage2.jbc（585,048 B）── 编译 compiler/src ──▶ stage3.jbc（585,0
 stage2 == stage3 逐字节一致，fixed_point: TRUE
 ```
 
-`jadeer-vm` 运行上一代自举编译器来编译 `compiler/src/main.jde`：`stage1` 生成 `stage2`，`stage2` 再生成 `stage3`。并不存在“Rust stage0”步骤；仓库附带的三个种子本身就是自举镜像，`jadeer-vm` 可以直接消费。`build/selfhost/fixpoint.txt` 记录：
+`jadeer-vm` 运行上一代自举编译器来编译 `compiler/src/main.jde`：`stage1` 生成 `stage2`，`stage2` 再生成 `stage3`。仓库附带的三个种子本身就是自举镜像，`jadeer-vm` 可以直接消费。`build/selfhost/fixpoint.txt` 记录：
 
 ```text
 stage2.jbc bytes: 585048
@@ -157,7 +157,7 @@ Get-FileHash .\stage2-rebuilt.jbc,.\stage3-rebuilt.jbc -Algorithm SHA256
 | 尚未覆盖 | 泛型、`interface`/`implements`/`trait`/`abstract`、`static` 成员、类内 `const`、`super`（含 `super._init`）、`match`、`try/except/finally`、`raise`、`with`、`await`/async、`Callable`、闭包、默认参数、varargs、`out`、关键字实参与展开实参 |
 | 明确拒绝 | 字段没有初始化器、派生类覆写基类构造器、派生字段遮蔽继承字段、`print(float)`、超出边界的 `is`/`as`、三参 `range` 等会被 Sema 或 emitter 拒绝且不写 `.jbc` |
 
-自举固定点只证明“当前编译器能稳定编译自身”，不证明它已覆盖完整语言设计。公开仓库没有 Rust 参考实现可作 oracle；语言能力边界以本页、[语言概览](/docs/language-overview/)与公开 README 为准。
+自举固定点只证明“当前编译器能稳定编译自身”，不证明它已覆盖完整语言设计。语言能力边界以本页、[语言概览](/docs/language-overview/)与公开 README 为准。
 
 ## Fixtures 与验证基线（2026-12-21）
 
@@ -182,7 +182,7 @@ cmake --build build --config Release --target jadeer-vm jadeer-jbc
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-全部目标与测试的独立构建方式见公开 README；`runtime-native/` 不含 `.jde` 前端，自举编译器在 `compiler/src/`。公开仓库没有 Rust 源码、Rust 构建目标或 Rust 测试步骤，文档站也不再以 Rust 实现作为功能基线。
+全部目标与测试的独立构建方式见公开 README；`runtime-native/` 不含 `.jde` 前端，自举编译器在 `compiler/src/`。文档站只以这套 native 实现与自举固定点为功能基线。
 
 ## 下一阶段：语言可用性收口
 

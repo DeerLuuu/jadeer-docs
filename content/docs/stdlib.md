@@ -6,7 +6,7 @@ order: 9
 updated: 2026-12-21
 ---
 
-公开 Jadeer 仓库的标准库刻意保持很小：当前自举编译器只把 **`std.fs`、`std.env.args`、`std.text`、`std.num`、`std.bytes`** 的下列函数映射到 C11 native 运行时的 Host Builtins。没有 Rust 标准库或 Rust oracle；`std.async`、`std.io`、`std.math`、`std.time`、`std.random`、`std.net`、`std.http` 等命名空间在当前公开发布中不可用。
+公开 Jadeer 仓库的标准库刻意保持很小：当前自举编译器只把 **`std.fs`、`std.env.args`、`std.text`、`std.num`、`std.bytes`** 的下列函数映射到 C11 native 运行时的 Host Builtins。`std.async`、`std.io`、`std.math`、`std.time`、`std.random`、`std.net`、`std.http` 等命名空间在当前公开发布中不可用。
 
 这些模块是**合成的标准模块**：不要求磁盘上存在 `std/fs.jde`、`std/bytes.jde` 等文件。当前只支持显式 `from std.<module> import <name>`（可加 `as` 别名）；`import std.bytes`、通配符导入与子路径导入仍不支持。
 

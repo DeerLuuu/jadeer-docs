@@ -1,12 +1,12 @@
 ---
 title: 项目结构
-description: 看懂公开 Jadeer 仓库的目录：Jadeer 自写编译器、C11 原生运行时、固定点种子与 fixtures；仓库不包含 Rust 实现。
+description: 看懂公开 Jadeer 仓库的目录：Jadeer 自写编译器、C11 原生运行时、固定点种子与 fixtures，全部基于纯 native VM 与自举固定点。
 section: 入门
 order: 2
 updated: 2026-12-21
 ---
 
-Jadeer 公开仓库 `DeerLuuu/jadeer` 是一套**纯 native VM + 自举固定点**发布：用 Jadeer 自己编写的编译器源码、C11 原生运行时与工具、三级自举种子和 fixtures。**仓库不包含 Rust 实现、`runtime/` Rust crate、Rust CLI、Cargo 测试或 VS Code 工具包**；这些不在公开发布范围内。这个文档站是独立的 `DeerLuuu/jadeer-docs` 仓库，也不在 Jadeer 主仓库中。
+Jadeer 公开仓库 `DeerLuuu/jadeer` 是一套**纯 native VM + 自举固定点**发布：用 Jadeer 自己编写的编译器源码、C11 原生运行时与工具、三级自举种子和 fixtures。仓库不包含其他语言实现、`runtime/` 目录、额外 CLI 或 VS Code 工具包。这个文档站是独立的 `DeerLuuu/jadeer-docs` 仓库，也不在 Jadeer 主仓库中。
 
 ## 顶层目录
 
@@ -39,7 +39,7 @@ Lexer → Parser/AST → Sema → HIR/lower → ProjectLinker → bytecode emitt
 原生 GC / VM / 容器 / 对象 / Host Builtins → 程序输出
 ```
 
-仓库附带的 `stage1.jbc` 是可直接执行的编译器种子。`jadeer-vm` 运行它编译 `compiler/src/main.jde`（带 `--sema-root compiler/src`）得到下一代镜像；连续两代逐字节相同即固定点。**不存在 Rust stage0 或 Rust 语义 oracle 步骤**。详见[自举编译器](/docs/selfhost-compiler/)。
+仓库附带的 `stage1.jbc` 是可直接执行的编译器种子。`jadeer-vm` 运行它编译 `compiler/src/main.jde`（带 `--sema-root compiler/src`）得到下一代镜像；连续两代逐字节相同即固定点。固定点完全由自举编译器和 native VM 产生。详见[自举编译器](/docs/selfhost-compiler/)。
 
 ## 三块核心
 
@@ -72,7 +72,7 @@ cmake --build build --config Release --target jadeer-vm jadeer-jbc
 .\build\Release\jadeer-vm.exe .\hello.jbc
 ```
 
-不需要 Rust / Cargo。完整命令、参数与固定点复现见[快速开始](/docs/getting-started/)与[自举编译器](/docs/selfhost-compiler/)。
+完整命令、参数与固定点复现见[快速开始](/docs/getting-started/)与[自举编译器](/docs/selfhost-compiler/)。
 
 ## 文档与事实来源
 

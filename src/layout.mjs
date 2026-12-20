@@ -109,7 +109,7 @@ export function renderFooter({ compact = false, home = false } = {}) {
       '<footer class="site-footer site-footer--compact">',
       '<div class="container site-footer__compact-inner">',
       `<a class="brand brand--footer" href="/">${logoMark({ size: 28 })}<span class="brand__text">${site.name}<span class="brand__sub">文档</span></span></a>`,
-      '<p class="site-footer__compact-note">Jadeer 官方中文文档 · 纯 native VM + 自举固定点 · 无 Rust 实现</p>',
+      '<p class="site-footer__compact-note">Jadeer 官方中文文档 · 纯 native VM + 自举固定点</p>',
       '<div class="site-footer__compact-links"><a href="/">首页</a><a href="/docs/">文档</a><a href="/docs/roadmap/">路线图</a></div>',
       "</div>",
       "</footer>"
@@ -152,7 +152,7 @@ export function renderFooter({ compact = false, home = false } = {}) {
     '<div class="container site-footer__grid">',
     '<div class="site-footer__brand">',
     `<a class="brand brand--footer" href="/">${logoMark({ size: 34 })}<span class="brand__text">${site.name}<span class="brand__sub">文档</span></span></a>`,
-    '<p>纯 native VM + 自举固定点：Jadeer 自写编译器、C11 运行时与可复现的 stage 种子；没有 Rust 实现。</p>',
+    '<p>纯 native VM + 自举固定点：Jadeer 自写编译器、C11 运行时与可复现的 stage 种子。</p>',
     `<span class="status-chip"><i></i>${escapeHtml(site.statusLabel)}</span>`,
     "</div>",
     ...columns.map(
@@ -164,7 +164,7 @@ export function renderFooter({ compact = false, home = false } = {}) {
     "</div>",
     '<div class="container site-footer__bottom">',
     "<span>© 2026 Jadeer Project · 官方中文文档</span>",
-    "<span>构建基线：2026-12-21 · 纯 native VM + 自举固定点 · 无 Rust 实现</span>",
+    "<span>构建基线：2026-12-21 · 纯 native VM + 自举固定点</span>",
     "</div>",
     "</footer>"
   ].join("");

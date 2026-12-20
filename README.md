@@ -2,7 +2,7 @@
 
 Jadeer 语言的中文官方文档网站，采用类似 Godot 文档的三栏式布局：固定顶栏、左侧章节导航、中间正文、右侧本页目录，并带有离线全文搜索、明暗主题、移动端抽屉目录、代码复制与示例切换。
 
-站点完全静态化，不引用外部 CDN、字体、脚本或图片，可部署到 GitHub Pages、本地或局域网。当前内容基线为 **2026-12-21**，只描述公开仓库实际存在的**纯 native VM + 自举固定点**版本：Jadeer 自写编译器、C11 原生运行时 / VM / 26 项 Host Builtins、`.jbc` v2 与三级自举种子。**公开仓库没有 Rust 实现**；文档不再引用 Rust 参考实现、Rust CLI、Cargo 测试或 VS Code 工具包作为当前能力。
+站点完全静态化，不引用外部 CDN、字体、脚本或图片，可部署到 GitHub Pages、本地或局域网。当前内容基线为 **2026-12-21**，只描述公开仓库实际存在的**纯 native VM + 自举固定点**版本：Jadeer 自写编译器、C11 原生运行时 / VM / 26 项 Host Builtins、`.jbc` v2 与三级自举种子。所有能力与验证均以这套 native 工具链为准。
 
 - **文档仓库**：<https://github.com/DeerLuuu/jadeer-docs>
 - **在线文档（GitHub Pages）**：<https://deerluuu.github.io/jadeer-docs/>
@@ -123,10 +123,10 @@ updated: 2026-12-21       # 可选
 
 ### 内容事实原则
 
-- 公开 Jadeer 仓库**没有 Rust 实现**：不得再写入 Rust 参考实现、`jadeer` Rust CLI、`cargo`/`rustc` 构建、Rust 测试数量或 Rust oracle 作为当前能力。
+- 公开 Jadeer 仓库是**纯 native VM + 自举固定点**：只描述 Jadeer 自写编译器、C11 runtime-native、固定点种子与 native 验证结果；不引入其他语言实现、CLI 或测试基线。
 - 语言示例必须使用当前自举编译器可编译、并在 native VM 上运行通过的子集；未实现特性必须明确写“未实现”。
 - 标准事实来源：公开主仓库 `README.md`、`compiler/src`、`compiler/fixtures`、`runtime-native/`、`build/selfhost/`，以及本地验证运行的 native 输出。
-- 示例验证必须经 `stage1.jbc` 在 `jadeer-vm` 上编译 → `jadeer-jbc validate` → `jadeer-vm` 运行；不调用 Rust CLI。
+- 示例验证必须经 `stage1.jbc` 在 `jadeer-vm` 上编译 → `jadeer-jbc validate` → `jadeer-vm` 运行，全程只用 native 工具。
 
 ### Markdown 扩展
 
@@ -148,12 +148,12 @@ npm run check
 
 ### 示例与工具链验证（纯 native，需要本地 Jadeer 克隆）
 
-示例验证需要一份本地公开 Jadeer 仓库构建物：`runtime-native` 的 `jadeer-vm` 与 `jadeer-jbc`、`build/selfhost/stage1.jbc` 与 `compiler/fixtures`。**不需要 Rust / Cargo**。脚本会探测 `$env:JADEER_ROOT`、父目录、同级 `jadeer/` 目录与当前目录；也可以显式设置：
+示例验证需要一份本地公开 Jadeer 仓库构建物：`runtime-native` 的 `jadeer-vm` 与 `jadeer-jbc`、`build/selfhost/stage1.jbc` 与 `compiler/fixtures`。脚本会探测 `$env:JADEER_ROOT`、父目录、同级 `jadeer/` 目录与当前目录；也可以显式设置：
 
 ```powershell
 $env:JADEER_ROOT = 'S:\jadeer'
 
-# 在 Jadeer 仓库构建 native 工具（不需要 Rust）
+# 在 Jadeer 仓库构建 native 工具
 cmake -S "$env:JADEER_ROOT\runtime-native" -B "$env:JADEER_ROOT\build" -G "Visual Studio 17 2022" -A x64
 cmake --build "$env:JADEER_ROOT\build" --config Release --target jadeer-vm jadeer-jbc
 
@@ -162,15 +162,15 @@ npm run verify
 npm run verify:toolchain
 ```
 
-- `npm run verify`：用自举 `stage1.jbc`（由 `jadeer-vm` 执行）编译 `examples/` 下每个示例 → `jadeer-jbc validate` → `jadeer-vm` 运行，逐字匹配输出。当前 **9 / 9** 通过，不调用 Rust。
-- `npm run verify:toolchain`：核对 `stage1.jbc`、`stage2.jbc`、`stage3.jbc` 均 585,048 B 且 SHA-256 相同；校验 `stage1.jbc` 合法；用 `stage1.jbc` + `jadeer-vm` 发射 `jbc_smoke`、`jbc_class_inherit`、`jbc_phase2_bytes`、`jbc_phase2_float_rounding` 四个 fixture 为 `.jbc` v2，`jadeer-jbc validate` 后由 `jadeer-vm` 执行并匹配 `add ok`、`inherit ok`、`std bytes ok`、`float rounding ok`。全程不调用 Rust。
+- `npm run verify`：用自举 `stage1.jbc`（由 `jadeer-vm` 执行）编译 `examples/` 下每个示例 → `jadeer-jbc validate` → `jadeer-vm` 运行，逐字匹配输出。当前 **9 / 9** 通过，全程只用 native 工具。
+- `npm run verify:toolchain`：核对 `stage1.jbc`、`stage2.jbc`、`stage3.jbc` 均 585,048 B 且 SHA-256 相同；校验 `stage1.jbc` 合法；用 `stage1.jbc` + `jadeer-vm` 发射 `jbc_smoke`、`jbc_class_inherit`、`jbc_phase2_bytes`、`jbc_phase2_float_rounding` 四个 fixture 为 `.jbc` v2，`jadeer-jbc validate` 后由 `jadeer-vm` 执行并匹配 `add ok`、`inherit ok`、`std bytes ok`、`float rounding ok`。全程只用 native 工具。
 
 ## 当前验证结果（2026-12-21 更新）
 
 - `npm run build`：21 个内容页面（首页 + 20 篇文档）与 1 个 404 页面构建成功，搜索索引 20 条。
 - `npm run check`：22 个 HTML 页面、1,333 个内部链接/资源全部解析成功；基路径 `/` 与 `/jadeer-docs/` 均通过。
-- `npm run verify`：**9 / 9** 示例由自举 stage1（native VM）编译、通过 `jadeer-jbc validate` 并匹配 `jadeer-vm` 输出，**未使用 Rust**。
-- `npm run verify:toolchain`：纯 native 固定点种子一致；4 个 fixture 的发射、校验与 native VM 输出全部匹配，**未使用 Rust**。
+- `npm run verify`：**9 / 9** 示例由自举 stage1（native VM）编译、通过 `jadeer-jbc validate` 并匹配 `jadeer-vm` 输出。
+- `npm run verify:toolchain`：纯 native 固定点种子一致；4 个 fixture 的发射、校验与 native VM 输出全部匹配。
 - 浏览器实测（2026-12-21，`/jadeer-docs/` 线上 Pages）：21 条路由 × 桌面/移动端全部返回 200、每页一个 `h1`、无横向溢出、无控制台/页面/请求错误；搜索、Tab、代码复制、主题记忆、移动端导航与侧栏跳转均通过。
 
 ## 部署说明

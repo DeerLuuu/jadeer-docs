@@ -14,8 +14,8 @@ const features = [
   },
   {
     icon: "cpu",
-    title: "纯 native VM 与 GC，没有 Rust 实现",
-    text: "公开仓库只包含 Jadeer 自写编译器、C11 运行时与固定点种子。编译、重新生成镜像与运行程序全程只要 jadeer-vm，不需要 Cargo 或 Rust CLI。",
+    title: "纯 native VM 与 GC",
+    text: "公开仓库只包含 Jadeer 自写编译器、C11 运行时与固定点种子。编译、重新生成镜像与运行程序全部由 jadeer-vm 与 C11 runtime-native 完成。",
     href: "/docs/native-runtime/",
     link: "深入原生运行时"
   },
@@ -42,8 +42,8 @@ const features = [
   },
   {
     icon: "package",
-    title: "从一个种子开始，不装 Rust",
-    text: "仓库自带 stage1.jbc；jadeer-vm 运行它即可编译用户程序、编译自身并生成下一代镜像。固定点与三级种子就是可复现的发布方式。",
+    title: "从一个种子开始，自举自足",
+    text: "仓库自带 stage1.jbc；jadeer-vm 运行它即可编译用户程序、编译自身并生成下一代镜像。固定点与三级种子就是可复现的发布方式，无需额外语言工具链。",
     href: "/docs/getting-started/",
     link: "开始使用纯 native 链路"
   }
@@ -51,9 +51,9 @@ const features = [
 
 const stats = [
   { value: "585,048 B", label: "三级镜像完全相同", note: "stage1/2/3 等长 · SHA-256 相同", icon: "layers" },
-  { value: "0", label: "运行所需 Rust 依赖", note: "纯 native VM + stage1 种子 · 无需 Cargo", icon: "check" },
   { value: "26", label: "项 Host Builtins", note: "RN-J 核心表 · 34 slots · .jbc v2", icon: "terminal" },
-  { value: "17 / 17", label: "原生 ctest 通过", note: "65/65 独立套件 · 18/18 自举正例", icon: "cpu" }
+  { value: "17 / 17", label: "原生 ctest 通过", note: "65/65 独立套件 · 4/4 Host · 5+5 工具", icon: "cpu" },
+  { value: "18 / 18", label: "自举正例 fixtures", note: "8/8 负例拒绝 · fixed_point TRUE", icon: "check" }
 ];
 
 const portalCards = [
@@ -69,7 +69,7 @@ const portalCards = [
     icon: "cpu",
     meta: "工程与参考 · 原生工具链",
     title: "看见语言背后的引擎",
-    text: "理解 C11 原生 VM、GC、26 项 Host Builtins、jadeer-vm / jadeer-jbc 与 .jbc v2。公开仓库没有 Rust 实现或 Rust 后端。",
+    text: "理解 C11 原生 VM、GC、26 项 Host Builtins、jadeer-vm / jadeer-jbc 与 .jbc v2；公开仓库全部由这套 native 工具链执行。",
     href: "/docs/native-runtime/",
     link: "探索原生运行时"
   },
@@ -108,7 +108,7 @@ const milestones = [
   {
     stage: "固定点 · 2026-12-21",
     title: "纯 native VM 上的三级自举闭环",
-    text: "jadeer-vm 运行 stage1/stage2 连续编译 compiler/src，stage1 == stage2 == stage3（585,048 B）。配套 C11 runtime-native 的 GC、VM、26 项 Host Builtins 与 .jbc v2 工具链，无 Rust 实现。",
+    text: "jadeer-vm 运行 stage1/stage2 连续编译 compiler/src，stage1 == stage2 == stage3（585,048 B）。配套 C11 runtime-native 的 GC、VM、26 项 Host Builtins 与 .jbc v2 工具链。",
     state: "done",
     tag: "已达成"
   }
@@ -198,9 +198,9 @@ export function renderHomePage({ samples }) {
     "</div>",
     '<div class="container hero__inner">',
     '<div class="hero__copy">',
-    `<a class="release-pill" href="/docs/selfhost-compiler/"><span class="release-pill__dot"></span>自举固定点已达成 · 纯 native VM · 无 Rust 依赖<span class="release-pill__arrow">${icon("arrow-right", { size: 14 })}</span></a>`,
+    `<a class="release-pill" href="/docs/selfhost-compiler/"><span class="release-pill__dot"></span>自举固定点已达成 · 纯 native VM · stage1 == stage2 == stage3<span class="release-pill__arrow">${icon("arrow-right", { size: 14 })}</span></a>`,
     '<h1 id="hero-title"><span>让每一行代码，</span><em>稳如玉石。</em></h1>',
-    '<p class="hero__lead">Jadeer 是一门用自己编写编译器的本地语言：源码编译为 .jbc v2，由 C11 原生 VM 与 GC 执行；<strong>stage1 == stage2 == stage3</strong> 的纯 native 自举固定点已经达成，全程不需要 Rust。</p>',
+    '<p class="hero__lead">Jadeer 是一门用自己编写编译器的本地语言：源码编译为 .jbc v2，由 C11 原生 VM 与 GC 执行；<strong>stage1 == stage2 == stage3</strong> 的纯 native 自举固定点已经达成。</p>',
     '<div class="hero__actions">',
     `<a class="btn btn--primary" href="/docs/getting-started/">开始使用${icon("arrow-right", { size: 17 })}</a>`,
     `<a class="btn btn--ghost" href="/docs/language-overview/">${icon("book-open", { size: 17 })}查看真实能力边界</a>`,
@@ -229,14 +229,14 @@ export function renderHomePage({ samples }) {
 
     '<section class="metrics" aria-label="项目当前质量基线">',
     '<div class="container"><div class="metrics__card">' + statCards + "</div>",
-    '<p class="metrics__caption">数据来自 2026-12-21 项目总结与 native / 自举验证记录。公开仓库没有 Rust 实现；语言能力边界以语言概览与路线图为准。</p></div>',
+    '<p class="metrics__caption">数据来自 2026-12-21 项目总结与 native / 自举验证记录。公开仓库是纯 native VM + 自举固定点发布；语言能力边界以语言概览与路线图为准。</p></div>',
     "</section>",
 
     '<section class="section features" id="language">',
     '<div class="container">',
     '<div class="section-head section-head--split">',
     '<div><span class="eyebrow"><i></i>PURE NATIVE + FIXED POINT</span><h2>纯 native 执行，<br>自举到固定点。</h2></div>',
-    '<p>公开仓库不是另一个 Rust 项目：它只有 Jadeer 自写编译器、C11 原生运行时与固定点种子。先如实看清当前子集，再一步步补齐语言可用性。</p>',
+    '<p>公开仓库只有 Jadeer 自写编译器、C11 原生运行时与固定点种子。先如实看清当前子集，再一步步补齐语言可用性。</p>',
     "</div>",
     `<div class="feature-grid">${featureCards}</div>`,
     "</div>",
@@ -254,7 +254,7 @@ export function renderHomePage({ samples }) {
     `<button class="sample-tab" id="sample-tab-inherit" type="button" role="tab" aria-selected="false" aria-controls="sample-panel-inherit" tabindex="-1" data-sample-tab="inherit"><span>02</span>单继承</button>`,
     `<button class="sample-tab" id="sample-tab-bytes" type="button" role="tab" aria-selected="false" aria-controls="sample-panel-bytes" tabindex="-1" data-sample-tab="bytes"><span>03</span>std.bytes</button>`,
     "</div>",
-    '<p class="showcase__note">' + icon("check", { size: 15 }) + "示例均在纯 native 自举链路中编译并由 jadeer-vm 执行，无需 Rust。</p>",
+    '<p class="showcase__note">' + icon("check", { size: 15 }) + "示例均在纯 native 自举链路中编译并由 jadeer-vm 执行。</p>",
     "</div>",
     '<div class="showcase__stage">',
     samplePanel("greeter", "greeter.jde", "greeter", greeterCode, "Hello, Jadeer"),
@@ -271,7 +271,7 @@ export function renderHomePage({ samples }) {
     '<a class="portal-card portal-card--feature" href="/docs/getting-started/">',
     `<div class="portal-card__top"><span class="portal-card__icon">${icon("rocket", { size: 24 })}</span><span class="portal-card__badge">入门 · 约 5 分钟</span></div>`,
     '<h3>从零构建，<br>运行第一段 Jadeer。</h3>',
-    '<p>准备 Visual Studio 2022 与 CMake，构建 native VM，然后用仓库自带的 stage1 种子编译第一个程序。不需要 Rust。</p>',
+    '<p>准备 Visual Studio 2022 与 CMake，构建 native VM，然后用仓库自带的 stage1 种子编译第一个程序。</p>',
     '<ol class="portal-steps"><li><span>01</span>构建 native 工具</li><li><span>02</span>编写 hello.jde</li><li><span>03</span>jadeer-vm 编译并运行</li></ol>',
     `<span class="portal-card__link">进入快速开始${icon("arrow-right", { size: 16 })}</span>`,
     "</a>",
@@ -282,11 +282,11 @@ export function renderHomePage({ samples }) {
 
     '<section class="section roadmap-preview" id="roadmap">',
     '<div class="container">',
-    '<div class="section-head section-head--split"><div><span class="eyebrow"><i></i>PROJECT PULSE</span><h2>纯 native 自举固定点，已经达成。</h2></div><p>jadeer-vm 运行自举种子连续编译自身，三代镜像逐字节一致；没有 Rust 实现参与。接下来从“能自举”走向“能写真实的小项目”：优先容器、基础标准库、错误反馈与更简单的 CLI。</p></div>',
+    '<div class="section-head section-head--split"><div><span class="eyebrow"><i></i>PROJECT PULSE</span><h2>纯 native 自举固定点，已经达成。</h2></div><p>jadeer-vm 运行自举种子连续编译自身，三代镜像逐字节一致。接下来从“能自举”走向“能写真实的小项目”：优先容器、基础标准库、错误反馈与更简单的 CLI。</p></div>',
     `<ol class="timeline">${timeline}</ol>`,
     '<div class="roadmap-note">',
     `<span class="roadmap-note__icon">${icon("info", { size: 19 })}</span>`,
-    '<p><strong>当前定位：已达成自举固定点的纯 native 最小语言原型。</strong> 不需要 Rust；自举编译器当前覆盖固定子集，泛型、interface/trait、异常、async、Dictionary/Set/Tuple 等尚未实现，路线图与能力边界都如实列出。</p>',
+    '<p><strong>当前定位：已达成自举固定点的纯 native 最小语言原型。</strong> 自举编译器当前覆盖固定子集，泛型、interface/trait、异常、async、Dictionary/Set/Tuple 等尚未实现，路线图与能力边界都如实列出。</p>',
     `<a class="text-link" href="/docs/roadmap/">查看完整路线图与限制${icon("arrow-right", { size: 15 })}</a>`,
     "</div>",
     "</div>",
@@ -299,7 +299,7 @@ export function renderHomePage({ samples }) {
     '<div class="cta__actions">',
     `<a class="btn btn--light" href="/docs/getting-started/">开始阅读快速开始${icon("arrow-right", { size: 17 })}</a>`,
     `<a class="btn btn--outline-light" href="/docs/tutorial-checksum/">直接看完整示例</a>`,
-    '<span class="cta__meta">' + icon("clock", { size: 15 }) + "预计阅读时间 5 分钟 · 无需 Rust 工具链</span>",
+    '<span class="cta__meta">' + icon("clock", { size: 15 }) + "预计阅读时间 5 分钟 · 纯 native 链路</span>",
     "</div>",
     '<div class="cta__art" aria-hidden="true"><span class="cta__gem cta__gem--a"></span><span class="cta__gem cta__gem--b"></span><span class="cta__gem cta__gem--c"></span></div>',
     "</div>",

@@ -1,18 +1,18 @@
 ---
 title: 快速开始
-description: 使用纯 native VM 与附带的自举 stage1 种子构建并运行第一个 Jadeer 程序；无需 Rust 工具链。
+description: 使用纯 native VM 与附带的自举 stage1 种子构建并运行第一个 Jadeer 程序。
 section: 入门
 order: 1
 updated: 2026-12-21
 ---
 
-这一页带你从公开仓库开始，**只用 C11 原生运行时与随仓库附带的固定点种子**构建工具、编译并运行第一个 Jadeer 程序。公开的 `DeerLuuu/jadeer` 仓库是一套**纯 native VM + 自举固定点**发布：没有 Rust 参考实现，也不需要 `cargo`、`rustc` 或任何 Rust 实现。
+这一页带你从公开仓库开始，**只用 C11 原生运行时与随仓库附带的固定点种子**构建工具、编译并运行第一个 Jadeer 程序。公开的 `DeerLuuu/jadeer` 仓库是一套**纯 native VM + 自举固定点**发布，只需要 C11 原生工具与仓库自带的固定点种子。
 
 ## 你需要什么
 
 - **Windows x64**（当前主要在 Windows x64 上验证）
 - **Visual Studio 2022** 与包含“使用 C++ 的桌面开发”工作负载的 MSVC v143 / Windows SDK / CMake（公开 README 给出 Visual Studio 生成器命令）
-- 不需要 Rust；不需要 Node（只有想本地构建或修改这个文档站时才需要 Node.js 20+）
+- 不需要 Node（只有想本地构建或修改这个文档站时才需要 Node.js 20+）
 
 ## 1. 获取源码并构建 native 工具
 
@@ -24,7 +24,7 @@ cmake -S runtime-native -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --target jadeer-vm jadeer-jbc
 ```
 
-产物为 `build\Release\jadeer-vm.exe`（`.jbc` 加载与运行器）和 `build\Release\jadeer-jbc.exe`（只读镜像检查器）。公开仓库自带 `build\selfhost\stage1.jbc`，它就是可执行的 Jadeer 自举编译器镜像，由 `jadeer-vm` 直接运行，不需要先有 Rust 或任何其他语言实现。
+产物为 `build\Release\jadeer-vm.exe`（`.jbc` 加载与运行器）和 `build\Release\jadeer-jbc.exe`（只读镜像检查器）。公开仓库自带 `build\selfhost\stage1.jbc`，它就是可执行的 Jadeer 自举编译器镜像，由 `jadeer-vm` 直接运行。
 
 验证种子：
 
@@ -174,7 +174,7 @@ module: "main" functions=468 globals=5
 
 ## 8. 复现纯 native 自举固定点
 
-公开仓库附带 `build\selfhost\stage1.jbc`、`stage2.jbc`、`stage3.jbc`，均为 **585,048 字节**，SHA-256 均为 `d8222570327e0a8d423c9a303336b57b1c2fc8863a9f6e63a2f6116ffa9ef1c3`。不需要 Rust，直接用 native VM 从 stage1 重新生成并比较：
+公开仓库附带 `build\selfhost\stage1.jbc`、`stage2.jbc`、`stage3.jbc`，均为 **585,048 字节**，SHA-256 均为 `d8222570327e0a8d423c9a303336b57b1c2fc8863a9f6e63a2f6116ffa9ef1c3`。直接使用 native VM 从 stage1 重新生成并比较：
 
 ```powershell
 # stage1 编译编译器自身 → 新的 stage2

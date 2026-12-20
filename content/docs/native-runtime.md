@@ -8,7 +8,7 @@ updated: 2026-12-21
 
 `runtime-native/` 是 Jadeer 的原生执行基座：用 C11 编写、无第三方依赖的库 `jadeer_rt`。它提供 GC、容器、对象模型、字节码 VM、异常、协作式任务、平台层、`.jbc` 序列化，并已扩展出**原生 VM 工具链**与**宿主 builtin 层**。
 :::status 当前定位：原生 VM 已可独立跑 `.jbc`，但不是默认 `jadeer` 后端
-截至 2026-12-21，`jadeer-vm` 可以加载 `.jbc` 并执行，`jadeer-jbc` 可以做 info / validate / dump；自举编译器已完成跨模块链接与固定点（stage1 == stage2 == stage3），其三级 585,048 字节镜像就是由 `jadeer-vm` 实际运行/生成的。公开仓库只有这条 native 执行路径：没有 Rust 解释器或 Rust CLI 作为默认后端。当前语言级 signal/事件循环与 async 仍未纳入自举子集。详见[自举编译器](/docs/selfhost-compiler/)与[路线图](/docs/roadmap/)。
+截至 2026-12-21，`jadeer-vm` 可以加载 `.jbc` 并执行，`jadeer-jbc` 可以做 info / validate / dump；自举编译器已完成跨模块链接与固定点（stage1 == stage2 == stage3），其三级 585,048 字节镜像就是由 `jadeer-vm` 实际运行/生成的。公开仓库只有这条 native 执行路径，由 C11 runtime-native 承担全部执行与工具能力。当前语言级 signal/事件循环与 async 仍未纳入自举子集。详见[自举编译器](/docs/selfhost-compiler/)与[路线图](/docs/roadmap/)。
 :::
 ## 版本基线（2026-12-21）
 | 项目 | 当前结果 |

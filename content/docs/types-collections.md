@@ -6,7 +6,7 @@ order: 4
 updated: 2026-12-21
 ---
 
-公开 Jadeer 自举编译器当前支持的值类型是 `int`、`float`、`bool`、`String`、`void`，容器只有 `Array[T]`，以及物化为 `Array[int]` 的 `range(...)`。**Dictionary、Set、Tuple 尚未纳入自举前端**；不存在 Rust 参考实现可用来运行这些类型。本页只描述当前公开子集。
+公开 Jadeer 自举编译器当前支持的值类型是 `int`、`float`、`bool`、`String`、`void`，容器只有 `Array[T]`，以及物化为 `Array[int]` 的 `range(...)`。**Dictionary、Set、Tuple 尚未纳入自举前端**。本页只描述当前公开子集。
 
 ## 基本类型
 

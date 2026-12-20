@@ -6,11 +6,11 @@ order: 1
 updated: 2026-12-21
 ---
 
-公开仓库只有两个原生命令行工具：`jadeer-vm`（加载并执行 `.jbc`）与 `jadeer-jbc`（只读检查 `.jbc`）。没有名为 `jadeer` 的 Rust CLI，也没有 `jadeer check` / `jadeer run` 命令；编译本身由 `jadeer-vm` 运行仓库附带的 `stage1.jbc` 来完成。
+公开仓库只有两个原生命令行工具：`jadeer-vm`（加载并执行 `.jbc`）与 `jadeer-jbc`（只读检查 `.jbc`）。没有 `jadeer check` / `jadeer run` 命令；编译本身由 `jadeer-vm` 运行仓库附带的 `stage1.jbc` 来完成。
 
 ## 构建
 
-在公开仓库根目录（需要 Visual Studio 2022 / MSVC 与 CMake，不需要 Rust）：
+在公开仓库根目录（需要 Visual Studio 2022 / MSVC 与 CMake）：
 
 ```powershell
 cmake -S runtime-native -B build -G "Visual Studio 17 2022" -A x64
@@ -117,7 +117,7 @@ ctest --test-dir build -C Release --output-on-failure
 - 自举 fixtures：正例 **18 / 18**、负例 **8 / 8**；固定点 stage1 == stage2 == stage3（585,048 B，SHA-256 相同）。
 - 本站 `npm run verify:toolchain`（需要本地 Jadeer 仓库构建物）实际验证：`jbc_smoke`、`jbc_class_inherit`、`jbc_phase2_bytes`、`jbc_phase2_float_rounding` 经“自举编译器发射 `.jbc` v2 → `jadeer-jbc validate` → `jadeer-vm`”后分别输出 `add ok`、`inherit ok`、`std bytes ok`、`float rounding ok`。
 
-公开仓库不包含 Rust 实现，因此没有 `cargo test`、Rust CLI 测试或 Rust oracle 差分项；验证以上述 C11 ctest、独立套件与自举固定点/fixtures 为准。
+验证以上述 C11 ctest、独立套件与自举固定点/fixtures 为准；没有其他语言实现的测试项。
 
 ## 运行期错误会怎样出现
 

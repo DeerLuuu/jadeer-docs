@@ -3,7 +3,6 @@ import c from "highlight.js/lib/languages/c";
 import bash from "highlight.js/lib/languages/bash";
 import json from "highlight.js/lib/languages/json";
 import powershell from "highlight.js/lib/languages/powershell";
-import rust from "highlight.js/lib/languages/rust";
 
 const KEYWORDS = [
   "func", "class", "extends", "uses", "implements", "trait", "interface", "enum",
@@ -89,7 +88,6 @@ hljs.registerLanguage("jadeer", jadeer);
 hljs.registerLanguage("powershell", powershell);
 hljs.registerLanguage("bash", bash);
 hljs.registerLanguage("json", json);
-hljs.registerLanguage("rust", rust);
 hljs.registerLanguage("c", c);
 
 const languageMeta = {
@@ -102,7 +100,6 @@ const languageMeta = {
   sh: { label: "Shell", className: "bash" },
   shell: { label: "Shell", className: "bash" },
   json: { label: "JSON", className: "json" },
-  rust: { label: "Rust", className: "rust" },
   c: { label: "C", className: "c" },
   text: { label: "输出", className: "text" },
   output: { label: "输出", className: "text" },

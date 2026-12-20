@@ -6,7 +6,7 @@ order: 10
 updated: 2026-12-21
 ---
 
-**未实现。** 当前公开的 Jadeer 自举编译器不接受 `async`、`await`、`Task[T]`、`signal`、`connect/emit` 等语法；没有 Rust 解释器、Rust `std.async` 或事件循环可以作为替代运行环境。早期页面中的异步/信号示例不在当前公开子集内。
+**未实现。** 当前公开的 Jadeer 自举编译器不接受 `async`、`await`、`Task[T]`、`signal`、`connect/emit` 等语法；没有其他解释器、`std.async` 或事件循环可以作为替代运行环境。早期页面中的异步/信号示例不在当前公开子集内。
 
 ## 当前的真实情况
 

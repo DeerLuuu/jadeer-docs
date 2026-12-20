@@ -7,11 +7,11 @@ order: 0
 updated: 2026-12-21
 ---
 
-Jadeer 的公开仓库 `DeerLuuu/jadeer` 是一套**纯 native VM + 自举固定点**发布：Jadeer 自己编写的编译器源码（`compiler/src`）运行在 C11 原生 VM 上，生成 `.jbc` v2 镜像；`jadeer-vm` 执行镜像，`jadeer-jbc` 只读校验。**仓库没有 Rust 实现、Rust CLI 或 Cargo 构建步骤。**
+Jadeer 的公开仓库 `DeerLuuu/jadeer` 是一套**纯 native VM + 自举固定点**发布：Jadeer 自己编写的编译器源码（`compiler/src`）运行在 C11 原生 VM 上，生成 `.jbc` v2 镜像；`jadeer-vm` 执行镜像，`jadeer-jbc` 只读校验。整个公开版本只有这套 native 工具链与自举种子。
 
 :::status 当前快照 · 2026-12-21
 - **纯 native 自举固定点**：`stage1.jbc == stage2.jbc == stage3.jbc`，均为 **585,048 字节**，SHA-256 均为 `d8222570327e0a8d423c9a303336b57b1c2fc8863a9f6e63a2f6116ffa9ef1c3`；`fixed_point: TRUE`。
-- **无需 Rust**：用随仓库附带的 `stage1.jbc` 种子 + `jadeer-vm` 编译/运行程序与重新生成自举镜像；公开仓库不含 Rust 参考实现。
+- **纯 native 工具链**：用随仓库附带的 `stage1.jbc` 种子 + `jadeer-vm` 编译/运行程序与重新生成自举镜像。
 - **C11 原生运行时**：GC、VM、`.jbc` v1/v2、26 项 Host Builtins / 34 slots（含 `bytes.concat`、`bytes.fnv1a64`）、`jadeer-vm 0.2.0` 与 `jadeer-jbc 0.2.0`。
 - **当前子集边界**：类/单继承/枚举、String/Array 基础操作、跨模块项目链接、UTF-8/float、`std.fs`/`std.env.args`/`std.text`/`std.num`/`std.bytes` 可用；泛型、interface/trait、异常、`match`/`with`、async、Dictionary/Set/Tuple 等尚未实现。
 
@@ -40,7 +40,7 @@ Jadeer 的公开仓库 `DeerLuuu/jadeer` 是一套**纯 native VM + 自举固定
 
 先看[语言概览](/docs/language-overview/)和[路线图与限制](/docs/roadmap/)。三个关键判断：
 
-- 公开仓库**没有 Rust 实现**；不需要也不支持 `cargo`、`rustc` 或 `jadeer check/run`。
+- 公开仓库只包含纯 native VM、自举编译器与固定点种子；没有 `jadeer check/run` 或额外语言实现。
 - 当前自举编译器固定点已达成，但只覆盖固定语言子集；泛型、异常、async、容器等页面已标记为**未实现**，不是可用功能。
 - 原生运行时提供 GC、VM、Host Builtins 与 `.jbc` 工具链，但还没有完整语言前端的所有特性，也主要只在 Windows x64 验证。
 
@@ -69,7 +69,7 @@ Hello, Jadeer!
 - 语言指南只描述**当前自举编译器可编译并在 native VM 上运行**的子集；未实现的能力会在页面标题或正文明确标记“未实现 / 不在仓库范围”。
 - 命令示例默认在公开 Jadeer 仓库根目录的 PowerShell 中执行，使用 `.\build\Release\jadeer-vm.exe` 与 `.\build\Release\jadeer-jbc.exe`。
 - 本站是独立文档仓库 `DeerLuuu/jadeer-docs`；不随 Jadeer 主仓库分发。
-- 不再引用 Rust 参考实现、Rust test 数量或 Rust CLI 作为当前版本基线。
+- 所有能力与验证数字都以公开仓库的 native 工具链、自举固定点与 fixtures 为基线。
 
 :::warning 固定点不等于语言完整
 

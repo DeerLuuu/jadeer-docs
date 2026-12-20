@@ -51,7 +51,7 @@ for (const [label, file] of [
   ["自举编译器种子", STAGE1]
 ]) {
   if (!file) {
-    console.error(`${label} 未找到。请先构建 native 工具并设置 JADEER_ROOT 指向公开 Jadeer 仓库（不需要 Rust）。`);
+    console.error(`${label} 未找到。请先构建 native 工具并设置 JADEER_ROOT 指向公开 Jadeer 仓库。`);
     console.error("例如：$env:JADEER_ROOT = 'S:\\jadeer'");
     process.exit(1);
   }
@@ -170,5 +170,5 @@ if (problems.length) {
 }
 
 console.log(
-  `OK: ${cases.length} examples — compiled by selfhost stage1 (native jadeer-vm), validated by jadeer-jbc (${validated} valid), and outputs matched jadeer-vm exactly. No Rust used.`
+  `OK: ${cases.length} examples — compiled by selfhost stage1 (native jadeer-vm), validated by jadeer-jbc (${validated} valid), and outputs matched jadeer-vm exactly.`
 );

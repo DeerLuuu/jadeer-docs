@@ -54,7 +54,7 @@ for (const [label, file] of [
   ["selfhost stage1.jbc", STAGE1]
 ]) {
   if (!file) {
-    console.error(`${label} 未找到。请先构建 native 工具并设置 JADEER_ROOT 指向公开 Jadeer 仓库（不需要 Rust）。`);
+    console.error(`${label} 未找到。请先构建 native 工具并设置 JADEER_ROOT 指向公开 Jadeer 仓库。`);
     console.error("例如：$env:JADEER_ROOT = 'S:\\jadeer'");
     process.exit(1);
   }
@@ -86,7 +86,7 @@ try {
   const jbcVersion = invoke(JADEER_JBC, ["--version"], JADEER_ROOT, 30000);
   results.push({ step: "tool versions", vm: trim(vmVersion.stdout), jbc: trim(jbcVersion.stdout) });
 
-  // 纯 native 自举固定点：不调用 Rust，只核对仓库附带的三级种子。
+  // 纯 native 自举固定点：只核对仓库附带的三级种子。
   const stages = ["stage1.jbc", "stage2.jbc", "stage3.jbc"].map((name) => {
     const file = path.join(SELFHOST, name);
     if (!fs.existsSync(file)) {
@@ -123,7 +123,7 @@ try {
     const fixturePath = path.join(FIXTURES, testCase.fixture);
     const imagePath = path.join(temp, testCase.fixture.replace(/\.jde$/, ".jbc"));
 
-    // 只用仓库自带的 stage1.jbc（jadeer-vm 执行）来发射，不需要 Rust CLI。
+    // 只用仓库自带的 stage1.jbc（jadeer-vm 执行）来发射。
     const emit = invoke(JADEER_VM, [
       STAGE1,
       "--entry", "main",
@@ -169,7 +169,7 @@ if (problems.length) {
 
 const fixtureCount = results.filter((result) => result.fixture).length;
 console.log(
-  `OK: pure-native fixed point verified; ${fixtureCount} fixtures emitted by selfhost stage1 on jadeer-vm, validated as JADEERBC v2 by jadeer-jbc, and produced expected stdout on jadeer-vm. No Rust used.`
+  `OK: pure-native fixed point verified; ${fixtureCount} fixtures emitted by selfhost stage1 on jadeer-vm, validated as JADEERBC v2 by jadeer-jbc, and produced expected stdout on jadeer-vm.`
 );
 for (const result of results) {
   if (result.fixture) console.log(`  - ${result.fixture}: ${result.bytes} bytes -> ${result.stdout}`);

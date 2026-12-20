@@ -8,7 +8,7 @@ navKey: docs
 updated: 2026-12-21
 ---
 
-这个完整示例只使用公开仓库当前支持的语言能力：`std.text.utf8_bytes`、`std.bytes.fnv1a64`、`Array[int]`、`append`、`while` 与 `print`。它不需要 Rust、Cargo 或任何未实现的语言特性。
+这个完整示例只使用公开仓库当前支持的语言能力：`std.text.utf8_bytes`、`std.bytes.fnv1a64`、`Array[int]`、`append`、`while` 与 `print`。所有用到的特性都在当前公开子集内。
 
 ## 程序
 
@@ -56,6 +56,6 @@ copy same: true
 
 ## 它没有使用什么
 
-本示例没有通过 Rust CLI 或 `jadeer check/run` 执行，也没有使用 Dictionary、`String.split/trim`、lambda、`try/except`、`match`、async 或任何未实现特性。公开仓库没有 Rust 参考实现；所有步骤都在自举编译器（由 native VM 执行）与 C11 原生运行时上完成。
+本示例没有通过 `jadeer check/run` 执行，也没有使用 Dictionary、`String.split/trim`、lambda、`try/except`、`match`、async 或任何未实现特性；所有步骤都在自举编译器（由 native VM 执行）与 C11 原生运行时上完成。
 
 继续阅读[标准库](/docs/stdlib/)或[自举编译器](/docs/selfhost-compiler/)。

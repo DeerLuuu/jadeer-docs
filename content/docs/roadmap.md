@@ -10,10 +10,10 @@ updated: 2026-12-21
 
 ## 一句话位置
 
-**Jadeer 公开仓库是一套纯 native VM + 自举固定点发布，没有 Rust 实现。** 仓库只包含：用 Jadeer 自己编写的编译器源码（`compiler/src`）、C11 原生运行时与工具（`runtime-native`：`jadeer-vm` / `jadeer-jbc`）、三级自举镜像（`build/selfhost`）与 fixtures。2026-12-21 已验证：
+**Jadeer 公开仓库是一套纯 native VM + 自举固定点发布。** 仓库只包含：用 Jadeer 自己编写的编译器源码（`compiler/src`）、C11 原生运行时与工具（`runtime-native`：`jadeer-vm` / `jadeer-jbc`）、三级自举镜像（`build/selfhost`）与 fixtures。2026-12-21 已验证：
 
 - `stage1.jbc`、`stage2.jbc`、`stage3.jbc` 均 **585,048 字节**，SHA-256 均为 `d8222570327e0a8d423c9a303336b57b1c2fc8863a9f6e63a2f6116ffa9ef1c3`，`fixed_point: TRUE`。
-- 编译、重新生成 stage2/stage3 与运行程序全程只用 `jadeer-vm` + `stage1.jbc` 种子，不需要 Rust / Cargo、Rust CLI 或 Rust 参考实现。
+- 编译、重新生成 stage2/stage3 与运行程序全程只用 `jadeer-vm` + `stage1.jbc` 种子。
 - 当前语言覆盖固定子集：类/单继承/枚举、String/Array 基础操作、模块项目链接、UTF-8/float、`std.fs` / `std.env.args` / `std.text` / `std.num` / `std.bytes`。
 
 ## 最新交付（2026-12-21）
@@ -28,7 +28,7 @@ updated: 2026-12-21
 | 性能优化 | emitter 使用 `parts` + 一次 `bytes.concat` + 一次 `bytes.fnv1a64`；保留字符串/常量桶式哈希缓存 |
 | nullable lowering 修复 | `owner: Symbol?` 在 `owner != null` 之后访问 `owner.type`，统一读路径、赋值目标与方法 receiver |
 | 阶段 2 增量 | 字符串 `in` / `not in`、`range(stop)` / `range(start, stop)`、数组下标赋值；`std.fs` 字节 API 与 `std.bytes` 映射 |
-| 无 Rust 依赖 | 不需要 Cargo/rustc；公开仓库没有 `runtime/` Rust 实现、Rust 测试或 Rust CLI |
+| 纯 native 构建 | 只需要 C11/CMake；公开仓库没有 `runtime/` 其他语言实现、额外交付 CLI 或测试依赖 |
 
 ## 公开仓库实际包含
 
@@ -43,7 +43,7 @@ updated: 2026-12-21
 └── runtime-native/              C11 运行时、VM、Host Builtins、jadeer-vm、jadeer-jbc、tests
 ```
 
-没有 `docs/`、`docs-site/`、`scripts/`、`.github/`、`src/vscode/`、Rust `runtime/` 或 VS Code 工具包。这个文档站位于独立仓库 `DeerLuuu/jadeer-docs`。
+没有 `docs/`、`docs-site/`、`scripts/`、`.github/`、`src/vscode/` 或 `runtime/` 目录。这个文档站位于独立仓库 `DeerLuuu/jadeer-docs`。
 
 ## 当前语言能力边界
 
@@ -66,7 +66,7 @@ updated: 2026-12-21
 - **容器**：Dictionary、Set、Tuple 尚未纳入自举前端；`for` 只遍历 Array；`range` 只支持 1–2 个参数。
 - **类与可空性**：字段必须声明时初始化；不能 `_init` 覆写继承构造器/`super._init`；派生字段不能遮蔽继承字段；`is`/`as` 只支持类与枚举；nullable 流敏感收窄/确定赋值未完成。
 - **内建与标准库**：`print(float)`、`int()`/`float()`/`bool()`/`String()` 转换、`abs/min/max`、`assert` 尚不可用；没有 std.io/std.math/std.time/std.random/std.net/std.http/std.json/std.async/std.scene/std.ai。
-- **工具与平台**：当前主要验证 Windows x64；没有 Rust CLI、包管理、正式 LSP、REPL、debugger、profiler 或随仓库发布的 VS Code 工具包。
+- **工具与平台**：当前主要验证 Windows x64；没有包管理、正式 LSP、REPL、debugger、profiler 或随仓库发布的 VS Code 工具包。
 - **编译器行为**：编译失败时退出码仍可能为 0，要检查 `JBC: wrote`；词法分析器需在仓库根目录加载 Unicode 标量表；自举前端会拒绝未实现的语法，不会误发射。
 
 站内标题带“未实现”或“不在仓库范围”的页面只是规划/边界说明，不是可用功能。
@@ -81,7 +81,7 @@ updated: 2026-12-21
 | 原生独立套件 | `tests/independent` **65 / 65**；host-builtins **4 / 4**；vm-runner **5 / 5**；jbc-tool **5 / 5** |
 | Host Builtins / GC 检查 | `test_host_builtins` **1,054,249 checks**；`test_hbi_gc` **26,574 checks** |
 | 原生工具与格式 | `jadeer-vm 0.2.0` / `jadeer-jbc 0.2.0`；`.jbc` v1/v2；核心 Host Builtins 26 项 / 34 slots |
-| 纯 native 验证 | 以上验证全部来自 C11 构建/测试与自举固定点/fixtures；**公开仓库没有 Rust 测试项** |
+| 纯 native 验证 | 以上验证全部来自 C11 构建/测试与自举固定点/fixtures；公开仓库没有其他语言实现的测试项 |
 
 这些数字来自 2026-12-21 项目总结与 native 阶段验证记录，不代表语言已经生产就绪。
 
@@ -105,7 +105,7 @@ updated: 2026-12-21
 
 ## 适合现在尝试
 
-- 在没有 Rust 工具链的 Windows x64 环境，用公开仓库自带的 `stage1.jbc` + native `jadeer-vm` 编译/运行当前子集内的本地 CLI、文本与字节处理程序。
+- 在只安装 native 工具链的 Windows x64 环境，用公开仓库自带的 `stage1.jbc` + native `jadeer-vm` 编译/运行当前子集内的本地 CLI、文本与字节处理程序。
 - 研究自举编译器、跨模块 HIR/链接器、`.jbc` v2、GC 与 Host Builtins。
 - 参与容器、基础标准库、错误反馈、Sema 和 CLI/CI 的下一阶段建设。
 

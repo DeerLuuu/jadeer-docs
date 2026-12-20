@@ -6,7 +6,7 @@ order: 11
 updated: 2026-12-21
 ---
 
-**未实现 / 不在公开仓库范围。** 当前公开 Jadeer 仓库只发布自举编译器（Jadeer 源码）、C11 原生运行时/工具与固定点种子。没有 `@export`、`@tool`、`prompt` 模板插值、模型 provider、工具执行循环或 `std.ai` 运行时；也没有可供这些特性运行的 Rust 参考实现。
+**未实现 / 不在公开仓库范围。** 当前公开 Jadeer 仓库只发布自举编译器（Jadeer 源码）、C11 原生运行时/工具与固定点种子。没有 `@export`、`@tool`、`prompt` 模板插值、模型 provider、工具执行循环或 `std.ai` 运行时。
 
 - 没有 `#` 行注释之外的注解语义；`##` 文档注释与 `@export`/`@tool` 等工具元数据不属于当前可用子集。
 - 没有 `prompt` 语法、`@model`、`LLM`、`Agent`、`std.ai`、`ModelError`。
