@@ -1,0 +1,11 @@
+from std.fs import read_bytes, write_bytes
+from std.text import utf8_bytes
+from std.num import float_bits
+
+func main() -> void:
+    var data: Array[int] = utf8_bytes("A中")
+    write_bytes("bytes.bin", data)
+    var raw: Array[int] = read_bytes("bytes.bin")
+    print(len(data), len(raw), raw[0], raw[1], raw[2], raw[3])
+    var bits: Array[int] = float_bits(1.0)
+    print(len(bits), bits[0], bits[7])

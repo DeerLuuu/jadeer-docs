@@ -1,0 +1,9 @@
+from std.bytes import concat, fnv1a64
+
+func main() -> void:
+    var parts: Array[Array[int]] = [[65, 66], [], [67]]
+    var image: Array[int] = concat(parts)
+    print(len(image), image[0], image[1], image[2])
+    print(fnv1a64(image))
+    var empty: Array[int] = []
+    print(fnv1a64(empty))

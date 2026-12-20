@@ -1,0 +1,7 @@
+from std.fs import read_text, write_text
+
+func main() -> void:
+    write_text("note.txt", "hello\nworld")
+    var text: String = read_text("note.txt")
+    print("chars:", len(text))
+    print(text.trim())

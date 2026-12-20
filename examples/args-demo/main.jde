@@ -1,0 +1,7 @@
+from std.env import args
+
+func main() -> void:
+    var argv: Array[String] = args()
+    print("收到", len(argv), "个参数")
+    for item in argv:
+        print(item)

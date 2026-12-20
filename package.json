@@ -1,0 +1,24 @@
+{
+  "name": "jadeer-docs-site",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Jadeer 官方文档网站：内容构建、本地预览与局域网部署",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server.mjs --host 0.0.0.0 --port 8088",
+    "preview": "node server.mjs --host 127.0.0.1 --port 8088",
+    "check": "node scripts/check.mjs",
+    "verify": "node scripts/verify-examples.mjs",
+    "verify:toolchain": "node scripts/verify-toolchain.mjs",
+    "dev": "node build.mjs --watch"
+  },
+  "dependencies": {
+    "highlight.js": "^11.13.0",
+    "marked": "^18.4.2"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

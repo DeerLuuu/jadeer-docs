@@ -1,0 +1,21 @@
+from std.env import args
+from std.fs import read_text
+
+func main() -> void:
+    var argv: Array[String] = args()
+    if len(argv) == 0:
+        print("usage: jadeer run <root> -- <file>")
+        return
+    var text: String = read_text(argv[0])
+    var counts: Dictionary[String, int] = {}
+    for raw_line in text.split("\n"):
+        var line: String = raw_line.trim()
+        if line == "":
+            continue
+        for word in line.split(" "):
+            var w: String = word.trim()
+            if w == "":
+                continue
+            counts[w] = counts.get(w, 0) + 1
+    for key in counts:
+        print(key, counts[key])

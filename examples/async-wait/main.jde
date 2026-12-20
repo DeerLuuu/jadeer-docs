@@ -1,0 +1,13 @@
+class Gate:
+    signal opened()
+
+func wait_gate(g: Gate) -> int:
+    await g.opened
+    return 42
+
+func main() -> void:
+    var g: Gate = Gate.new()
+    var t: Task[int] = wait_gate(g)
+    print("created")
+    g.opened.emit()
+    print("result", await t)

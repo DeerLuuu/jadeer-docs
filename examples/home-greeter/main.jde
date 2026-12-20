@@ -1,0 +1,9 @@
+class Greeter:
+    var name: String = "Jadeer"
+
+    func greet() -> String:
+        return "Hello, " + self.name
+
+func main() -> void:
+    var g: Greeter = Greeter.new()
+    print(g.greet())

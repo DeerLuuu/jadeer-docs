@@ -1,0 +1,5 @@
+func main() -> void:
+    print(7 + 3, 7 - 3, 7 * 3, 7 / 2, 7 // 2, 7 % 2, 2 ** 8)
+    print(1 < 2, 1 <= 2, 1 == 1, 1 != 2)
+    print(true and false, true or false, not false)
+    print(1 if true else 2)

@@ -1,0 +1,104 @@
+class AppError:
+    extends Exception
+    var code: int = 0
+
+    func _init(message: String, code: int) -> void:
+        super._init(message)
+        self.code = code
+
+func may_fail(ok: bool) -> void:
+    if not ok:
+        raise AppError.new("bad input", 7)
+
+func classify(x: int) -> String:
+    match x:
+        case 1:
+            return "one"
+        case 2 | 3:
+            return "two-or-three"
+        case n if n > 10:
+            return "big"
+        case _:
+            return "other"
+
+enum Color { RED, GREEN, BLUE }
+
+func describe(c: Color) -> String:
+    match c:
+        case Color.RED:
+            return "red"
+        case Color.GREEN | Color.BLUE:
+            return "other"
+
+class Animal:
+    var legs: int = 4
+
+class Dog:
+    extends Animal
+    var name: String = ""
+
+class Scope:
+    var name: String = ""
+
+    func _init(name: String) -> void:
+        self.name = name
+
+    func _enter() -> int:
+        print("enter", self.name)
+        return 7
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("exit", self.name)
+        else:
+            print("exit with error:", self.name, error.message)
+        return false
+
+func inspect(xs: Array[int], d: Dictionary[String, int]) -> void:
+    match xs:
+        case []:
+            print("empty")
+        case [head, *rest]:
+            print("head", head, "rest", len(rest))
+        case _:
+            print("other")
+    match d:
+        case {"k": value, **rest}:
+            print("map", value, len(rest))
+        case _:
+            print("no k")
+
+func main() -> void:
+    try:
+        may_fail(false)
+    except AppError as e:
+        print(e.message, e.code)
+    try:
+        var x: int = 1 // 0
+        print(x)
+    except ZeroDivisionError as e:
+        print("caught divide")
+    else:
+        print("no error")
+    finally:
+        print("always")
+    assert(1 + 1 == 2, "math works")
+    try:
+        assert(false, "boom")
+    except AssertionError:
+        print("assert caught")
+    print(classify(1), classify(3), classify(11), classify(4))
+    print(describe(Color.RED), describe(Color.BLUE))
+    var a: Animal = Dog.new()
+    match a:
+        case Dog(name = n, legs = l):
+            print("dog", n, l)
+        case Animal(legs = l) as whole:
+            print("animal", l, whole is Animal)
+        case _:
+            print("other")
+    var items: Array[int] = [1, 2, 3]
+    var table: Dictionary[String, int] = {"k": 5, "a": 1}
+    inspect(items, table)
+    with Scope.new("outer") as v:
+        print("body", v)

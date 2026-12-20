@@ -1,0 +1,14 @@
+class Emitter:
+    signal fired(x: int, y: String)
+
+    func on_fired(x: int, y: String) -> void:
+        print("fired", x, y)
+
+func main() -> void:
+    var e: Emitter = Emitter.new()
+    e.fired.connect(e.on_fired)
+    print(e.fired.is_connected(e.on_fired))
+    e.fired.emit(1, "a")
+    e.fired.disconnect(e.on_fired)
+    print(e.fired.is_connected(e.on_fired))
+    e.fired.emit(2, "b")

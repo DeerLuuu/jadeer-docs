@@ -1,0 +1,7 @@
+func main() -> void:
+    var name: String = "Jadeer"
+    var hp: int = 10
+    var s: String = prompt("Hello {name}, hp={hp}")
+    print(s)
+    var literal: String = prompt("braces {{x}} and }} done")
+    print(literal)
