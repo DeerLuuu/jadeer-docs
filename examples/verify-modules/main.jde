@@ -1,4 +1,0 @@
-from utils import double
-
-func main() -> void:
-    print(double(21))

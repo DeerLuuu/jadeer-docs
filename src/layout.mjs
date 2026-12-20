@@ -109,7 +109,7 @@ export function renderFooter({ compact = false, home = false } = {}) {
       '<footer class="site-footer site-footer--compact">',
       '<div class="container site-footer__compact-inner">',
       `<a class="brand brand--footer" href="/">${logoMark({ size: 28 })}<span class="brand__text">${site.name}<span class="brand__sub">文档</span></span></a>`,
-      '<p class="site-footer__compact-note">Jadeer 官方中文文档 · 内容同步自项目源码与契约</p>',
+      '<p class="site-footer__compact-note">Jadeer 官方中文文档 · 纯 native VM + 自举固定点 · 无 Rust 实现</p>',
       '<div class="site-footer__compact-links"><a href="/">首页</a><a href="/docs/">文档</a><a href="/docs/roadmap/">路线图</a></div>',
       "</div>",
       "</footer>"
@@ -122,7 +122,7 @@ export function renderFooter({ compact = false, home = false } = {}) {
       links: [
         ["文档总览", "/docs/"],
         ["快速开始", "/docs/getting-started/"],
-        ["完整示例", "/docs/tutorial-wordcount/"],
+        ["完整示例", "/docs/tutorial-checksum/"],
         ["项目结构", "/docs/project-structure/"]
       ]
     },
@@ -132,16 +132,16 @@ export function renderFooter({ compact = false, home = false } = {}) {
         ["语言指南", "/docs/language-overview/"],
         ["基础语法", "/docs/syntax-basics/"],
         ["类与继承", "/docs/classes/"],
-        ["异步与信号", "/docs/async-signals/"]
+        ["类型与容器", "/docs/types-collections/"]
       ]
     },
     {
       title: "项目",
       links: [
-        ["CLI 与诊断", "/docs/cli-diagnostics/"],
+        ["工具与诊断", "/docs/cli-diagnostics/"],
+        ["编译器内部", "/docs/runtime/"],
         ["自举编译器", "/docs/selfhost-compiler/"],
         ["原生运行时", "/docs/native-runtime/"],
-        ["VS Code 工具包", "/docs/vscode-toolkit/"],
         ["路线图与限制", "/docs/roadmap/"]
       ]
     }
@@ -152,7 +152,7 @@ export function renderFooter({ compact = false, home = false } = {}) {
     '<div class="container site-footer__grid">',
     '<div class="site-footer__brand">',
     `<a class="brand brand--footer" href="/">${logoMark({ size: 34 })}<span class="brand__text">${site.name}<span class="brand__sub">文档</span></span></a>`,
-    '<p>为本地软件而生的现代编程语言。清晰、克制，并且对每一处空值与失败保持诚实。</p>',
+    '<p>纯 native VM + 自举固定点：Jadeer 自写编译器、C11 运行时与可复现的 stage 种子；没有 Rust 实现。</p>',
     `<span class="status-chip"><i></i>${escapeHtml(site.statusLabel)}</span>`,
     "</div>",
     ...columns.map(
@@ -164,7 +164,7 @@ export function renderFooter({ compact = false, home = false } = {}) {
     "</div>",
     '<div class="container site-footer__bottom">',
     "<span>© 2026 Jadeer Project · 官方中文文档</span>",
-    "<span>构建基线：2026-12-21 · 自举固定点 stage1 == stage2 == stage3 · 原生工具链 RN-J / A1 / A2</span>",
+    "<span>构建基线：2026-12-21 · 纯 native VM + 自举固定点 · 无 Rust 实现</span>",
     "</div>",
     "</footer>"
   ].join("");

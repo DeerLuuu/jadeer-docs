@@ -1,145 +1,102 @@
 ---
 title: 类与继承
-description: 学习 Jadeer 的 class、_init、字段、方法、单继承、虚分派、静态成员与枚举。
+description: 当前公开 Jadeer 自举子集的普通类、带初始值字段、_init/C.new、单继承、方法覆写与动态分派，以及尚未实现的泛型/static/super/interface 等。
 section: 语言指南
-order: 5
+order: 6
 updated: 2026-12-21
 ---
 
-Jadeer 的对象模型以类为核心：字段保存状态，`_init` 负责构造，实例方法通过 `self` 访问对象，单继承配合虚分派提供运行时多态。更复杂的抽象由[抽象类、trait 与 interface](/docs/generics-traits-interfaces/)补充。
+公开仓库的自举编译器支持**普通非泛型类**：带初始值的实例字段、实例方法、`self`、`_init` 构造器与 `Type.new(args)`、单继承 `extends`、继承字段与方法、方法覆写与基类引用上的动态分派。没有 Rust 参考实现；下面只描述当前可编译并在 native VM 上运行的子集。
 
-:::note 实现路径 · 2026-12-21
-本页完整语义由 Rust 参考实现（`jadeer`）支持。当前自举编译器已覆盖普通非泛型类、单继承、`_init`/`C.new` 与实例字段/方法的常用子集；实例字段必须在声明处有初始化器，`super`、`static` 成员、类内 `const`、泛型、abstract/trait/interface 以及方法默认/varargs/out 参数等尚未被自举编译器覆盖。原生 VM 已具备对象、类、方法表与静态槽等底层能力。
-:::
-
-## 类、字段与构造
+## 类与字段
 
 ```jadeer
-class Player:
-    var hp: int = 100
-    var name: String = ""
+class Greeter:
+    var name: String = "Jadeer"
 
-    func _init(name: String, hp: int = 100) -> void:
-        self.name = name
-        self.hp = hp
-
-    func hurt(n: int) -> int:
-        self.hp = self.hp - n
-        return self.hp
+    func greet() -> String:
+        return "Hello, " + self.name
 
 func main() -> void:
-    var p: Player = Player.new("Milo", 50)
-    print(p.hurt(10), p.hp)
+    var g: Greeter = Greeter.new()
+    print(g.greet())
 ```
 
-输出为 `40 40`。要点：
+- 实例字段必须**在声明处带初始值**；不能只声明字段后在 `_init` 中再确定赋值。可空字段如需初值 `null`，请显式写 `= null`。
+- 方法可以读取/写入 `self.field`，也可以直接使用字段名；方法调用支持隐式 `self`。
+- 字段默认公开；当前没有 `private`/`protected` 或 `static` 成员、类内 `const`。
+- 当前没有泛型类、abstract class、trait、interface 或 `implements`。
 
-- 类写作 `class Name:`；实例通过 `ClassName.new(...)` 创建。
-- 构造函数是名为 `_init(...) -> void` 的实例方法；没有 `_init` 的类拥有默认无参构造。
-- 实例方法不显式声明 `self`，但在方法体内可以访问它。
-- 非空字段必须有初始化器，或在 `_init` 中被确定赋值；可空字段要默认 `null` 时必须写 `= null`。
-- 字段与方法默认公开；以 `_` 开头的成员表示私有约定，跨模块访问会受到语义检查限制。
-- 对象是引用语义：把对象赋给另一个变量或传入函数，会共享同一个实例。
+## 构造器与 C.new
 
-## 单继承、super 与虚分派
+```jadeer
+class Point:
+    var x: int = 0
+    var y: int = 0
+
+    func _init(x0: int, y0: int) -> void:
+        self.x = x0
+        self.y = y0
+
+func main() -> void:
+    var p: Point = Point.new(3, 4)
+    print(p.x, p.y)
+```
+
+- `_init` 必须带 `-> void` 返回类型；`Type.new(args...)` 分配对象并调用对应构造器。
+- 没有 `_init` 的类支持零参 `Type.new()`，并沿基类链查找祖先构造器。
+- 派生类不能用 `_init` 覆写继承来的构造器；不支持 `super._init`，也没有 `super` 方法调用语法。
+- 构造时字段默认值先按基类到派生类的顺序初始化；`C.new` 的参数个数/类型由 Sema 检查。
+
+## 单继承与动态分派
 
 ```jadeer
 class Animal:
-    var name: String = ""
+    var legs: int = 4
 
-    func _init(name: String) -> void:
-        self.name = name
-
-    func speak() -> String:
-        return "?"
+    func label() -> String:
+        return "animal"
 
 class Dog:
     extends Animal
+    var tail: int = 1
 
-    func _init(name: String) -> void:
-        super._init(name)
-
-    func speak() -> String:
-        return "woof"
+    func label() -> String:
+        return "dog"
 
 func main() -> void:
-    var a: Animal = Dog.new("Rex")
-    print(a.speak())
+    var a: Animal = Dog.new()
+    var d: Dog = Dog.new()
+    print(a.label(), d.label(), d.legs, d.tail)
 ```
 
-输出 `woof`，因为 `a.speak()` 按运行时实际类型虚分派。
+输出为 `dog dog 4 1`。
 
-规则：
+- `class Dog:` 内的 `extends Animal` 子句指定单继承；派生类继承字段与方法，字段布局为基类字段前缀 + 派生字段。
+- 派生类可以覆写基类方法；直接调用和通过基类引用调用都使用动态分派（上例 `a: Animal = Dog.new()` 后 `a.label()` 输出 `dog`）。
+- 派生类字段**不能遮蔽**继承字段；当前没有抽象方法、接口实现、多继承或方法重载。
+- 继承字段可读写；`self.legs += 1` 等复合赋值作用于字段支持。
 
-- 只支持单继承。`extends Base` 写在类体头部的最前面。
-- 子类构造函数通常用 `super._init(...)` 初始化基类部分；`super` 只在实例方法内可用。
-- 子类可以覆写方法，签名必须兼容：参数数量、类型、名称、默认值存在性与返回协变均按覆写规则检查，不兼容会产生 `OverrideSignatureMismatch` 等诊断。
-- 子类同样可以继续声明字段、静态成员与类级常量/枚举。
-
-## 静态成员与类级 const / enum
+## 枚举与类型测试
 
 ```jadeer
-class Counter:
-    static var total: int = 0
-    const STEP: int = 1
-    enum Mode { FAST, SLOW }
-
-    static func describe() -> String:
-        return "counter"
+enum Color { Red, Green, Blue }
 
 func main() -> void:
-    print(Counter.describe())
-    var m: Counter.Mode = Counter.Mode.FAST
-    print(Counter.STEP, m)
+    var c: Color = Color.Red
+    print(c == Color.Red, c == Color.Blue)
 ```
 
-- `static var` 必须有初始化器，并按类存储；通过 `Counter.total` 访问。
-- `static func` 不依赖实例。静态方法**不能**使用类级类型参数；如果它是泛型方法，只能使用自己声明的类型参数。
-- 类内可以声明 `const` 与 `enum`，通过 `Class.CONST`、`Class.Enum.Member` 访问。
+- 顶层 enum 支持隐式/显式整数值、负值与同值别名；`Color.Red` 访问与 `==`/`!=` 比较。
+- `is` / `is not` / `as` 的目标支持类与顶层 enum；不支持泛型目标或任意类型动态转换。
+- 枚举与类名字可以被局部变量/字段遮蔽；编译器在 Sema/HIR 中处理这种遮蔽。
 
-## 枚举
+## 当前不支持
 
-```jadeer
-enum Color { RED, GREEN = 3, BLUE }
+- 泛型类/方法、`abstract`、`trait`、`interface`/`implements`、`static` 成员、类内 `const`、`super`（含 `super._init`）。
+- 方法默认参数、varargs、`out`、关键字实参、闭包；没有 `this` 关键字（使用 `self`）。
+- 可空类成员访问只有部分 lowering 支持，完整流敏感收窄/确定赋值尚未完成。
+- `print(对象)` 不直接支持；请输出字段或调用返回 String/int/bool 的方法。
+- 反射、类元数据 API、动态属性、析构器/继承链上的复杂构造不复存在。
 
-func main() -> void:
-    var c: Color = Color.GREEN
-    print(c == Color.GREEN)
-    print(c)
-```
-
-- 枚举成员按声明顺序取值；没有显式值时从 `0` 递增，显式指定后后续成员继续递增。上面 `GREEN` 的底层值是 `3`，`BLUE` 是 `4`。
-- 枚举是**名义类型**：不同枚举即使成员同名也不相等。
-- 枚举打印为 `Color.GREEN` 这样的限定形式；优先用它做类型安全比较，不要依赖枚举与 `int` 的隐式互转。
-- 枚举可以用于 `match`；模式必须覆盖所有情况，或提供不可失败的兜底分支。
-- 类内枚举的类型写作 `ClassName.EnumName`。
-
-## 类体头部的三个关键词
-
-在类体成员之前，可以依次使用：
-
-| 关键词 | 含义 | 是否形成类型 |
-|---|---|---|
-| `extends Base` | 继承一个基类，获取其字段与方法 | 是，单继承 |
-| `uses TraitName` | 把一个 trait 的成员复制进当前类 | trait 不是类型；可用 `is TraitName` 测试 |
-| `implements I1, I2` | 承诺实现一个或多个 interface | 是，interface 可用于变量、参数与返回值标注 |
-
-```jadeer
-class Puppy:
-    extends Dog
-    uses Loud
-    implements Named
-```
-
-`extends`、`uses`、`implements` 的具体规则与组合方式，在[泛型、trait 与 interface](/docs/generics-traits-interfaces/)中展开。
-
-## 对象模型的边界
-
-- 支持类级 `const`/`enum`，不支持运算符重载或自定义 `_to_string`。
-- 没有 `Object` 根类型，因此不能写 `var x: Object` 或把 `Object` 当作泛型上界。
-- 没有 static nested class、包级访问修饰符、多重继承或接口默认构造等机制。
-- 没有匿名类、lambda 或嵌套函数声明；行为复用通过方法、继承、trait 与 `Callable` 组合。
-
-## 下一步
-
-阅读[泛型、trait 与 interface](/docs/generics-traits-interfaces/)，学习如何用显式类型实参、抽象类、混入和接口组合出更灵活的模型。
+继续阅读[函数与可空安全](/docs/functions-null-safety/)、[类型与容器](/docs/types-collections/)或[语言概览](/docs/language-overview/)。

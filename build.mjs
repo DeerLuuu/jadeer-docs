@@ -23,7 +23,7 @@ const LANGUAGE_SLUGS = new Set([
   "async-signals",
   "stdlib",
   "annotations",
-  "tutorial-wordcount"
+  "tutorial-checksum"
 ]);
 
 function activeNavFor(slug, data) {
@@ -119,9 +119,8 @@ export function build() {
   const homeHtml = renderHomePage({
     samples: {
       greeter: readExample("home-greeter"),
-      nullable: readExample("home-nullable"),
-      match: readExample("home-match"),
-      async: readExample("home-async")
+      inherit: readExample("home-inherit"),
+      bytes: readExample("home-bytes")
     }
   });
   writePage("/", homeHtml);

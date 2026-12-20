@@ -8,7 +8,7 @@ updated: 2026-12-21
 
 `runtime-native/` 是 Jadeer 的原生执行基座：用 C11 编写、无第三方依赖的库 `jadeer_rt`。它提供 GC、容器、对象模型、字节码 VM、异常、协作式任务、平台层、`.jbc` 序列化，并已扩展出**原生 VM 工具链**与**宿主 builtin 层**。
 :::status 当前定位：原生 VM 已可独立跑 `.jbc`，但不是默认 `jadeer` 后端
-截至 2026-12-21，`jadeer-vm` 可以加载 `.jbc` 并执行，`jadeer-jbc` 可以做 info / validate / dump；自举编译器已完成跨模块链接与固定点（stage1 == stage2 == stage3），其三级 585,048 字节镜像就是由 `jadeer-vm` 实际运行/生成的。另一方面，`jadeer` CLI 仍由 Rust 解释器路线实现，完整 signal/事件循环与默认后端切换尚未完成。详见[自举编译器](/docs/selfhost-compiler/)与[路线图](/docs/roadmap/)。
+截至 2026-12-21，`jadeer-vm` 可以加载 `.jbc` 并执行，`jadeer-jbc` 可以做 info / validate / dump；自举编译器已完成跨模块链接与固定点（stage1 == stage2 == stage3），其三级 585,048 字节镜像就是由 `jadeer-vm` 实际运行/生成的。公开仓库只有这条 native 执行路径：没有 Rust 解释器或 Rust CLI 作为默认后端。当前语言级 signal/事件循环与 async 仍未纳入自举子集。详见[自举编译器](/docs/selfhost-compiler/)与[路线图](/docs/roadmap/)。
 :::
 ## 版本基线（2026-12-21）
 | 项目 | 当前结果 |
@@ -43,7 +43,7 @@ updated: 2026-12-21
 所有堆对象由 `JState` 的 GC 拥有；回收是保守式 stop-the-world mark-and-sweep。宿主持有 `JValue` 句柄，不手动 `free`，但跨越可能分配内存的调用时必须用 `j_root_push` 保护根；VM 栈、局部槽、临时值、就绪任务队列与挂起快照由运行时自己的 buffer-root 机制保护。
 - 测试包含 stress collection，验证在频繁 GC 下根管理与对象图追踪仍正确；对象循环引用可被回收。
 - OOM 与违反 API 前置条件的非法操作走 `j_rt_oom`/`abort`，不是可捕获的语言异常；可恢复的校验失败通过 `JResult` 返回。
-- GC 是保守的、单线程的；它并不代表 Rust 解释器路线也有 GC。
+- GC 是保守的、单线程的，由 `runtime-native` 实现；自举编译器生成的 `.jbc` 在 native VM 上运行时使用它。
 ### 哈希、身份与对象
 - 可哈希类型：`null`、`bool`、`float`（±0 归一，NaN 拒绝）、`JBigInt`、`JString`，哈希为冻结的 FNV-1a 64 位。
 - `JObject`、`JFunction`、`JCallable`、`JBytecodeFunction`、`JTask` 等按身份相等且不可哈希。
@@ -62,7 +62,7 @@ VM 默认限制为 `max_steps = 10,000,000`、`max_depth = 256`、`max_stack_slo
 - `JO_AWAIT` 在目标未完成时保存完整任务快照；目标终结后按 FIFO 唤醒并在 `await` 点交付结果或重新抛出异常。`JO_YIELD` 让任务重入队尾。
 - 自等待/等待链成环返回 `JR_ERR_DEADLOCK`（14）；就绪队列空而目标未终结时 `j_task_await` 同样报错。
 :::warning 原生任务基础设施 ≠ 完整 signal/事件循环
-RN-F 的 JTask 与 await/yield 是底层能力；但 `jadeer-vm` 当前**不驱动任务**，含 `await`/`yield` 的程序会被视为 `bad-state` 运行期错误。完整 async/signal 语义与 Rust 解释器的对齐仍是后续工作。
+RN-F 的 JTask 与 await/yield 是底层能力；但 `jadeer-vm` 当前**不驱动任务**，含 `await`/`yield` 的程序会被视为 `bad-state` 运行期错误。完整 async/signal 语义尚未纳入当前自举语言子集，`jadeer-vm` 也尚不驱动任务。
 :::
 ## Host Builtins RN-J 与 `.jbc` v2
 RN-J 把“语言运行时需要、但应由宿主注入”的能力抽象为每 `JState` 的 builtin 注册表。`.jbc` v2 的常量池可以包含 `HOST_BUILTIN (0x0C)` 与 `HOST_CLASS (0x0D)` 记录；加载时按**名称**绑定到已注入的核心表，缺失时报 `JR_ERR_MISSING_BUILTIN = 22`。未调用 `j_host_builtins_set` 时是零能力的安全默认；`J_HOST_SET_CORE` 注入 26 项核心 builtin。
@@ -147,10 +147,10 @@ ctest --test-dir runtime-native/out/build/x64-Debug-host-builtins-independent -C
 ```
 主树 ctest 当前 **17 / 17**，工具与宿主套件为 **5 / 5 + 5 / 5 + 4 / 4**。`host-builtins-independent` 中记录了一个 bootstrap-like 自复制 smoke：程序经 `bc.save_file` 产出与原镜像逐字节相同的副本（镜像层固定点演示）；它是运行时层的演示，独立于自举编译器的 stage1 == stage2 == stage3 固定点（后者也已于 2026-12-21 达成）。
 ## 尚未实现与边界
-- **完整 signal/事件循环对齐**：底层 JTask/await/yield 已有，但 `jadeer-vm` 不驱动任务，Rust 解释器中的 signal 语义尚未在原生侧完整复刻。
+- **完整 signal/事件循环**：底层 JTask/await/yield 已有，但 `jadeer-vm` 不驱动任务，语言级 async/signal 也尚未纳入自举子集。
 - **线程与真并行**：没有抢占式调度、线程、真正并行、定时器、超时、任务组或优先级。
 - **网络与系统扩展**：没有 socket/TLS/HTTP、FFI、stdin、流式/随机 I/O、目录修改、环境变量写入、异步 I/O 或 GUI。
 - **`.jbc` 高级形态**：没有多模块导入表/链接（v2 仍是单模块镜像）、惰性加载、压缩/加密、快照序列化；第三方自定义 builtin 表不在核心范围。
-- **完整前端与默认后端切换**：`runtime-native` 自身不包含完整 `.jde` 编译器前端；自举编译器在 `compiler/src` 已达成固定点，但仅覆盖固定子集，尚未成为 `jadeer` CLI 的默认后端。
+- **完整前端与子集边界**：`runtime-native` 自身不包含 `.jde` 编译器前端；自举编译器在 `compiler/src` 已达成固定点，公开版本就是由 `jadeer-vm` 直接运行自举镜像，没有另一个默认后端需要切换；自举编译器仍只覆盖固定子集。
 - **更丰富标准库**：只有本页与[标准库](/docs/stdlib/)列出的接口；没有完整浮点格式化、数学库或字符串解码。
 要了解原生运行时如何被自举前端使用，请阅读[自举编译器](/docs/selfhost-compiler/)；整体进度见[路线图与限制](/docs/roadmap/)。

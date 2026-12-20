@@ -1,0 +1,7 @@
+from std.bytes import concat, fnv1a64
+from std.text import utf8_bytes
+
+func main() -> void:
+    var parts: Array[Array[int]] = [utf8_bytes("AB"), utf8_bytes("C")]
+    var image: Array[int] = concat(parts)
+    print(len(image), fnv1a64(image))
