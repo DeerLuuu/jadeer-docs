@@ -1,80 +1,142 @@
 ---
 title: 标准库
-description: 当前公开 Jadeer 子集可用的标准模块：std.fs 文本与原始字节、std.env.args、std.text.utf8_bytes、std.num.float_bits、std.bytes.concat/fnv1a64；纯 native Host Builtins。
+description: Jadeer 内置的模块与函数：文件读写、命令行参数、字符串与数值工具、字节运算。
 section: 语言指南
 order: 9
 updated: 2026-12-21
 ---
 
-公开 Jadeer 仓库的标准库刻意保持很小：当前自举编译器只把 **`std.fs`、`std.env.args`、`std.text`、`std.num`、`std.bytes`** 的下列函数映射到 C11 native 运行时的 Host Builtins。`std.async`、`std.io`、`std.math`、`std.time`、`std.random`、`std.net`、`std.http` 等命名空间在当前公开发布中不可用。
+Jadeer 的标准库很小，只包含已经稳定验证过的功能。它们由运行时直接提供，不需要安装任何东西。
 
-这些模块是**合成的标准模块**：不要求磁盘上存在 `std/fs.jde`、`std/bytes.jde` 等文件。当前只支持显式 `from std.<module> import <name>`（可加 `as` 别名）；`import std.bytes`、通配符导入与子路径导入仍不支持。
+## 导入
 
-## 模块与导入
+用 `from ... import ...` 导入需要的函数：
 
 ```jadeer
+from std.fs import read_text, write_text
 from std.env import args
-from std.fs import read_text, write_text, read_bytes, write_bytes
 from std.text import utf8_bytes
 from std.num import float_bits
 from std.bytes import concat, fnv1a64
 ```
 
-用户模块也可按名称导入：`from utils import double`；在项目模式（`--sema-root`）下由自举编译器递归加载、lower、link 后写出单个镜像。支持点分模块路径、相对导入与用户模块的 `from mod import *`；模块别名成员访问尚未支持。
+可以只用其中几行。也支持用 `as` 起别名：
 
-## std.fs：UTF-8 文本与原始字节
+```jadeer
+from std.bytes import concat as join_bytes
+```
 
-| API | 说明 |
+:::note 导入的写法
+标准库只支持 `from 模块 import 名称` 这一种写法。`import std.fs` 与 `from std.fs import *` 都无法使用。
+:::
+
+## 内置函数
+
+以下函数不需要导入即可使用。
+
+### print
+
+输出一个或多个值，之间以空格分隔，末尾换行。
+
+```jadeer
+print("你好")
+print("a", 1, true)
+print()             # 输出一个空行
+```
+
+```text
+你好
+a 1 true
+
+```
+
+`print` 接受 `String`、`int` 与 `bool`，也接受这些类型的可空形式（例如 `int?`）。
+
+:::warning print 不能直接输出 float 与容器
+`print(3.14)`、`print([1, 2])` 无法编译。需要输出浮点数时，可以用 `float_bits` 查看它的位模式；需要输出容器时，请遍历后逐个输出元素。
+:::
+
+### len
+
+返回数组、字典、集合、元组或字符串的长度：
+
+```jadeer
+print(len([1, 2, 3]))           # 3
+print(len({"a": 1}))            # 1
+print(len({1, 2, 2}))           # 2
+print(len((1, 2, 3)))           # 3
+print(len("你好, Jadeer"))       # 10
+```
+
+### range
+
+生成一个从 `start` 到 `stop`（不含）的整数数组，步长为 1：
+
+```jadeer
+var xs: Array[int] = range(3)       # [0, 1, 2]
+var ys: Array[int] = range(2, 5)    # [2, 3, 4]
+```
+
+`range` 常与 `for` 搭配使用：
+
+```jadeer
+for i in range(3):
+    print(i)            # 0、1、2
+```
+
+## std.fs
+
+读写文本文件与二进制文件。
+
+| 函数 | 说明 |
 |---|---|
-| `read_text(path: String) -> String` | 读取整个 UTF-8 文本文件；内容必须是合法 UTF-8 |
-| `write_text(path: String, text: String) -> void` | 覆盖写入 UTF-8 文本；文件不存在时创建，**不创建父目录** |
-| `read_bytes(path: String) -> Array[int]` | 读取整个文件的原始字节，每项是 `0..=255` 的 `int`；可包含 NUL/非法 UTF-8 |
-| `write_bytes(path: String, data: Array[int]) -> void` | 将字节数组写入/截断文件；先整体校验每个元素在 `0..=255`，失败时不改动旧文件 |
+| `read_text(path) -> String` | 读取整个文本文件 |
+| `write_text(path, text)` | 写入文本文件 |
+| `read_bytes(path) -> Array[int]` | 读取文件的原始字节，每项为 `0..255` |
+| `write_bytes(path, data)` | 写入字节 |
 
-文本示例：
-
-```jadeer title="fs-demo/main.jde"
+```jadeer
 from std.fs import read_text, write_text
 
 func main() -> void:
-    write_text("note.txt", "hello\nworld")
+    write_text("note.txt", "第一行\n第二行")
     var text: String = read_text("note.txt")
     print(len(text))
     print(text)
 ```
 
-把程序编译为 `.jbc` 后在当前目录运行，输出为 `11`、`hello`、`world` 三行。`len(text)` 按 Unicode 标量计数。
+```text
+7
+第一行
+第二行
+```
 
-字节与 UTF-8 / float 位视图示例：
+- 文件不存在时，`write_text` 与 `write_bytes` 会创建它。
+- 写入会覆盖原有内容，但**不会自动创建父目录**。
+- `read_text` 要求文件内容是合法的 UTF-8 文本。
 
-```jadeer title="bytes-bits.jde"
+```jadeer
 from std.fs import read_bytes, write_bytes
-from std.text import utf8_bytes
-from std.num import float_bits
 
 func main() -> void:
-    var data: Array[int] = utf8_bytes("A中")
-    write_bytes("bytes.bin", data)
-    var raw: Array[int] = read_bytes("bytes.bin")
-    print(len(data), len(raw), raw[0], raw[1], raw[2], raw[3])
-    var bits: Array[int] = float_bits(1.0)
-    print(len(bits), bits[0], bits[7])
+    write_bytes("data.bin", [65, 66, 67])
+    var data: Array[int] = read_bytes("data.bin")
+    print(len(data), data[0], data[2])
 ```
-
-输出：
 
 ```text
-4 4 65 228 184 173
-8 0 63
+3 65 67
 ```
 
-注意：
+:::note 路径是相对于工作目录的
+文件路径相对于**运行程序时所在的目录**，而不是 `.jde` 文件所在的目录。
+:::
 
-- 路径相对于**当前进程工作目录**，不是 `.jde` 文件所在目录；程序拥有运行它的用户权限，没有路径沙箱。
-- `read_text` 要求合法 UTF-8；`read_bytes` 不做 UTF-8 校验。I/O 失败、参数不合法、越界与上限问题通过 native 运行时/Host Builtins 的异常通道报告（如 `HostBadArg` / `HostRange` / `HostNotFound` / `HostIO`）；当前语言子集尚无语言级 `try/except`。
-- 当前没有 `std.io` stdin 读取、流式/随机文件访问、目录变更（mkdir/rmdir/unlink/rename）、时间、随机数或网络 API。
+## std.env
 
-## std.env：命令行参数
+### args
+
+返回启动程序时传入的命令行参数：
 
 ```jadeer
 from std.env import args
@@ -82,91 +144,133 @@ from std.env import args
 func main() -> void:
     var argv: Array[String] = args()
     print(len(argv))
-    for item in argv:
-        print(item)
+    for a in argv:
+        print(a)
 ```
 
-把程序编译为 `args.jbc` 后运行：
+参数通过 `--` 传给程序：
 
 ```powershell
-.\build\Release\jadeer-vm.exe .\args.jbc -- hello world
+.\build\Release\jadeer-vm.exe .\app.jbc -- hello world
 ```
 
-`args()` 返回 `["hello", "world"]`，输出两参数与逐个值；`--` 之后的参数交给程序，不经过工具自身解析。每次调用 `args()` 都返回**新的** `Array[String]`，修改它不影响下一次调用。
+```text
+2
+hello
+world
+```
 
-## std.text 与 std.num：字节/位视图
+## std.text
 
-| 模块 | 函数 | 签名 |
-|---|---|---|
-| `std.text` | `utf8_bytes` | `utf8_bytes(text: String) -> Array[int]` |
-| `std.num` | `float_bits` | `float_bits(value: float) -> Array[int]` |
+### utf8_bytes
 
-### std.text.utf8_bytes
+把字符串编码为 UTF-8 字节数组：
 
-- 返回输入字符串的精确 UTF-8 编码，数组每项在 `0..=255`；长度等于 UTF-8 **字节数**，不是 Unicode 标量数。
-- 空串返回 `[]`；NUL 编码为单字节 `0`；不追加终止符、不写 BOM、不做 Unicode 规范化。
-- 纯函数、无 I/O；每次调用返回新的 `Array[int]`。
+```jadeer
+from std.text import utf8_bytes
 
-| 输入 | UTF-8 字节 |
+func main() -> void:
+    var data: Array[int] = utf8_bytes("A中")
+    print(len(data), data[0], data[1], data[2], data[3])
+```
+
+```text
+4 65 228 184 173
+```
+
+返回的长度是**字节数**，与 `len` 返回的字符数不同。
+
+## std.num
+
+### float_bits
+
+返回一个浮点数的 64 位表示，按小端序排列为 8 个字节：
+
+```jadeer
+from std.num import float_bits
+
+func main() -> void:
+    var bits: Array[int] = float_bits(1.0)
+    print(len(bits), bits[0], bits[7])
+```
+
+```text
+8 0 63
+```
+
+## std.bytes
+
+处理字节数组。
+
+| 函数 | 说明 |
 |---|---|
-| `"A"` | `[65]` |
-| `"中"` | `[228, 184, 173]` |
-| `"😀"` | `[240, 159, 152, 128]` |
-| `"A\0中😀"` | `[65, 0, 228, 184, 173, 240, 159, 152, 128]` |
-
-### std.num.float_bits
-
-- 返回 `value` 的 IEEE-754 binary64 位模式，固定 8 个字节，按**小端序**排列（下标 0 是最低有效字节）。
-- 逐位保留：`+0.0` 与 `-0.0` 不同；`±Inf`、NaN 的符号/quiet/signaling 位与 payload、次正规数都原样读取。不做数值运算或舍入。
-- 纯函数、无 I/O；每次返回独立的新数组。
-
-| 输入 | 8 字节（下标 0 → 7） |
-|---|---|
-| `1.0` | `[0, 0, 0, 0, 0, 0, 240, 63]` |
-| `-0.0` | `[0, 0, 0, 0, 0, 0, 0, 128]` |
-| `+0.0` | `[0, 0, 0, 0, 0, 0, 0, 0]` |
-| `1.0e999`（溢出为 `+Inf`） | `[0, 0, 0, 0, 0, 0, 240, 127]` |
-| 最小正次正规数 | `[1, 0, 0, 0, 0, 0, 0, 0]` |
-
-这两个模块只支持显式 `from std.text import ...` / `from std.num import ...` 与别名；不提供 UTF-8 解码、字节序转换或浮点构造。
-
-## std.bytes：拼接与 FNV-1a 64
-
-`std.bytes` 用于自举编译器里最热的两个批量操作，随固定点于 2026-12-21 加入：
-
-| 函数 | 签名 | 行为 |
-|---|---|---|
-| `concat` | `concat(parts: Array[Array[int]]) -> Array[int]` | 按顺序拼接所有字节片段为一个新数组；空片段跳过，空 `parts` 返回 `[]` |
-| `fnv1a64` | `fnv1a64(data: Array[int]) -> int` | 返回标准 FNV-1a 64-bit 校验和（无符号 64 位结果，非负 `int`） |
+| `concat(parts) -> Array[int]` | 把多个字节数组按顺序拼接成一个新数组 |
+| `fnv1a64(data) -> int` | 计算字节数组的 FNV-1a 64 位校验和 |
 
 ```jadeer
 from std.bytes import concat, fnv1a64
 
 func main() -> void:
-    var parts: Array[Array[int]] = [[65, 66], [], [67]]
-    var image: Array[int] = concat(parts)
-    var checksum: int = fnv1a64(image)
-    print(len(image), checksum)
+    var a: Array[int] = [65, 66]
+    var b: Array[int] = [67]
+    var joined: Array[int] = concat([a, b])
+    print(len(joined), joined[0], joined[2])
+    print(fnv1a64(joined))
 ```
 
-编译为 `.jbc` 并运行，输出为 `3 18027876433081418475`（`"ABC"` 的 FNV-1a 64 值）。规则：
+```text
+3 65 67
+18027876433081418475
+```
 
-- 两个函数的输入字节都必须在 `0..=255`；`concat` 返回**新数组**，不修改内层数组；`fnv1a64` 不分配数组、确定性、空输入返回 offset basis `14695981039346656037`。
-- `concat` 在分配输出前检查输出长度与内存上限；`fnv1a64` 的结果按 native 整数规则表示。非法元素/参数由 native Host Builtins 通过异常通道报告。
-- 标准向量：`fnv1a64([]) = 14695981039346656037`、`fnv1a64([97]) = 12638187200555641996`、`fnv1a64("foobar") = 9625390261332436968`、`fnv1a64("ABC") = 18027876433081418475`。
+- `concat` 返回一个**新数组**，不会修改传入的数组。
+- `fnv1a64` 对相同的内容总是返回相同的结果，可以用来校验数据是否一致。
+- 数组中的每个数都必须在 `0` 到 `255` 之间。
 
-## 内建函数与当前映射
+## 一个完整的例子
 
-| 内建/标准模块函数 | 当前公开子集 |
-|---|---|
-| `print(...)` | 动态输出 String、int、bool、null 及其可空形式；多参数空格分隔，无参数输出空行；写到 stdout。**不接受 float、Array 或对象**（需先转成支持的表示） |
-| `len(x)` | 当前支持 `Array` 与 `String`（String 按 Unicode 标量计数）；Dictionary/Set/Tuple 不存在 |
-| `range(n)` / `range(a, b)` | 物化为 `Array[int]`，步长 +1，只支持 1–2 个参数 |
-| `Array.append` / `pop` / 下标 | 支持；下标赋值只支持数组元素，不支持对元素的复合赋值；`pop` 空数组有运行期检查 |
-| `String.starts_with` / `ends_with` / `in` / `not in` / 标量索引 | 支持；其他字符串方法（split/trim 等）当前不可用 |
+下面的程序统计一段文字中每个单词出现的次数，用到了字典、数组与标准库：
 
-自举编译器把上述标准函数映射到 `jadeer-vm` 默认注入的 26 项核心 Host Builtins 中的一部分（如 `fs.read_bytes`、`fs.write_bytes`、`fs.read_text`、`fs.write_text`、`proc.args`、`str.utf8_bytes`、`num.float_bits`、`bytes.concat`、`bytes.fnv1a64`）。其余底层 builtin（标准输出/错误、环境、时钟、`bc.save_file`、String/格式化 helpers 等）由 native API 或运行时使用，不等于对 Jadeer 源码公开了同名模块函数。
+```jadeer title="word_count.jde"
+from std.fs import read_text, write_text
 
-## 尚未提供
+func main() -> void:
+    write_text("words.txt", "go run go")
+    var text: String = read_text("words.txt")
 
-`std.io`（stdin/流）、`std.math`、`std.time`、`std.random`、`std.net`、`std.http`、`std.json`、`std.async`、`std.scene`、`std.ai` 都不存在。`print(float)`、`int()`/`float()`/`bool()`/`String()` 转换、`abs`/`min`/`max`、`assert`、闭包和语言级异常不在当前自举子集；没有 `prompt` 模板插值或注解工具元数据的执行语义。详见[语言概览](/docs/language-overview/)与[路线图与限制](/docs/roadmap/)。
+    var counts: Dictionary[String, int] = {}
+    var word: String = ""
+    var words: Array[String] = []
+
+    var i: int = 0
+    while i < len(text):
+        var ch: String = text[i]
+        if ch == " ":
+            if len(word) > 0:
+                words.append(word)
+                word = ""
+        else:
+            word = word + ch
+        i += 1
+    if len(word) > 0:
+        words.append(word)
+
+    for w in words:
+        if w in counts:
+            counts[w] += 1
+        else:
+            counts[w] = 1
+
+    for w in counts:
+        print(w, counts[w])
+```
+
+```text
+go 2
+run 1
+```
+
+## 下一步
+
+- [类型与容器](/docs/types-collections/)：容器的完整用法。
+- [工具与诊断](/docs/cli-diagnostics/)：`jadeer-vm` 与 `jadeer-jbc` 的全部选项。

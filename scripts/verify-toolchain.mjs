@@ -51,11 +51,11 @@ const STAGE1 = path.join(SELFHOST, "stage1.jbc");
 for (const [label, file] of [
   ["jadeer-vm", JADEER_VM],
   ["jadeer-jbc", JADEER_JBC],
-  ["selfhost stage1.jbc", STAGE1]
+  ["编译器镜像 build/selfhost/stage1.jbc", STAGE1]
 ]) {
   if (!file) {
-    console.error(`${label} 未找到。请先构建 native 工具并设置 JADEER_ROOT 指向公开 Jadeer 仓库。`);
-    console.error("例如：$env:JADEER_ROOT = 'S:\\jadeer'");
+    console.error(`未找到 ${label}。`);
+    console.error("请先构建原生工具，并设置 JADEER_ROOT 指向 Jadeer 仓库，例如：$env:JADEER_ROOT = 'S:\\jadeer'");
     process.exit(1);
   }
 }
@@ -86,11 +86,11 @@ try {
   const jbcVersion = invoke(JADEER_JBC, ["--version"], JADEER_ROOT, 30000);
   results.push({ step: "tool versions", vm: trim(vmVersion.stdout), jbc: trim(jbcVersion.stdout) });
 
-  // 纯 native 自举固定点：只核对仓库附带的三级种子。
+  // 自举固定点：核对仓库附带的三级镜像。
   const stages = ["stage1.jbc", "stage2.jbc", "stage3.jbc"].map((name) => {
     const file = path.join(SELFHOST, name);
     if (!fs.existsSync(file)) {
-      problems.push(`fixed point seed missing: ${name}`);
+      problems.push(`缺少固定点镜像：${name}`);
       return { name, missing: true };
     }
     return { name, bytes: fs.statSync(file).size, sha256: sha256(file) };
@@ -101,13 +101,13 @@ try {
     );
     if (!allEqual) {
       problems.push(
-        `fixed point mismatch: ${stages.map((item) => `${item.name}=${item.bytes}/${item.sha256}`).join("; ")}`
+        `固定点不一致：${stages.map((item) => `${item.name}=${item.bytes}/${item.sha256}`).join("; ")}`
       );
     } else {
       results.push({ step: "fixed point", bytes: stages[0].bytes, sha256: stages[0].sha256, files: stages.map((item) => item.name) });
       const validSeed = invoke(JADEER_JBC, ["validate", STAGE1], JADEER_ROOT, 30000);
       if (!expectOk("jadeer-jbc validate stage1.jbc", validSeed, `valid ${STAGE1}`)) {
-        // 继续尝试编译 fixtures；上面的问题已记录。
+        // 继续验证 fixtures；这里的问题已经记录。
       }
     }
   }
@@ -115,6 +115,13 @@ try {
   const cases = [
     { fixture: "jbc_smoke.jde", expect: "add ok" },
     { fixture: "jbc_class_inherit.jde", expect: "inherit ok" },
+    { fixture: "jbc_containers_frontend.jde", expect: "containers ok" },
+    { fixture: "jbc_containers_expected.jde", expect: "container expected ok" },
+    { fixture: "jbc_container_dict.jde", expect: "dict ok" },
+    { fixture: "jbc_container_set.jde", expect: "set ok" },
+    { fixture: "jbc_container_tuple.jde", expect: "tuple ok" },
+    { fixture: "jbc_container_numeric_membership.jde", expect: "numeric membership ok" },
+    { fixture: "jbc_container_aug_stack.jde", expect: "aug stack ok" },
     { fixture: "jbc_phase2_bytes.jde", expect: "std bytes ok" },
     { fixture: "jbc_phase2_float_rounding.jde", expect: "float rounding ok" }
   ];
@@ -123,7 +130,7 @@ try {
     const fixturePath = path.join(FIXTURES, testCase.fixture);
     const imagePath = path.join(temp, testCase.fixture.replace(/\.jde$/, ".jbc"));
 
-    // 只用仓库自带的 stage1.jbc（jadeer-vm 执行）来发射。
+    // 用仓库自带的 stage1.jbc（由 jadeer-vm 执行）来编译。
     const emit = invoke(JADEER_VM, [
       STAGE1,
       "--entry", "main",
@@ -136,7 +143,7 @@ try {
     ]);
     const emitOut = trim(`${emit.stdout || ""}\n${emit.stderr || ""}`);
     if (emit.error || emit.status !== 0 || !emitOut.includes("JBC: wrote") || !fs.existsSync(imagePath) || fs.statSync(imagePath).size === 0) {
-      problems.push(`emit ${testCase.fixture}: selfhost compile failed or wrote no .jbc\n${emitOut.slice(-2000)}`);
+      problems.push(`编译 ${testCase.fixture} 失败或未写出 .jbc\n${emitOut.slice(-2000)}`);
       continue;
     }
 
@@ -144,12 +151,13 @@ try {
     if (!expectOk(`validate ${testCase.fixture}`, validate, `valid ${imagePath}`)) continue;
     const info = invoke(JADEER_JBC, ["info", imagePath], JADEER_ROOT, 30000);
     if (info.status !== 0 || !trim(info.stdout).includes("JADEERBC v2")) {
-      problems.push(`info ${testCase.fixture}: expected a v2 JADEERBC image\n${trim(info.stderr || info.stdout)}`);
+      problems.push(`info ${testCase.fixture}: 不是 JADEERBC v2 镜像\n${trim(info.stderr || info.stdout)}`);
       continue;
     }
 
-    const executed = invoke(JADEER_VM, [imagePath], JADEER_ROOT, 30000);
-    if (!expectOk(`vm ${testCase.fixture}`, executed, testCase.expect)) continue;
+    // jbc_container_aug_stack.jde 会循环 110 万次，需要放宽步数上限。
+    const executed = invoke(JADEER_VM, ["--max-steps", "unlimited", imagePath], JADEER_ROOT, 180000);
+    if (!expectOk(`运行 ${testCase.fixture}`, executed, testCase.expect)) continue;
     results.push({
       fixture: testCase.fixture,
       bytes: fs.statSync(imagePath).size,
@@ -157,22 +165,49 @@ try {
       stdout: trim(executed.stdout)
     });
   }
+
+  // 项目模式：跨模块容器 fixture（需要 --sema-root）。
+  const projectRoot = path.join(FIXTURES, "containers_project");
+  const projectImage = path.join(temp, "containers_project.jbc");
+  const emitProject = invoke(JADEER_VM, [
+    STAGE1,
+    "--entry", "main",
+    "--max-steps", "unlimited",
+    "--max-depth", "unlimited",
+    "--max-stack-slots", "unlimited",
+    "--",
+    path.join(projectRoot, "main.jde"),
+    "--emit-jbc", projectImage,
+    "--sema-root", projectRoot
+  ]);
+  const emitProjectOut = trim(`${emitProject.stdout || ""}\n${emitProject.stderr || ""}`);
+  if (!emitProjectOut.includes("JBC: wrote") || !fs.existsSync(projectImage)) {
+    problems.push(`编译 containers_project 失败或未写出 .jbc\n${emitProjectOut.slice(-2000)}`);
+  } else {
+    const validateProject = invoke(JADEER_JBC, ["validate", projectImage], JADEER_ROOT, 30000);
+    if (expectOk("validate containers_project", validateProject, `valid ${projectImage}`)) {
+      const runProject = invoke(JADEER_VM, [projectImage], JADEER_ROOT, 30000);
+      if (expectOk("运行 containers_project", runProject, "containers project ok")) {
+        results.push({ fixture: "containers_project (项目模式)", bytes: fs.statSync(projectImage).size, format: "JADEERBC v2", stdout: "containers project ok" });
+      }
+    }
+  }
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }
 
 if (problems.length) {
-  console.error(`Toolchain verification failed (${problems.length} problem(s)):`);
+  console.error(`工具链验证失败（${problems.length} 个问题）：`);
   for (const problem of problems) console.error(`\n- ${problem}`);
   process.exit(1);
 }
 
 const fixtureCount = results.filter((result) => result.fixture).length;
 console.log(
-  `OK: pure-native fixed point verified; ${fixtureCount} fixtures emitted by selfhost stage1 on jadeer-vm, validated as JADEERBC v2 by jadeer-jbc, and produced expected stdout on jadeer-vm.`
+  `OK: 固定点已验证；${fixtureCount} 个 fixture 由 stage1.jbc 在 jadeer-vm 上编译、经 jadeer-jbc 校验为 JADEERBC v2，并由 jadeer-vm 运行得到预期输出。`
 );
 for (const result of results) {
   if (result.fixture) console.log(`  - ${result.fixture}: ${result.bytes} bytes -> ${result.stdout}`);
   else if (result.vm) console.log(`  - ${result.vm} / ${result.jbc}`);
-  else if (result.step === "fixed point") console.log(`  - fixed point: ${result.files.join(" == ")} (${result.bytes} bytes, SHA-256 ${result.sha256})`);
+  else if (result.step === "fixed point") console.log(`  - 固定点：${result.files.join(" == ")}（${result.bytes} 字节，SHA-256 ${result.sha256}）`);
 }

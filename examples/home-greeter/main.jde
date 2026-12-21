@@ -2,7 +2,7 @@ class Greeter:
     var name: String = "Jadeer"
 
     func greet() -> String:
-        return "Hello, " + self.name
+        return "你好, " + self.name
 
 func main() -> void:
     var g: Greeter = Greeter.new()

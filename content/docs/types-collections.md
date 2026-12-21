@@ -1,90 +1,392 @@
 ---
 title: 类型与容器
-description: 当前公开 Jadeer 子集的 int/float/bool/String/Array/range 与可空类型行为；Dictionary、Set、Tuple、泛型与完整容器方法尚未实现。
+description: Jadeer 的基本类型，以及数组、字典、集合、元组四种容器的用法。
 section: 语言指南
 order: 4
 updated: 2026-12-21
 ---
 
-公开 Jadeer 自举编译器当前支持的值类型是 `int`、`float`、`bool`、`String`、`void`，容器只有 `Array[T]`，以及物化为 `Array[int]` 的 `range(...)`。**Dictionary、Set、Tuple 尚未纳入自举前端**。本页只描述当前公开子集。
+Jadeer 提供四种容器：`Array`（数组）、`Dictionary`（字典）、`Set`（集合）和 `Tuple`（元组）。它们都是**类型化**的：声明时必须指明元素类型，编译器会检查放进去的每一个值。
+
+| 容器 | 有序 | 可修改 | 允许重复 | 典型用途 |
+|---|---|---|---|---|
+| `Array[T]` | 是 | 是 | 是 | 一系列同类型的值 |
+| `Dictionary[K, V]` | 是（插入顺序） | 是 | 键唯一 | 键到值的映射 |
+| `Set[T]` | 是（首次出现顺序） | 是 | 否 | 不重复的值 |
+| `Tuple[...]` | 是 | 否 | 是 | 一组固定数量的值 |
 
 ## 基本类型
 
-| 类型 | 说明 | 示例 |
-|---|---|---|
-| `int` | 整数值；支持负数、算术、比较与位运算（底层 native BigInt 支撑大整数和 64-bit 校验和结果） | `42`、`-7`、`fnv1a64(bytes)` |
-| `float` | IEEE 754 binary64 浮点；十进制/科学记数法字面量正确舍入到 binary64，支持 ±0、次正规与 ±Inf | `3.14`、`1.0e3` |
-| `bool` | `true` / `false` | `true` |
-| `String` | UTF-8 字符串值；`+` 拼接；按 Unicode 标量索引与 `len` | `"Jadeer"`、`"A中😀"` |
-| `Array[T]` | 同质元素的可变数组；`append`、`pop`、下标读写与 `len` | `[1, 2, 3]` |
-| `T?` | 可空类型 | `int?`、`String?` |
-| `void` | 无返回值 | `func main() -> void:` |
+### 整数与浮点数
 
-- `int` 与 `float` 不静默互相赋值；`/` 为真除法（结果 `float`），`//` 为整数除法。
-- 当前只有 `Array`，没有 Dictionary、Set、Tuple、Range 类型、`Callable`、`Task` 或 `any`。
-- `print` 只支持 String、int、bool、null 及其可空形式；**`print(float)` 尚不支持**，数组/对象打印也未实现。
-- `int()` / `float()` / `bool()` / `String()` 转换、`abs` / `min` / `max`、`assert` 尚未纳入发射器。
-
-## Array[T]
+`int` 的大小不受限制。`float` 是 64 位浮点数。
 
 ```jadeer
-func main() -> void:
-    var xs: Array[int] = [3, 1, 2]
-    xs.append(4)
-    var last: int = xs.pop()
-    print(len(xs), xs[0], xs[2], last)
-    xs[1] = 9
-    print(xs[1])
+var count: int = 42
+var ratio: float = 0.75
 ```
 
-当前支持：
+整数与浮点数不会自动互相转换。`/` 总是返回 `float`，`//` 返回 `int`。
 
-- 数组字面量、下标读取与下标赋值（下标越界由 native VM 报告运行时错误）。
-- `append(value)`：追加到末尾。
-- `pop()`：移除并返回末尾元素；空数组上的 `pop` 有运行期检查；接收者只求值一次。
-- `len(xs)`：数组长度。
-- `for x in xs:` 遍历数组元素。
-- `range(n)` / `range(a, b)`：生成 `Array[int]`，步长 +1，只支持 1–2 个参数。例如 `for i in range(4):` 遍历 `0, 1, 2, 3`。
-
-当前不支持：
-
-- 对数组元素使用复合赋值（`xs[i] += 1` 不合法；请写 `xs[i] = xs[i] + 1`）。
-- 数组 `+` 拼接、切片/排序/反转/filter/map 等方法。
-- 数组相等比较或 Array 的 `in` 成员测试不作为当前子集承诺；字符串的 `in`/`not in` 是支持的。
-- 多维数组（`Array[Array[int]]`）与 `std.bytes.concat` 是支持的；但不存在 Tuple/Dictionary/Set 容器。
-
-## String
+### 布尔值与字符串
 
 ```jadeer
-func main() -> void:
-    var s: String = "Hello, 中😀"
-    print(len(s), s[0], s[1])
-    print(s.starts_with("Hello"), s.ends_with("😀"))
-    print("中" in s, "xyz" not in s)
+var ok: bool = true
+var name: String = "Jadeer"
 ```
 
-- `len(s)` 按 Unicode 标量计数，`s[i]` 返回该位置的标量（单字符 String）；越界是运行时错误。
-- `+` 拼接；`starts_with(prefix)` / `ends_with(suffix)`；`in` / `not in` 子串测试。
-- 字符串字面量支持 UTF-8 原文（CJK、emoji、四字节标量、嵌入 `\0`）与 `\u` / `\U` 转义；`\n` 等转义可用。
-- 当前没有 `split`、`trim`、`replace`、`substring`、`find` 等字符串方法，也没有模板插值/`prompt`。
-- `len` 不接受 `String?`；null 值与 String 不能混用。
-- `std.text.utf8_bytes` 可取得 UTF-8 字节数组；`std.bytes.fnv1a64` 可计算字节序列校验和。详见[标准库](/docs/stdlib/)。
-
-## 可空类型 T?
+字符串是 Unicode 文本。`len` 返回字符数（而非字节数），下标按字符取值：
 
 ```jadeer
-func main() -> void:
-    var maybe: int? = null
-    if maybe == null:
-        print("none")
-    else:
-        print("some", maybe)
+var s: String = "你好, Jadeer"
+print(len(s))      # 10
+print(s[0])        # 你
 ```
 
-- `T?` 可以接受 `T` 或 `null`；可空值支持相等比较与 print 的相应形式。
-- nullable 类成员访问有部分 lowering 支持，但完整流敏感收窄、确定赋值与所有可空组合尚未完成；不要假设任意可空表达式都能自动收窄。
-- `len(String?)` 等组合会被 Sema 拒绝。
+常用方法：
 
-## 尚未实现的容器（后续路线）
+| 方法 | 说明 |
+|---|---|
+| `s[i]` | 取第 `i` 个字符 |
+| `s + t` | 拼接字符串 |
+| `s.starts_with(prefix)` | 是否以 `prefix` 开头 |
+| `s.ends_with(suffix)` | 是否以 `suffix` 结尾 |
+| `x in s` | 是否包含子串 `x` |
 
-Dictionary、Set、Tuple 以及它们对应的字面量、下标、`len`、迭代、比较/打印、Sema/HIR/emitter 支持仍在下一阶段路线中，**当前公开版本不可用**。native 运行时底层虽有部分容器代码，但前端尚未把它们纳入语言。详见[路线图与限制](/docs/roadmap/)与[类型概览](/docs/language-overview/)。
+## 数组
+
+数组保存一列同类型的值，长度可以变化。
+
+### 创建
+
+```jadeer
+var xs: Array[int] = [3, 1, 2]
+var names: Array[String] = []
+```
+
+### 读取与修改
+
+下标从 `0` 开始。
+
+```jadeer
+var xs: Array[int] = [3, 1, 2]
+print(xs[0])        # 3
+xs[1] = 9           # xs 现在是 [3, 9, 2]
+xs[0] += 10         # xs 现在是 [13, 9, 2]
+```
+
+:::danger 越界是运行时错误
+读取不存在的下标会让程序以运行时错误 `range` 终止（退出码 5）。访问前请先用 `len(xs)` 检查长度。
+:::
+
+### 添加与删除
+
+```jadeer
+var xs: Array[int] = [1, 2]
+xs.append(3)            # xs 现在是 [1, 2, 3]
+var last: int = xs.pop()    # last 为 3，xs 现在是 [1, 2]
+```
+
+| 方法 | 说明 |
+|---|---|
+| `xs.append(value)` | 在末尾添加一个元素 |
+| `xs.pop()` | 删除并返回末尾元素 |
+
+### 遍历
+
+```jadeer
+var xs: Array[int] = [10, 20, 30]
+for x in xs:
+    print(x)
+```
+
+```text
+10
+20
+30
+```
+
+### 长度与成员测试
+
+```jadeer
+var xs: Array[int] = [1, 2, 3]
+print(len(xs))          # 3
+print(2 in xs)          # true
+print(9 not in xs)      # true
+```
+
+## 字典
+
+字典保存键值对，每个键对应一个值。键必须唯一，重复的键会更新原有的值。
+
+### 创建
+
+```jadeer
+var scores: Dictionary[String, int] = {"alice": 90, "bob": 80}
+```
+
+空的字典写作 `{}`。编译器会根据变量声明中的类型判断它是字典还是集合。
+
+```jadeer
+var empty: Dictionary[String, int] = {}
+```
+
+### 读取与修改
+
+用方括号读写：
+
+```jadeer
+var scores: Dictionary[String, int] = {"alice": 90, "bob": 80}
+print(scores["alice"])     # 90
+
+scores["bob"] = 85             # 修改已有的键
+scores["carol"] = 70           # 添加新的键
+scores["alice"] += 5           # 复合赋值
+```
+
+:::warning 读取不存在的键是运行时错误
+`d["missing"]` 会让程序以运行时错误 `not-found` 终止（退出码 5）。同样，`d["missing"] += 1` 也会失败，因为它需要先读取旧值。不确定键是否存在时，请用 `in` 判断或使用 `get`：
+
+```jadeer
+if "dave" in scores:
+    print(scores["dave"])
+
+var dave: int = scores.get("dave", 0)     # 键不存在时返回默认值
+```
+:::
+
+### 方法
+
+| 方法 | 说明 |
+|---|---|
+| `d[key]` | 读取键对应的值 |
+| `d[key] = value` | 设置键对应的值 |
+| `d.get(key, default)` | 键存在时返回对应的值，否则返回 `default` |
+| `d.keys()` | 返回包含所有键的新数组 |
+| `d.values()` | 返回包含所有值的新数组 |
+
+```jadeer
+var scores: Dictionary[String, int] = {"alice": 90, "bob": 80}
+var ks: Array[String] = scores.keys()
+var vs: Array[int] = scores.values()
+print(ks[0], vs[0])       # alice 90
+print(scores.get("carol", 0))     # 0
+```
+
+### 遍历
+
+`for` 遍历字典时得到的是**键**：
+
+```jadeer
+var scores: Dictionary[String, int] = {"alice": 90, "bob": 80}
+for name in scores:
+    print(name, scores[name])
+```
+
+```text
+alice 90
+bob 80
+```
+
+也可以遍历 `values()`：
+
+```jadeer
+for score in scores.values():
+    print(score)
+```
+
+### 顺序
+
+字典保持**插入顺序**。修改已有键的值不会改变它的位置：
+
+```jadeer
+var d: Dictionary[String, int] = {"x": 1, "y": 2}
+d["x"] = 100
+var ks: Array[String] = d.keys()
+print(ks[0], ks[1])       # x y
+```
+
+### 比较
+
+两个字典相等，当且仅当它们包含相同的键值对，与顺序无关：
+
+```jadeer
+var a: Dictionary[String, int] = {"x": 1, "y": 2}
+var b: Dictionary[String, int] = {"y": 2, "x": 1}
+print(a == b)             # true
+```
+
+## 集合
+
+集合保存不重复的值。
+
+### 创建
+
+重复的元素会被自动去掉：
+
+```jadeer
+var seen: Set[int] = {3, 1, 2, 3, 1}
+print(len(seen))          # 3
+```
+
+### 添加与删除
+
+```jadeer
+var seen: Set[int] = {1, 2}
+seen.add(9)                   # seen 现在是 {1, 2, 9}
+seen.add(2)                   # 已存在，集合不变
+var removed: bool = seen.remove(2)    # removed 为 true
+var again: bool = seen.remove(2)      # again 为 false，元素已不存在
+```
+
+| 方法 | 说明 |
+|---|---|
+| `s.add(value)` | 添加元素；已存在时不做任何事 |
+| `s.remove(value)` | 删除元素并返回 `true`；元素不存在时返回 `false` |
+
+### 成员测试
+
+```jadeer
+var seen: Set[int] = {1, 2, 9}
+print(2 in seen)          # true
+print(7 in seen)          # false
+print(7 not in seen)      # true
+```
+
+### 遍历
+
+集合按元素**首次出现的顺序**迭代：
+
+```jadeer
+var seen: Set[int] = {3, 1, 2}
+for x in seen:
+    print(x)
+```
+
+```text
+3
+1
+2
+```
+
+:::note 集合没有下标
+集合不能通过下标访问，`s[0]` 会产生 `NotIndexable` 诊断。需要按位置访问时请改用数组。
+:::
+
+## 元组
+
+元组把固定数量的值组合在一起。它一旦创建就不能修改。
+
+### 创建
+
+```jadeer
+var point: Tuple[int, String] = (7, "seven")
+var pair: Tuple[int, int] = (1, 2)
+```
+
+单元素元组必须带一个尾逗号，否则会被当作普通的括号：
+
+```jadeer
+var single: Tuple[int] = (42,)     # 元组，长度为 1
+var number: int = (42)             # 只是整数 42
+var empty: Tuple[] = ()            # 空元组
+```
+
+### 读取
+
+下标必须是**编译期常量**：
+
+```jadeer
+var point: Tuple[int, String] = (7, "seven")
+print(point[0])           # 7
+print(point[1])           # seven
+print(len(point))         # 2
+```
+
+```jadeer
+const SECOND: int = 1
+print(point[SECOND])      # seven
+```
+
+:::warning 元组不可修改
+`t[0] = 9` 会产生 `AssignToTuple` 诊断。需要修改内容时请改用数组。
+:::
+
+### 嵌套
+
+元组可以嵌套：
+
+```jadeer
+var nested: Tuple[int, Tuple[int, int]] = (3, (4, 5))
+print(nested[1][0])       # 4
+```
+
+### 成员测试与比较
+
+```jadeer
+var t: Tuple[int, int, int] = (1, 2, 3)
+print(2 in t)             # true
+print((1, "a") == (1, "a"))     # true
+```
+
+### 作为函数的参数与返回值
+
+元组适合让函数返回多个值：
+
+```jadeer
+func min_max(xs: Array[int]) -> Tuple[int, int]:
+    var lo: int = xs[0]
+    var hi: int = xs[0]
+    for x in xs:
+        if x < lo:
+            lo = x
+        if x > hi:
+            hi = x
+    return (lo, hi)
+
+func main() -> void:
+    var result: Tuple[int, int] = min_max([4, 9, 2])
+    print(result[0], result[1])     # 2 9
+```
+
+:::note 元组不能遍历
+`for x in t` 会产生 `TupleIteration` 诊断。请用下标逐个访问元素。
+:::
+
+## 嵌套容器
+
+容器的元素也可以是容器：
+
+```jadeer
+var grid: Array[Array[int]] = [[1, 2], [3, 4]]
+print(grid[1][0])             # 3
+
+var table: Dictionary[String, Array[int]] = {"odd": [1, 3], "even": [2]}
+table["even"].append(4)       # table["even"] 现在是 [2, 4]
+print(len(table["even"]))     # 2
+```
+
+字典里的数组与取出来赋给变量的数组是同一个对象，修改其中一处，另一处也会看到：
+
+```jadeer
+var table: Dictionary[String, Array[int]] = {"even": [2]}
+var list: Array[int] = table["even"]
+list.append(4)
+print(len(table["even"]))     # 2
+```
+
+## 可空类型
+
+在类型后加 `?` 表示这个值也可以是 `null`：
+
+```jadeer
+var hit: int? = 5
+var miss: int? = null
+```
+
+可空类型的详细规则见[函数与可空安全](/docs/functions-null-safety/)。
+
+## 下一步
+
+- [函数与可空安全](/docs/functions-null-safety/)：`T?`、`null` 与类型测试。
+- [类与继承](/docs/classes/)：用类组织数据与行为。

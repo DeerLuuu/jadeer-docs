@@ -122,7 +122,7 @@ export function renderFooter({ compact = false, home = false } = {}) {
       links: [
         ["文档总览", "/docs/"],
         ["快速开始", "/docs/getting-started/"],
-        ["完整示例", "/docs/tutorial-checksum/"],
+        ["教程：词频统计", "/docs/tutorial-wordcount/"],
         ["项目结构", "/docs/project-structure/"]
       ]
     },
@@ -152,7 +152,7 @@ export function renderFooter({ compact = false, home = false } = {}) {
     '<div class="container site-footer__grid">',
     '<div class="site-footer__brand">',
     `<a class="brand brand--footer" href="/">${logoMark({ size: 34 })}<span class="brand__text">${site.name}<span class="brand__sub">文档</span></span></a>`,
-    '<p>纯 native VM + 自举固定点：Jadeer 自写编译器、C11 运行时与可复现的 stage 种子。</p>',
+    "<p>面向本地软件的静态类型编程语言。</p>",
     `<span class="status-chip"><i></i>${escapeHtml(site.statusLabel)}</span>`,
     "</div>",
     ...columns.map(
@@ -164,7 +164,7 @@ export function renderFooter({ compact = false, home = false } = {}) {
     "</div>",
     '<div class="container site-footer__bottom">',
     "<span>© 2026 Jadeer Project · 官方中文文档</span>",
-    "<span>构建基线：2026-12-21 · 纯 native VM + 自举固定点</span>",
+    "<span>最后更新：2026-12-21</span>",
     "</div>",
     "</footer>"
   ].join("");

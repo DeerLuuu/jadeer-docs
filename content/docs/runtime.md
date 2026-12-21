@@ -1,71 +1,271 @@
 ---
 title: 编译器内部
-description: 了解 Jadeer 自举编译器从 .jde 到 .jbc v2 的内部阶段：Lexer、Parser/AST、Sema、HIR/项目链接、bytecode emitter 与 native VM 执行。
+description: 跟随一个真实程序走完编译的每个阶段，看源码如何一步步变成字节码。
 section: 工程与参考
 order: 2
 updated: 2026-12-21
 ---
 
-`runtime/` 不是本公开仓库的组成部分。这里的“运行时”指两件事：用 Jadeer 自己编写的**自举编译器**（`compiler/src/`）把 `.jde` 变为 `.jbc` v2，以及 C11 原生运行时（`runtime-native/`）加载并执行这些镜像。本页跟随一次编译，从源码走到 native VM。
+本页用一个具体的程序，展示 Jadeer 编译器在六个阶段中分别做了什么。读完之后，你会知道如何查看每个阶段的输出，并在程序表现不符合预期时找到问题所在。
 
-## 总览
+## 示例程序
 
-```text
-.jde 源码
-  → Lexer（token 流，按 Unicode 标量处理 UTF-8 与转义）
-  → Parser / AST
-  → Sema（名称、类型、模块、调用与部分可空规则）
-  → HIR（lower）→ 项目加载 / 跨模块链接（ProjectLinker）
-  → bytecode emitter（.jbc v2，带 FNV-1a 64 校验和）
-  → jadeer-jbc validate
-  → jadeer-vm + C11 runtime-native（GC、VM、26 项 Host Builtins）
+```jadeer title="point.jde"
+class Point:
+    var x: int = 0
+    var y: int = 0
+
+    func _init(x0: int, y0: int) -> void:
+        self.x = x0
+        self.y = y0
+
+    func sum() -> int:
+        return self.x + self.y
+
+func main() -> void:
+    var p: Point = Point.new(3, 4)
+    print(p.sum())
 ```
 
-这条链路完全由发布物自身构成：`.jde` 编译器前端编译为 `.jbc` v2 后，由 `jadeer-vm` 执行；同一套自举编译器也能编译 `compiler/src` 自身，连续两代输出一致即固定点。
+它定义了一个有两个字段的类，然后在 `main` 中创建实例并输出两个字段之和。运行结果是 `7`。
 
-## Lexer：UTF-8 与 token
+下面逐个阶段查看编译器对它的处理。
 
-- 输入源码为 UTF-8；字符串字面量支持 CJK、emoji、四字节标量与嵌入 NUL，以及 `\u` / `\U` 转义。
-- Unicode 标量表以相对路径 `compiler/src/lexer/unicode_scalars.txt` 读取；因此**必须在仓库根目录运行编译器**（尤其是源码包含转义或编译 `compiler/src` 自身时）。
-- 产出 token 流、注释与位置信息，供 Parser 形成 AST 与诊断。
+## 阶段一：词法分析
 
-## Parser 与 AST
+编译器先把源码切分成一个个**记号**。关键字、标识符、数字、字符串、运算符各自成为一个记号，空白与换行用来划分记号的边界，缩进则被记录下来。
 
-- 支持当前子集：顶层 `func` / `var` / `const`、类与 `extends`、`_init`、顶层 `enum`、`if/elif/else`、`while`、`for x in Array`、`break/continue/pass`、`return`、导入、条件表达式、位运算、短路逻辑与字符串成员测试等。
-- AST 节点同时支撑 `--parse` 摘要、`--dump` 文本、`--dump-view <html>` 交互式视图与后续 Sema/HIR。
-- 语法错误会形成诊断并阻止 `.jbc` 写出。
+对示例程序运行 `--parse`：
 
-## Sema：名称、类型与调用检查
+```text
+chars: 264 tokens: 102 errors: 0
+comments: 0
+AST: imports 0 decls 2 parse_errors 0
+```
 
-- 名称与作用域解析：局部变量、参数、全局变量、函数、类、枚举与类型名，处理局部/字段对类型名的遮蔽。
-- 类型检查覆盖当前支持的值类型、`Array[T]`、`String`、类继承关系、顶层 enum、`is`/`is not`/`as` 的类与枚举目标、函数调用参数个数与类型。
-- nullable 检查有部分支持：`T?` / `null`、可空值相等比较、可空数值比较与部分类成员访问 lowering；完整的流敏感收窄与确定赋值尚未完成。
-- 内置函数与标准模块映射：`print`、`len`、`range`、`std.fs`、`std.env.args`、`std.text.utf8_bytes`、`std.num.float_bits`、`std.bytes.*`。
-- Sema 会拒绝尚未实现的语法（泛型、trait/interface、异常、`match`/`with`、async 等），不会静默误发射。需要特别注意：**编译失败时退出码仍可能为 0**，需检查 `SEMA: diagnostics` 与 `JBC: wrote`。
+- `tokens: 102` 表示切分出了 102 个记号。
+- `decls 2` 表示识别出两个顶层声明：类 `Point` 与函数 `main`。
 
-## HIR lowering 与项目链接
+词法分析器同时负责处理字符串里的转义序列。为此它要加载一张 Unicode 标量表：
 
-- AST 先 lower 到高层中间表示 HIR；`hir/project.jde` 表示 `HirProject` / `HirModuleUnit` / `HirImportBinding`，`hir/link.jde` 实现 `ProjectLinker` / `link_project`。
-- 项目模式（`--sema-root`）按入口文件相对根的路径推导模块名，递归加载 import 图：支持 `from a.b import name as alias`、相对导入与用户模块通配符导入。
-- 链接器重定位跨模块 globals、functions/calls/constructors、classes/base classes 与 enums，并保持模块初始化顺序与入口 `main`。最终输出**单个** `.jbc` 镜像，把多模块项目合并为可执行单元。
-- 循环导入仅诊断，不参与正常链接；模块别名成员访问尚未支持。
+```text
+compiler/src/lexer/unicode_scalars.txt
+```
 
-## Bytecode emitter 与 `.jbc` v2
+:::note 为什么要在仓库根目录运行
+这张表是按相对路径加载的。如果换到别的目录运行编译器，含 `\u` 或 `\U` 转义的源码就无法编译。
+:::
 
-- 发射器把 HIR 转为 `.jbc` v2（`JADEERBC v2`）：常量池、函数、类、全局、代码与元数据记录；`.jbc` 加载器兼容 v1/v2。
-- 镜像带 FNV-1a 64 校验和；`jadeer-jbc validate` 会校验格式与完整性。
-- 性能优化后，emitter 用 `parts` 列表与一次 `std.bytes.concat` 批量拼接镜像，并用一次 `std.bytes.fnv1a64` 计算校验和，移除逐字节 append 与手写 FNV 循环；同时保留字符串/常量桶式哈希缓存。
-- 当前标准模块 `std.bytes` 的两个新函数也参与自举编译器发射自身的过程；镜像布局与固定点是自举闭环的一部分。
+## 阶段二：语法分析
 
-## native VM 执行
+编译器按照语法规则，把记号组织成一棵**语法树**。树的每个节点对应源码中的一个结构：类声明、字段、方法、语句、表达式。
 
-- `jadeer-vm` 加载并校验 `.jbc`；`.jbc` v2 中按**名称**绑定 Host Builtin 记录，默认注入 26 项核心表（34 slots），缺失时报加载错误；`--no-builtins` 可关闭注入。
-- 运行时提供保守式 mark-and-sweep GC、值/容器、类/对象元数据、异常表、JTask、BigInt、平台层与语言级 VM 指令；完整能力、工具用法和验证数字见[原生运行时](/docs/native-runtime/)。
-- VM 默认限制 `max_steps = 10,000,000`、`max_depth = 256`、`max_stack_slots = 1,048,576`；运行自举编译器时需显式设为 `unlimited`。
-- `jadeer-vm` 退出码：0 成功、1 未捕获异常、2 用法错误、3 加载失败、4 入口缺失或参数不对、5 运行时错误。
+用 `--dump` 可以看到完整的语法树。下面是 `main` 函数对应的部分：
 
-## 与自举的关系
+```text
+FuncDecl(name=Ident("main"), static=false, async=false, params=0, type_params=0)
+ty:
+NamedType(void)
+body:
+VarDecl(name=Ident("p"), static=false)
+ty:
+NamedType(Point)
+init:
+CallExpr
+callee:
+MemberExpr
+object:
+Ident("Point")
+member:
+Ident("new")
+args:
+IntLiteralExpr(radix=Decimal, digits="3", raw="3")
+IntLiteralExpr(radix=Decimal, digits="4", raw="4")
+```
 
-`compiler/src` 的源码是 `.jde`；仓库自带的 `stage1.jbc` 由 `jadeer-vm` 执行，输入 `compiler/src/main.jde --emit-jbc ... --sema-root compiler/src` 后生成 `stage2.jbc`；对 `stage2.jbc` 重复同样的命令生成 `stage3.jbc`。两级镜像均为 585,048 字节、SHA-256 相同。完整流水线与限制见[自举编译器](/docs/selfhost-compiler/)。
+可以看出，`Point.new(3, 4)` 在语法树里是一个“调用表达式”，被调用的东西是 `Point` 的成员 `new`。语法分析只关心**结构是否合法**，还不管 `Point` 是否存在、`3` 的类型对不对。
 
-文中所有编译、链接、执行与校验步骤都发生在 Jadeer 自写前端 + C11 native VM 上。
+如果源码有语法错误，这一步会报告出来。之后的所有阶段都会被跳过。
+
+## 阶段三：语义分析
+
+编译器检查程序**是否有意义**：名字是否已定义、类型是否匹配、函数调用的参数个数与类型是否正确。
+
+用 `--sema` 可以看到这一阶段的结果：
+
+```text
+SEMA: diagnostics 0
+```
+
+`diagnostics 0` 表示没有发现问题。
+
+### 诊断从哪里来
+
+把示例程序改错一处，就能看到语义分析的作用：
+
+```jadeer
+var p: Point = Point.new("三", 4)
+```
+
+```text
+SEMA ERROR: CallArgType argument type String does not match parameter int 13 30
+```
+
+诊断给出了出错的模块、代码、说明与位置。所有语义错误的说明见[工具与诊断](/docs/cli-diagnostics/#常见诊断速查)。
+
+### 这一步决定了什么
+
+语义分析为每个表达式确定了类型，并把每个名字关联到它的定义。这些信息会随语法树一起交给下一个阶段。
+
+## 阶段四：中间表示
+
+编译器把语法树转换成**中间表示**（HIR）。它比语法树更规整，更适合生成指令：没有嵌套的控制流，每个值都有明确的编号与类型。
+
+用 `--hir` 可以查看：
+
+```text
+HIR: functions 3 globals 0 classes 1 enums 0 main_index 2
+Class[0](name="Point", base="", base_index=-1, own_field_base=0, total_fields=2, fields=2, methods=2, line=1, offset=0)
+Field(name="x", slot=0, type="int", static=false, const=false)
+Field(name="y", slot=1, type="int", static=false, const=false)
+Method(name="_init", function_index=0, arity=3, declared_params=2, self_index=0, self_type="Point", static=false, unsupported="")
+Method(name="sum", function_index=1, arity=1, declared_params=0, self_index=0, self_type="Point", static=false, unsupported="")
+Function[1](name="Point.sum", is_method=true, owner="Point", method="sum", self_type="Point", self_index=0, params=1, locals=1, return="int", unsupported_params=false)
+```
+
+从 `Field(name="x", slot=0, ...)` 可以看到，每个字段已经分配了一个固定的编号 `slot`。`Point` 有两个字段，所以 `total_fields=2`。
+
+:::tip 字段布局
+字段的编号是从基类继承下来的字段排在前面，子类自己的字段排在后面。这个布局决定了对象在内存中的样子。
+:::
+
+## 阶段五：模块链接
+
+如果程序由多个文件组成，编译器需要把它们合并成一个整体。这一步解析所有 `import`，把被导入的函数、类与常量并入同一个程序，并重新编号。
+
+单文件程序没有导入，这一步几乎不做任何事情。项目模式下的链接过程见[项目结构](/docs/project-structure/#多文件项目)。
+
+## 阶段六：字节码发射
+
+最后，编译器把中间表示翻译成虚拟机指令，并把所有函数、类与常量打包进一个 `.jbc` 镜像。
+
+```text
+JBC: wrote .\point.jbc bytes 668 functions 3 classes 0
+```
+
+### 镜像里有什么
+
+用 `jadeer-jbc info` 查看概要：
+
+```text
+size: 668 bytes
+format: JADEERBC v2
+flags: checksum
+pool: 22 records
+module: "main" functions=3 globals=0
+counts: bigint=4 string=11 class=1 fn=3 builtin=2
+```
+
+- `functions=3`：`Point._init`、`Point.sum` 与 `main`。
+- `class=1`：`Point`。
+- `builtin=2`：程序用到了两个内建函数。
+- `string=11`：用到的名称与文本，如 `"Point"`、`"sum"`。
+
+### 指令长什么样
+
+用 `jadeer-jbc dump` 可以看到每个函数的反汇编。下面是 `main`：
+
+```text
+fn #2 "main" arity=0 locals=1 consts=10 code=25
+  consts:
+    const[0] -> #3 class("Point")
+    const[3] -> #8 "_init"
+    const[4] -> #9 bigint(3)
+    const[5] -> #10 bigint(4)
+    const[6] -> #12 builtin("stdout.write")
+    const[7] -> #14 builtin("str.from_int")
+    const[8] -> #15 "sum"
+    const[9] -> #16 "\x0a"
+  code:
+    0: JO_NEW_OBJECT 0     ; 创建一个 Point 实例
+    1: JO_DUP 0
+    2: JO_LOAD_CONST 1     ; 字段 x 的初始值 0
+    3: JO_SET_FIELD 0      ; 写入字段 x
+    4: JO_DUP 0
+    5: JO_LOAD_CONST 2     ; 字段 y 的初始值 0
+    6: JO_SET_FIELD 1      ; 写入字段 y
+    7: JO_DUP 0
+    8: JO_LOAD_METHOD 3    ; 取出方法 _init
+    9: JO_LOAD_CONST 4     ; 实参 3
+   10: JO_LOAD_CONST 5     ; 实参 4
+   11: JO_CALL 2           ; 调用 _init(3, 4)
+   12: JO_POP 0
+   13: JO_STORE_LOCAL 0    ; 保存到变量 p
+```
+
+这段指令清楚地显示了 `Point.new(3, 4)` 的完整过程：
+
+1. **创建对象**（`JO_NEW_OBJECT`）。
+2. **初始化每个字段**（`JO_SET_FIELD`）。这就是为什么字段必须写初始值。
+3. **调用构造器**（`JO_CALL`）。
+
+### print 做了什么
+
+`main` 的后半部分是 `print(p.sum())`：
+
+```text
+   14: JO_LOAD_CONST 6     ; 内建函数 stdout.write
+   15: JO_LOAD_CONST 7     ; 内建函数 str.from_int
+   16: JO_LOAD_LOCAL 0     ; 变量 p
+   17: JO_LOAD_METHOD 8    ; 取出方法 sum
+   18: JO_CALL 0           ; 调用 p.sum()
+   19: JO_CALL 1           ; 调用 str.from_int(结果)
+   20: JO_LOAD_CONST 9     ; 换行符
+   21: JO_STR_CONCAT 0     ; 拼接
+   22: JO_CALL 1           ; 调用 stdout.write(...)
+```
+
+`print` 并不是一条指令。编译器把它展开成了三步：
+
+1. 用 `str.from_int` 把整数转换成字符串。
+2. 用 `JO_STR_CONCAT` 在末尾接上换行符。
+3. 用 `stdout.write` 输出。
+
+:::note 为什么 print 不能输出 float 与容器
+`print` 的展开需要为每种类型找到对应的转换函数。目前只有 `String`、`int` 与 `bool` 有转换函数，所以其他类型无法直接 `print`。
+:::
+
+## 运行
+
+镜像生成后，就可以交给虚拟机执行：
+
+```powershell
+.\build\Release\jadeer-vm.exe .\point.jbc
+```
+
+```text
+7
+```
+
+## 各阶段的命令速查
+
+| 想看什么 | 命令 |
+|---|---|
+| 词法统计 | `--parse` |
+| 语义诊断 | `--sema` |
+| 完整语法树 | `--dump` |
+| 可交互的语法树页面 | `--dump-view out.html`（成功时输出 `AST view written: …`） |
+| 中间表示 | `--hir` |
+| 生成镜像 | `--emit-jbc out.jbc` |
+| 镜像概要 | `jadeer-jbc info out.jbc` |
+| 函数反汇编 | `jadeer-jbc dump out.jbc` |
+
+:::tip 分步排查
+程序的结果不符合预期时，按顺序检查：先用 `--sema` 确认类型正确，再用 `--hir` 确认编译器理解的逻辑，最后用 `jadeer-jbc dump` 确认生成的指令。
+:::
+
+## 延伸阅读
+
+- [自举编译器](/docs/selfhost-compiler/)：编译器如何编译它自己。
+- [原生运行时](/docs/native-runtime/)：这些指令如何被执行。
+- [工具与诊断](/docs/cli-diagnostics/)：两个工具的完整参考。

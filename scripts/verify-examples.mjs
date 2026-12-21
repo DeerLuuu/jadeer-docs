@@ -48,26 +48,29 @@ const STAGE1 = path.join(JADEER_ROOT, "build", "selfhost", "stage1.jbc");
 for (const [label, file] of [
   ["jadeer-vm", VM],
   ["jadeer-jbc", JBC],
-  ["自举编译器种子", STAGE1]
+  ["编译器镜像 build/selfhost/stage1.jbc", STAGE1]
 ]) {
   if (!file) {
-    console.error(`${label} 未找到。请先构建 native 工具并设置 JADEER_ROOT 指向公开 Jadeer 仓库。`);
-    console.error("例如：$env:JADEER_ROOT = 'S:\\jadeer'");
+    console.error(`未找到 ${label}。`);
+    console.error("请先构建原生工具，并设置 JADEER_ROOT 指向 Jadeer 仓库，例如：$env:JADEER_ROOT = 'S:\\jadeer'");
     process.exit(1);
   }
 }
 
-// 只有当前公开子集中可运行、并由本仓库 native 自举链路实际验证过的示例保留在这里。
+// 文档中出现的每一个示例。expect 必须是实际运行的输出。
 const cases = [
   { name: "hello", expect: "Hello, Jadeer!" },
-  { name: "home-greeter", expect: "Hello, Jadeer" },
-  { name: "home-inherit", expect: "dog dog 4 1" },
+  { name: "home-greeter", expect: "你好, Jadeer" },
+  { name: "home-inherit", expect: "汪\n4" },
+  { name: "home-counts", expect: "小明 2\n小红 1" },
   { name: "home-bytes", expect: "3 18027876433081418475" },
   { name: "args-demo", args: ["alpha", "beta"], expect: "收到 2 个参数\nalpha\nbeta" },
   { name: "fs-demo", cwd: "temp", expect: "11\nhello\nworld" },
   { name: "std-bytes-bits", cwd: "temp", expect: "4 4 65 228 184 173\n8 0 63" },
   { name: "std-bytes-hash", expect: "3 65 66 67\n18027876433081418475\n14695981039346656037" },
-  { name: "tutorial-checksum", expect: "bytes: 6\nfnv1a64: 13532235369393708708\ncopy same: true" }
+  { name: "tutorial-wordcount", files: ["sample.txt"], args: ["sample.txt"], expect: "the 3\nquick 1\nbrown 1\nfox 1\nlazy 1\ndog 1\nend 1" },
+  { name: "tutorial-wordcount", label: "tutorial-wordcount (threshold)", files: ["sample.txt"], args: ["sample.txt", "2"], expect: "the 3" },
+  { name: "tutorial-wordcount", label: "tutorial-wordcount (no args)", expect: "用法：wordcount <文件> [最少次数]" }
 ];
 
 const normalize = (text) =>
@@ -78,31 +81,16 @@ const normalize = (text) =>
     .join("\n")
     .trim();
 
-const problems = [];
-const known = new Set(cases.map((item) => item.name));
-const actualDirs = fs
-  .readdirSync(EXAMPLES, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name);
-for (const directory of actualDirs) {
-  if (!known.has(directory)) problems.push(`unlisted example directory: examples/${directory}`);
-}
-
-let validated = 0;
-for (const testCase of cases) {
-  const directory = path.join(EXAMPLES, testCase.name);
+// 同一个示例可能对应多个运行用例，编译结果缓存在这里，避免重复编译。
+const compileCache = new Map();
+const compileWork = fs.mkdtempSync(path.join(os.tmpdir(), "jadeer-docs-compile-"));
+function compile(directory) {
+  if (compileCache.has(directory)) return compileCache.get(directory);
   const entry = path.join(directory, "main.jde");
-  if (!fs.existsSync(entry)) {
-    problems.push(`missing example source: examples/${testCase.name}/main.jde`);
-    continue;
-  }
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), "jadeer-docs-example-"));
-  const image = path.join(work, `${testCase.name}.jbc`);
-  const nested = fs
-    .readdirSync(directory, { withFileTypes: true })
-    .some((item) => item.isDirectory());
-  try {
-    const compileArgs = [
+  const image = path.join(compileWork, `${path.basename(directory)}.jbc`);
+  const compileResult = spawnSync(
+    VM,
+    [
       STAGE1,
       "--entry", "main",
       "--max-steps", "unlimited",
@@ -111,52 +99,71 @@ for (const testCase of cases) {
       "--",
       entry,
       "--emit-jbc", image
-    ];
-    if (nested) compileArgs.push("--sema-root", directory);
-    const compile = spawnSync(VM, compileArgs, {
-      cwd: JADEER_ROOT,
-      encoding: "utf8",
-      timeout: 180000,
-      maxBuffer: 16 * 1024 * 1024
-    });
-    const compileOut = normalize(`${compile.stdout || ""}\n${compile.stderr || ""}`);
-    if (compile.error || compile.status !== 0 || !compileOut.includes("JBC: wrote") || !fs.existsSync(image)) {
-      problems.push(
-        `${testCase.name}: selfhost compile failed (exit ${compile.status})\n${compileOut.slice(-2000)}`
-      );
+    ],
+    { cwd: JADEER_ROOT, encoding: "utf8", timeout: 180000, maxBuffer: 16 * 1024 * 1024 }
+  );
+  const output = normalize(`${compileResult.stdout || ""}\n${compileResult.stderr || ""}`);
+  const ok =
+    !compileResult.error &&
+    compileResult.status === 0 &&
+    output.includes("JBC: wrote") &&
+    fs.existsSync(image) &&
+    fs.statSync(image).size > 0;
+  const result = { ok, image, output };
+  compileCache.set(directory, result);
+  return result;
+}
+
+const problems = [];
+const known = new Set(cases.map((item) => item.name));
+const actualDirs = fs
+  .readdirSync(EXAMPLES, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+for (const directory of actualDirs) {
+  if (!known.has(directory)) problems.push(`未在验证列表中登记的示例目录：examples/${directory}`);
+}
+
+let validated = 0;
+for (const testCase of cases) {
+  const label = testCase.label || testCase.name;
+  const directory = path.join(EXAMPLES, testCase.name);
+  if (!fs.existsSync(path.join(directory, "main.jde"))) {
+    problems.push(`缺少示例源文件：examples/${testCase.name}/main.jde`);
+    continue;
+  }
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "jadeer-docs-example-"));
+  try {
+    const built = compile(directory);
+    if (!built.ok) {
+      problems.push(`${label}: 编译失败\n${built.output.slice(-1500)}`);
       continue;
     }
 
-    const validate = spawnSync(JBC, ["validate", image], {
-      encoding: "utf8",
-      timeout: 30000
-    });
+    const validate = spawnSync(JBC, ["validate", built.image], { encoding: "utf8", timeout: 30000 });
     if (validate.error || validate.status !== 0) {
-      problems.push(
-        `${testCase.name}: jadeer-jbc validate failed (exit ${validate.status})\n${normalize(`${validate.stdout || ""}\n${validate.stderr || ""}`)}`
-      );
+      problems.push(`${label}: jadeer-jbc validate 失败\n${normalize(`${validate.stdout || ""}\n${validate.stderr || ""}`)}`);
       continue;
     }
     validated += 1;
 
-    const runCwd = testCase.cwd === "temp" ? work : JADEER_ROOT;
-    const runArgs = [image, ...(testCase.args ? ["--", ...testCase.args] : [])];
-    const run = spawnSync(VM, runArgs, {
-      cwd: runCwd,
+    for (const extra of testCase.files || []) {
+      fs.copyFileSync(path.join(directory, extra), path.join(work, extra));
+    }
+    const run = spawnSync(VM, [built.image, ...(testCase.args ? ["--", ...testCase.args] : [])], {
+      cwd: work,
       encoding: "utf8",
       timeout: 30000,
       maxBuffer: 8 * 1024 * 1024
     });
     if (run.error || run.status !== 0) {
-      problems.push(
-        `${testCase.name}: jadeer-vm run failed (exit ${run.status})\n${normalize(`${run.stdout || ""}\n${run.stderr || ""}`).slice(-2000)}`
-      );
+      problems.push(`${label}: 运行失败 (exit ${run.status})\n${normalize(`${run.stdout || ""}\n${run.stderr || ""}`).slice(-1500)}`);
       continue;
     }
     const actual = normalize(run.stdout);
     const expected = normalize(testCase.expect);
     if (actual !== expected) {
-      problems.push(`${testCase.name}: output mismatch\n--- expected ---\n${expected}\n--- actual ---\n${actual}`);
+      problems.push(`${label}: 输出不一致\n--- 期望 ---\n${expected}\n--- 实际 ---\n${actual}`);
     }
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
@@ -164,11 +171,13 @@ for (const testCase of cases) {
 }
 
 if (problems.length) {
-  console.error(`Example verification failed (${problems.length} problem(s)):`);
+  console.error(`示例验证失败（${problems.length} 个问题）：`);
   for (const problem of problems) console.error(`\n- ${problem}`);
+  fs.rmSync(compileWork, { recursive: true, force: true });
   process.exit(1);
 }
 
+fs.rmSync(compileWork, { recursive: true, force: true });
 console.log(
-  `OK: ${cases.length} examples — compiled by selfhost stage1 (native jadeer-vm), validated by jadeer-jbc (${validated} valid), and outputs matched jadeer-vm exactly.`
+  `OK: ${cases.length} 个示例全部通过 —— 均由 stage1.jbc 编译、jadeer-jbc 校验（${validated} 个合法镜像），输出与 jadeer-vm 实际运行结果逐字一致。`
 );

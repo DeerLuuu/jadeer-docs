@@ -1,0 +1,10 @@
+func main() -> void:
+    var counts: Dictionary[String, int] = {}
+    var names: Array[String] = ["小明", "小红", "小明"]
+    for name in names:
+        if name in counts:
+            counts[name] += 1
+        else:
+            counts[name] = 1
+    for name in counts:
+        print(name, counts[name])

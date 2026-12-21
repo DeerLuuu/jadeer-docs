@@ -1,17 +1,16 @@
 class Animal:
     var legs: int = 4
 
-    func label() -> String:
-        return "animal"
+    func speak() -> String:
+        return "..."
 
 class Dog:
     extends Animal
-    var tail: int = 1
 
-    func label() -> String:
-        return "dog"
+    func speak() -> String:
+        return "汪"
 
 func main() -> void:
     var a: Animal = Dog.new()
-    var d: Dog = Dog.new()
-    print(a.label(), d.label(), d.legs, d.tail)
+    print(a.speak())
+    print(a.legs)

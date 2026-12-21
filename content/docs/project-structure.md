@@ -1,89 +1,129 @@
 ---
 title: 项目结构
-description: 看懂公开 Jadeer 仓库的目录：Jadeer 自写编译器、C11 原生运行时、固定点种子与 fixtures，全部基于纯 native VM 与自举固定点。
+description: Jadeer 仓库的目录布局，以及如何用多个源文件组织一个项目。
 section: 入门
 order: 2
 updated: 2026-12-21
 ---
 
-Jadeer 公开仓库 `DeerLuuu/jadeer` 是一套**纯 native VM + 自举固定点**发布：用 Jadeer 自己编写的编译器源码、C11 原生运行时与工具、三级自举种子和 fixtures。仓库不包含其他语言实现、`runtime/` 目录、额外 CLI 或 VS Code 工具包。这个文档站是独立的 `DeerLuuu/jadeer-docs` 仓库，也不在 Jadeer 主仓库中。
+本页介绍 Jadeer 仓库里有什么，以及如何把程序拆分成多个文件。
 
-## 顶层目录
-
-公开仓库实际包含的顶层条目：
-
-| 路径 | 内容 | 当前角色 |
-|---|---|---|
-| `LICENSE` | MIT 许可证 | Copyright (c) 2026 DeerLuuu |
-| `README.md` | 用户导向的公开 README | 构建、运行、固定点、语言子集与限制的权威入口 |
-| `build/selfhost/` | `stage1.jbc`、`stage2.jbc`、`stage3.jbc`、`fixpoint.txt` | 三级自举镜像（各 585,048 B，SHA-256 相同）与固定点记录 |
-| `compiler/` | `src/`（Jadeer 自写编译器）与 `fixtures/` 回归用例 | 自举前端：Lexer / AST / Parser / Sema / HIR / 链接器 / `.jbc` v2 emitter |
-| `runtime-native/` | C11 运行时库 `jadeer_rt`、两个工具、Host Builtins 与原生测试 | GC、VM、`.jbc` 加载/校验、Host Builtins、`jadeer-vm`、`jadeer-jbc` |
-
-公开 README 的目录树还列出 `runtime-native/` 下的 `CMakeLists.txt`、`include/jadeer_rt.h`、`src/`、`tools/` 与 `tests/`。`compiler/` 下有 `src/` 与 `fixtures/`；仓库没有 `docs/`、`docs-site/`、`scripts/`、`.github/` 或 `src/vscode/`。
-
-## 一条完整链路：从 `.jde` 到原生执行
+## 仓库布局
 
 ```text
-.jde 源码或 compiler/src（Jadeer 源码）
-        │
-        ▼  jadeer-vm <stageN>.jbc --entry main --max-steps unlimited ...
-        │  在 native VM 上运行自举编译器
-Lexer → Parser/AST → Sema → HIR/lower → ProjectLinker → bytecode emitter
-        │
-        ▼  .jbc v2 镜像（带 FNV-1a 64 校验和）
-        │
-        ▼  jadeer-jbc validate（只读，不执行）
-        │
-        ▼  jadeer-vm + runtime-native
-原生 GC / VM / 容器 / 对象 / Host Builtins → 程序输出
+jadeer/
+├── LICENSE
+├── README.md
+├── build/selfhost/        自举编译器镜像
+│   ├── stage1.jbc
+│   ├── stage2.jbc
+│   ├── stage3.jbc
+│   └── fixpoint.txt
+├── compiler/
+│   ├── src/               用 Jadeer 编写的编译器
+│   └── fixtures/          回归测试用例
+└── runtime-native/
+    ├── include/           公开 C API
+    ├── src/               运行时、虚拟机与内建函数
+    ├── tools/             jadeer-vm 与 jadeer-jbc
+    └── tests/             单元测试
 ```
 
-仓库附带的 `stage1.jbc` 是可直接执行的编译器种子。`jadeer-vm` 运行它编译 `compiler/src/main.jde`（带 `--sema-root compiler/src`）得到下一代镜像；连续两代逐字节相同即固定点。固定点完全由自举编译器和 native VM 产生。详见[自举编译器](/docs/selfhost-compiler/)。
+| 目录 | 内容 |
+|---|---|
+| `compiler/src` | 编译器本身，全部由 Jadeer 源码写成 |
+| `compiler/fixtures` | 编译器的回归用例；正例以 `jbc_` 开头，反例以 `neg_` 开头 |
+| `runtime-native` | C11 实现的运行时库与两个命令行工具 |
+| `build/selfhost` | 编译器镜像。`stage1.jbc` 可直接使用 |
 
-## 三块核心
+`build/selfhost` 下的三个镜像大小与内容完全相同：`stage1` 编译出 `stage2`，`stage2` 再编译出 `stage3`，而 `stage3` 与 `stage2` 逐字节一致。这称为**自举固定点**，它证明编译器已经能够稳定地编译自身。详见[自举编译器](/docs/selfhost-compiler/)。
 
-### 1. 自举编译器（`compiler/src/`）
+## 编译器如何工作
 
-- 全部是 `.jde` 源码：`lexer/`、`ast/`、`parser/`、`sema/`、`hir/`、`bytecode/`。
-- 支持单文件模式与 `--sema-root` 项目模式；项目模式按 import 图加载、lower、link，写出单个 `.jbc` 镜像。
-- 编译器源码自身由 `stage1.jbc` 编译；源码中的词法表 `compiler/src/lexer/unicode_scalars.txt` 需相对仓库根目录加载。
-- 当前只覆盖固定语言子集，详情与限制见[自举编译器](/docs/selfhost-compiler/)与[语言概览](/docs/language-overview/)。
+```text
+.jde 源文件
+   │  jadeer-vm 运行 stage1.jbc
+   ▼
+词法分析 → 语法分析 → 语义分析 → 中间表示 → 模块链接 → 字节码发射
+   │
+   ▼
+.jbc 镜像  ──►  jadeer-jbc 检查
+   │
+   ▼
+jadeer-vm 执行
+```
 
-### 2. C11 原生运行时与工具（`runtime-native/`）
+编译器是用 Jadeer 自己写的，因此运行它也就是在运行一个 Jadeer 程序。
 
-- `include/jadeer_rt.h` 是公开 C API；`src/` 包含 GC、值/容器、类与对象、BigInt、异常表、JTask、VM、`.jbc` 格式与平台层。
-- `tools/` 包含 `vm_runner.c`（构建 `jadeer-vm`）与 `jbc_tool.c`（构建 `jadeer-jbc`）。
-- 默认注入 **26 项核心 Host Builtins / 34 slots**：文件、标准输出/错误、参数、环境、时钟、`bc.save_file`、String/格式化、UTF-8、float 位模式、`bytes.concat`、`bytes.fnv1a64` 等。
-- `tests/` 是 ctest 与独立验证套件；主 ctest 17/17，另见[原生运行时](/docs/native-runtime/)。
+## 多文件项目
 
-### 3. 自举种子与回归（`build/selfhost/`、`compiler/fixtures/`）
+不指定 `--sema-root` 时为**单文件模式**，编译器只编译入口文件，不能使用 `import`。指定 `--sema-root <目录>` 后为**项目模式**，编译器会把整个目录当作一个项目，加载其中所有的 `import`，并把它们链接成一个 `.jbc` 镜像。
 
-- `stage1.jbc`、`stage2.jbc`、`stage3.jbc` 均 **585,048 B**，SHA-256 均为 `d8222570327e0a8d423c9a303336b57b1c2fc8863a9f6e63a2f6116ffa9ef1c3`；`fixpoint.txt` 记录 `fixed_point: TRUE`。
-- `compiler/fixtures/` 含 18 个正例 `jbc_*.jde`、`sample.jde` 与 8 个 `neg_*.jde` 反例。
-- 正例覆盖类/继承/枚举、阶段 2 运算符/内建/UTF-8/float、`std.fs` 字节、`std.bytes`、跨模块项目等；负例覆盖 arity/type/保留名/字段初始化/构造器覆写等拒绝路径。
+假设有这样一个项目：
 
-## 构建与运行（纯 native）
+```text
+hello/
+├── main.jde
+└── util/
+    └── greet.jde
+```
+
+```jadeer title="hello/util/greet.jde"
+func greet(name: String) -> String:
+    return "你好, " + name
+```
+
+```jadeer title="hello/main.jde"
+from util.greet import greet
+
+func main() -> void:
+    print(greet("Jadeer"))
+```
+
+编译时把 `hello` 目录作为 `--sema-root`：
 
 ```powershell
-cmake -S runtime-native -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --target jadeer-vm jadeer-jbc
-.\build\Release\jadeer-vm.exe .\build\selfhost\stage1.jbc --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- .\hello.jde --emit-jbc .\hello.jbc
-.\build\Release\jadeer-vm.exe .\hello.jbc
+.\build\Release\jadeer-vm.exe .\build\selfhost\stage1.jbc --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- .\hello\main.jde --emit-jbc .\hello\app.jbc --sema-root .\hello
+.\build\Release\jadeer-vm.exe .\hello\app.jbc
 ```
 
-完整命令、参数与固定点复现见[快速开始](/docs/getting-started/)与[自举编译器](/docs/selfhost-compiler/)。
+输出：
 
-## 文档与事实来源
+```text
+你好, Jadeer
+```
 
-- **公开 README**：公开仓库根目录 `README.md` 是构建命令、使用方式、当前子集与限制的第一手依据。
-- **项目阶段记录**：2026-12-21 的固定点、native 验证与下一阶段优先级总结；正文已同步到本站在线页面。
-- **本站内容**：位于独立仓库 `DeerLuuu/jadeer-docs`，不随 Jadeer 主仓库分发。
-- 本站关于泛型、异常、异步、注解、VS Code 工具包等页面明确标记为**未实现或不在仓库范围**，不是公开版本的可运行功能说明。
+编译器输出中的 `modules 2` 表示两个文件已被链接进同一个镜像。
 
-## 开始阅读
+## 导入的写法
 
-1. **想运行程序**：从[快速开始](/docs/getting-started/)开始，使用 `stage1.jbc` 与 `jadeer-vm`。
-2. **想理解编译器**：看[自举编译器](/docs/selfhost-compiler/)与[编译器内部](/docs/runtime/)。
-3. **想改原生运行时**：从 `runtime-native/include/jadeer_rt.h`、`src/`、`tools/` 与[原生运行时](/docs/native-runtime/)开始。
-4. **想看能力边界与后续**：[语言概览](/docs/language-overview/)与[路线图与限制](/docs/roadmap/)。
+| 写法 | 含义 |
+|---|---|
+| `from util.greet import greet` | 从 `util/greet.jde` 导入 `greet` |
+| `from util.greet import greet as hello` | 导入并起别名 |
+| `from ..sibling.mod import x` | 相对导入，`..` 表示上一级目录 |
+| `from mod import *` | 导入模块的全部公开名称 |
+
+模块路径以 `.` 分隔，并与目录结构一一对应。
+
+:::warning 循环导入
+两个模块互相导入会产生 `ImportCycle` 诊断，镜像不会被写出。请把共用的定义放到一个被双方导入的第三个模块中。
+:::
+
+## 查看编译器的中间结果
+
+编译器可以把各个阶段的结果打印出来，便于调试：
+
+```powershell
+.\build\Release\jadeer-vm.exe .\build\selfhost\stage1.jbc -- .\hello.jde --parse
+```
+
+| 选项 | 输出 |
+|---|---|
+| `--parse` | 语法树摘要与语法错误 |
+| `--sema` | 语义分析的诊断 |
+| `--hir` | 中间表示 |
+| `--dump` | 完整的语法树文本 |
+| `--dump-view <文件>` | 可交互的语法树 HTML 页面 |
+
+运行 `-- --help` 可以查看全部选项。

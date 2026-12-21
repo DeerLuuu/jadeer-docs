@@ -18,12 +18,8 @@ const LANGUAGE_SLUGS = new Set([
   "functions-null-safety",
   "types-collections",
   "classes",
-  "generics-traits-interfaces",
-  "exceptions-patterns",
-  "async-signals",
   "stdlib",
-  "annotations",
-  "tutorial-checksum"
+  "tutorial-wordcount"
 ]);
 
 function activeNavFor(slug, data) {
@@ -120,7 +116,7 @@ export function build() {
     samples: {
       greeter: readExample("home-greeter"),
       inherit: readExample("home-inherit"),
-      bytes: readExample("home-bytes")
+      counts: readExample("home-counts")
     }
   });
   writePage("/", homeHtml);
