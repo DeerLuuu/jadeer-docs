@@ -206,7 +206,7 @@ enum Status { Idle = 0, Running = 1, Done = 2 }
 | 子类不能重新定义 `_init` | `overrides an inherited constructor` |
 
 :::note 错误在哪一步报告
-字段缺少初始值由语义分析报告（`SEMA ERROR`）。其余几项由字节码发射器报告（`JBC ERROR`）。两种情况下编译器都**不会写出 `.jbc`**，但退出码仍为 0——请以 `JBC: wrote` 是否出现为准。
+字段缺少初始值由语义分析报告（`SEMA ERROR`）。其余几项由字节码发射器报告（`JBC ERROR`）。两种情况下编译器都**不会写出 `.jbc`**。直接经 `jadeer-vm` 运行 stage1 时退出码仍为 0（以 `JBC: wrote` 是否出现为准）；推荐使用统一 `jadeer build/check/run`：编译失败返回退出码 4，并可用 `--diagnostics-json` 或 `check --json` 获得结构化诊断（`phase="sema"` / `phase="emit"`）。
 :::
 
 ## 下一步

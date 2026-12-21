@@ -1,6 +1,6 @@
 ---
 title: 快速开始
-description: 构建 Jadeer 原生工具链，编译并运行第一个程序，然后了解编译、运行与检查镜像的基本命令。
+description: 构建 Jadeer 原生工具链，编译并运行第一个程序，然后了解统一 jadeer 命令、诊断与镜像检查的基本用法。
 section: 入门
 order: 1
 updated: 2026-12-21
@@ -28,7 +28,7 @@ git clone https://github.com/DeerLuuu/jadeer.git
 cd jadeer
 ```
 
-仓库自带一份已经编译好的 Jadeer 编译器镜像 `build/selfhost/stage1.jbc`。你不需要先有别的工具就能运行它——它由原生虚拟机直接执行。
+仓库自带一份已经编译好的 Jadeer 编译器镜像 `build/selfhost/stage1.jbc`（固定点镜像，678,869 字节）。你不需要先有别的工具就能运行它——它由原生虚拟机直接执行。
 
 ## 构建工具链
 
@@ -36,14 +36,15 @@ cd jadeer
 
 ```powershell
 cmake -S runtime-native -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --target jadeer-vm jadeer-jbc
+cmake --build build --config Release --target jadeer jadeer-vm jadeer-jbc
 ```
 
-构建完成后会得到两个可执行文件：
+构建完成后会得到三个可执行文件：
 
 | 工具 | 作用 |
 |---|---|
-| `build\Release\jadeer-vm.exe` | 编译并运行 `.jbc` 镜像 |
+| `build\Release\jadeer.exe` | 统一命令：`build` / `run` / `check`，自动定位工具链并给出明确退出码与诊断 |
+| `build\Release\jadeer-vm.exe` | 运行 `.jbc` 镜像（也是 `jadeer` 的底层执行器） |
 | `build\Release\jadeer-jbc.exe` | 检查 `.jbc` 镜像（不执行） |
 
 :::tip 使用 Ninja
@@ -51,7 +52,7 @@ cmake --build build --config Release --target jadeer-vm jadeer-jbc
 
 ```powershell
 cmake -S runtime-native -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target jadeer-vm jadeer-jbc
+cmake --build build --target jadeer jadeer-vm jadeer-jbc
 ```
 :::
 
@@ -60,26 +61,52 @@ cmake --build build --target jadeer-vm jadeer-jbc
 新建文件 `hello.jde`：
 
 ```jadeer title="hello.jde"
-func greet(name: String) -> String:
-    return "你好, " + name
-
 func main() -> void:
-    var who: String = "Jadeer"
-    print(greet(who))
-    print("len:", len(who))
+    print("Hello, Jadeer!")
 ```
 
 Jadeer 使用缩进划分代码块，用 `#` 书写注释。程序从 `main` 函数开始执行。
 
-## 编译
+## 编译并运行（推荐：统一 `jadeer`）
 
-在**仓库根目录**执行下面的命令，用自带的编译器镜像把 `hello.jde` 编译为字节码：
+`jadeer` 按可执行文件所在位置自动找到 `stage1.jbc`、`jadeer-vm` 与 Unicode 标量表，因此**可以在任意 cwd 使用**：
 
 ```powershell
-.\build\Release\jadeer-vm.exe .\build\selfhost\stage1.jbc --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- .\hello.jde --emit-jbc .\hello.jbc
+.\build\Release\jadeer.exe run .\hello.jde
 ```
 
 输出：
+
+```text
+Hello, Jadeer!
+```
+
+编译为镜像并检查：
+
+```powershell
+.\build\Release\jadeer.exe build .\hello.jde                  # 默认写出 hello.jbc
+.\build\Release\jadeer.exe build .\hello.jde -o .\out\hello.jbc
+.\build\Release\jadeer.exe check .\hello.jde                  # 只检查，不写 .jbc
+.\build\Release\jadeer.exe check .\hello.jde --json           # 结构化诊断文档到 stdout
+.\build\Release\jadeer.exe build .\hello.jde -o .\out\hello.jbc --diagnostics-json .\out\diag.json
+```
+
+- `run` 先编译到私有临时镜像再执行；stdout/stderr 只包含程序自己的输出。
+- `check` 会跑到字节码发射阶段（能发现 emitter 错误），但从不发布 `.jbc`。
+- 编译失败时退出码为 **4**，`.jbc` 目标不会被创建或修改（已有旧文件保持原样）；成功时目标才被原子替换。
+- `check --json` 与 `--diagnostics-json <路径>` 产出 **schemaVersion 1** 的紧凑 JSON 文档：`ok`、`summary`、`diagnostics[]`（`severity`/`phase`/`code`/`message`/`module` 与可选的 `file`/`span`）等；成功时是合法的空诊断文档。完整字段、排序、转义与验收矩阵见 [CLI 与诊断契约](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md)。
+- 多模块项目加 `--sema-root <目录>`（入口必须位于该目录下）：`jadeer run .\app\main.jde --sema-root .\app`。
+- 工具链可用 `JADEER_STAGE1` / `JADEER_VM` / `JADEER_SOURCE_ROOT` 覆盖（显式覆盖无效即退出 3，不回退）。
+
+### 底层等效命令（`jadeer-vm` + `stage1.jbc`）
+
+`jadeer` 内部就是这样调用编译器的；你也可以手动执行：
+
+```powershell
+.\build\Release\jadeer-vm.exe .\build\selfhost\stage1.jbc --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- .\hello.jde --emit-jbc .\hello.jbc --diagnostics-json .\diag.json
+```
+
+编译器输出：
 
 ```text
 file: .\hello.jde
@@ -91,24 +118,19 @@ JBC: wrote .\hello.jbc bytes 459 functions 2 classes 0
 
 最后一行 `JBC: wrote` 表示镜像已成功写出。
 
-:::warning 以 `JBC: wrote` 为准
-编译器遇到错误时**仍会以退出码 0 结束**，只是不写出 `.jbc` 文件。在脚本中判断编译结果时，请检查是否出现 `JBC: wrote` 行，或输出文件是否存在。
+:::warning 直接经 `jadeer-vm` 运行编译器时，编译失败退出码仍为 0
+编译器是一个普通 Jadeer 程序：编译失败时它只是不写出 `.jbc` 而正常返回，所以 VM 退出码仍是 0。直接调用时请用 `--diagnostics-json <路径>` 读取文档的 `ok` 字段，或检查是否出现 `JBC: wrote`。**推荐用统一 `jadeer build/check/run`**：成功 0、编译失败 4、用法 2、环境/工具链/输入 3、运行期 1/5。
 :::
 
-## 运行
+## 运行镜像
 
 ```powershell
 .\build\Release\jadeer-vm.exe .\hello.jbc
 ```
 
-输出：
+输出 `Hello, Jadeer!`。或者用统一命令 `.\build\Release\jadeer.exe run .\hello.jde`。
 
-```text
-你好, Jadeer
-len: 6
-```
-
-## 这条编译命令的各个部分
+## 这条底层编译命令的各个部分
 
 ```text
 jadeer-vm  <stage1.jbc>  [VM 选项]  --  <源文件>  [编译器选项]
@@ -122,12 +144,13 @@ jadeer-vm  <stage1.jbc>  [VM 选项]  --  <源文件>  [编译器选项]
 | `--max-steps unlimited` | 解除步数限制（默认 10,000,000） |
 | `--max-depth unlimited` | 解除调用深度限制（默认 256） |
 | `--max-stack-slots unlimited` | 解除栈槽限制（默认 1,048,576） |
-| `--emit-jbc <文件>` | 写出 `.jbc` 镜像 |
+| `--emit-jbc <文件>` | 写出 `.jbc` 镜像（失败时不写） |
+| `--diagnostics-json <路径>` | 写出 schemaVersion 1 的诊断 JSON 文档（仅与 `--emit-jbc` 组合生效） |
 
-编译器本身是一个较大的程序，运行它时需要解除默认限制。运行你自己编译出的小程序时可以省略这些选项。
+编译器本身是一个较大的程序，运行它时需要解除默认限制。运行你自己编译出的小程序时可以省略这些选项。统一 `jadeer` 会自动带上 `unlimited` 参数。
 
-:::note 为什么要在仓库根目录运行
-编译器按相对路径 `compiler/src/lexer/unicode_scalars.txt` 加载 Unicode 标量表。离开仓库根目录后，源码中的 `\u` / `\U` 转义将无法解析。
+:::note 关于工作目录
+直接用 `jadeer-vm` 运行 stage1 时需要在仓库根目录执行：编译器按相对路径 `compiler/src/lexer/unicode_scalars.txt` 加载 Unicode 标量表，离开仓库根目录后源码中的 `\u` / `\U` 转义将无法解析。统一 `jadeer` 会自动定位源码根并把编译器的 cwd 设为它，因此在任意目录都能编译；`run` 的程序本身仍以调用方 cwd 为工作目录。
 :::
 
 ## 检查镜像
@@ -140,22 +163,33 @@ jadeer-vm  <stage1.jbc>  [VM 选项]  --  <源文件>  [编译器选项]
 .\build\Release\jadeer-jbc.exe dump .\hello.jbc        # 反汇编常量池与函数
 ```
 
-对编译器镜像本身执行 `info`：
+对当前固定点镜像执行 `info`：
 
 ```text
 image: .\build\selfhost\stage1.jbc
-size: 666804 bytes
+size: 678869 bytes
 format: JADEERBC v2
 flags: checksum
 checksum: present
-pool: 11438 records
-root: #11437 module "main"
-module: "main" functions=513 globals=5
+pool: 11640 records
+root: #11639 module "main"
+module: "main" functions=533 globals=5
 ```
 
 ## 退出码
 
-`jadeer-vm` 用退出码表示运行结果：
+统一 `jadeer`：
+
+| 退出码 | 含义 |
+|---|---|
+| 0 | 成功 |
+| 1 | `run`：程序未捕获异常（VM 退出码 1） |
+| 2 | 用法/参数错误 |
+| 3 | 环境/工具链/输入/内部 I/O 错误（含工具链缺失、入口缺失、编译器未产出合法诊断文档） |
+| 4 | 编译失败（合法诊断文档 `ok=false`） |
+| 5 | `run`：运行期失败（VM 退出 3/4/5 等） |
+
+`jadeer-vm` 自身的退出码（直接运行 `.jbc` 时）：
 
 | 退出码 | 含义 |
 |---|---|
@@ -166,9 +200,14 @@ module: "main" functions=513 globals=5
 | 4 | 入口函数不存在，或带参数 |
 | 5 | 运行时错误（栈溢出、步数耗尽、除零、越界等） |
 
+:::note 两套数字含义不同
+`jadeer-vm` 退出 4 表示入口解析失败，而统一 `jadeer run` 的退出 4 表示**编译失败**；VM 的 3/4/5 在 `jadeer run` 中统一映射为 5（未捕获异常 1 原样传播）。`jadeer` 的 3 表示工具链/输入/内部错误。脚本判断请以所用命令的退出码表为准。
+:::
+
 ## 下一步
 
 - [基础语法](/docs/syntax-basics/)：缩进、变量、运算符与控制流。
 - [类型与容器](/docs/types-collections/)：`Array`、`Dictionary`、`Set` 与 `Tuple`。
 - [类与继承](/docs/classes/)：字段、构造器与动态分派。
 - [项目结构](/docs/project-structure/)：多文件项目与模块导入。
+- [工具与诊断](/docs/cli-diagnostics/)：统一 `jadeer`、诊断 JSON 与 `jadeer-vm`/`jadeer-jbc` 的完整参考。

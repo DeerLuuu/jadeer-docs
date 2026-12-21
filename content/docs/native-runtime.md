@@ -14,7 +14,7 @@ updated: 2026-12-21
 |---|---|
 | `include/jadeer_rt.h` | 公开的 C API |
 | `src/` | 运行时、虚拟机、内建函数与平台层 |
-| `tools/` | `jadeer-vm` 与 `jadeer-jbc` 的源码 |
+| `tools/` | 统一 `jadeer` CLI、`jadeer-vm` 与 `jadeer-jbc` 的源码 |
 | `tests/` | 单元测试与独立验证套件 |
 
 ## 垃圾回收
@@ -144,23 +144,23 @@ func main() -> void:
 
 ```text
 image: .\build\selfhost\stage1.jbc
-size: 666804 bytes
+size: 678869 bytes
 format: JADEERBC v2
 flags: checksum
 checksum: present
-pool: 11438 records
-root: #11437 module "main"
-module: "main" functions=513 globals=5
+pool: 11640 records
+root: #11639 module "main"
+module: "main" functions=533 globals=5
 ```
 
 ## 构建
 
 ```powershell
 cmake -S runtime-native -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --target jadeer-vm jadeer-jbc
+cmake --build build --config Release --target jadeer jadeer-vm jadeer-jbc
 ```
 
-只构建这两个工具时不需要编译测试程序，速度较快。要运行测试，需要构建全部目标：
+只构建这三个工具时不需要编译测试程序，速度较快。要运行测试，需要构建全部目标：
 
 ```powershell
 cmake --build build --config Release
@@ -171,7 +171,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 ### 主测试集
 
-`ctest` 运行 17 个测试程序，全部通过：
+`ctest` 运行 19 个测试程序，全部通过：
 
 | 测试 | 验证内容 |
 |---|---|
@@ -192,6 +192,8 @@ ctest --test-dir build -C Release --output-on-failure
 | `test_vm_runner` | `jadeer-vm` |
 | `test_jbc_tool` | `jadeer-jbc` |
 | `test_host_builtins` | 内建函数 |
+| `test_jadeer_cli` | 统一 `jadeer` 的参数解析、诊断渲染、JSON 校验与退出码映射（白盒） |
+| `test_jadeer_cli_integration` | 统一 `jadeer` 的子进程协议、原子发布、工具链发现与退出码（用 fake VM） |
 
 ### 独立测试集
 
@@ -226,4 +228,4 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 ## 延伸阅读
 
 - [自举编译器](/docs/selfhost-compiler/)：编译器如何把自己编译成 `.jbc`。
-- [工具与诊断](/docs/cli-diagnostics/)：两个工具的完整参考。
+- [工具与诊断](/docs/cli-diagnostics/)：统一 `jadeer`、`jadeer-vm` 与 `jadeer-jbc` 的完整参考。

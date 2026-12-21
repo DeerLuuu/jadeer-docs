@@ -37,17 +37,17 @@ Jadeer 已经达到了固定点。仓库里的三个镜像完全相同：
 
 | 文件 | 大小 | SHA-256 |
 |---|---|---|
-| `stage1.jbc` | 666,804 字节 | `ea2c98a1a83267d215cad3e3ad3d23df08d2b947adf23bd73dcfb8d3f3a367fe` |
-| `stage2.jbc` | 666,804 字节 | 同上 |
-| `stage3.jbc` | 666,804 字节 | 同上 |
+| `stage1.jbc` | 678,869 字节 | `0113a6181edbdc185379ba0c9cec4346e6ce55356da96f26bdd9d22f2ef3eade` |
+| `stage2.jbc` | 678,869 字节 | 同上 |
+| `stage3.jbc` | 678,869 字节 | 同上 |
 
 `build/selfhost/fixpoint.txt` 记录了这一结果：
 
 ```text
-stage2.jbc bytes: 666804
-stage2.jbc sha256: ea2c98a1a83267d215cad3e3ad3d23df08d2b947adf23bd73dcfb8d3f3a367fe
-stage3.jbc bytes: 666804
-stage3.jbc sha256: ea2c98a1a83267d215cad3e3ad3d23df08d2b947adf23bd73dcfb8d3f3a367fe
+stage2.jbc bytes: 678869
+stage2.jbc sha256: 0113a6181edbdc185379ba0c9cec4346e6ce55356da96f26bdd9d22f2ef3eade
+stage3.jbc bytes: 678869
+stage3.jbc sha256: 0113a6181edbdc185379ba0c9cec4346e6ce55356da96f26bdd9d22f2ef3eade
 fixed_point: True
 ```
 
@@ -57,7 +57,24 @@ fixed_point: True
 
 ## 亲自验证固定点
 
-你不需要相信文档，可以自己验证。在仓库根目录执行：
+你不需要相信文档，可以自己验证。推荐用统一 `jadeer` 命令（成功退出 0、编译失败退出 4；每一步约 5 分钟）：
+
+```powershell
+# 第一步：用 stage1 编译器编译自己，得到新的 stage2
+.\build\Release\jadeer.exe build .\compiler\src\main.jde --sema-root .\compiler\src -o .\stage2-check.jbc --diagnostics-json .\stage2-check.json
+
+# 第二步：把 stage2 作为 stage1 种子再编译一遍，得到新的 stage3
+$env:JADEER_STAGE1 = (Resolve-Path .\stage2-check.jbc).Path
+.\build\Release\jadeer.exe build .\compiler\src\main.jde --sema-root .\compiler\src -o .\stage3-check.jbc --diagnostics-json .\stage3-check.json
+Remove-Item Env:JADEER_STAGE1
+
+# 第三步：比较三者的哈希与 validate
+Get-FileHash .\build\selfhost\stage1.jbc, .\stage2-check.jbc, .\stage3-check.jbc -Algorithm SHA256
+.\build\Release\jadeer-jbc.exe validate .\stage2-check.jbc
+.\build\Release\jadeer-jbc.exe validate .\stage3-check.jbc
+```
+
+也可以用底层 `jadeer-vm` 命令完成同样的事（在仓库根目录执行）：
 
 ```powershell
 # 第一步：用 stage1 编译器编译器，得到新的 stage2
@@ -77,7 +94,7 @@ Get-FileHash .\build\selfhost\stage1.jbc, .\stage2-check.jbc, .\stage3-check.jbc
 :::
 
 :::note 必须在仓库根目录执行
-编译器按相对路径加载 `compiler/src/lexer/unicode_scalars.txt`。换到别的目录运行会因为找不到这个文件而失败。
+直接经 `jadeer-vm` 运行 stage1 时必须在仓库根目录执行：编译器按相对路径加载 `compiler/src/lexer/unicode_scalars.txt`。统一 `jadeer` 会自动定位源码根并设置编译器的 cwd，因此可在任意 cwd 使用。
 :::
 
 验证完成后可以删除生成的文件：
@@ -155,7 +172,7 @@ var checksum: int = fnv1a64(image)           # 一次计算校验和
 
 | 类型 | 命名 | 数量 | 期望 |
 |---|---|---|---|
-| 正例 | `jbc_*.jde` | 25 | 编译成功，运行输出符合预期 |
+| 正例 | `jbc_*.jde` 25 个 + `sample.jde` | 26 | 编译成功，运行输出符合预期 |
 | 反例 | `neg_*.jde` | 16 | 编译失败，不生成镜像 |
 
 正例覆盖了语言的各个方面：类与继承、枚举、运算符、字符串、浮点数、模块导入、容器。反例则检查编译器能否正确拒绝错误的程序，例如类型不匹配、元组下标越界、用元组作字典的键。
@@ -163,8 +180,8 @@ var checksum: int = fnv1a64(image)           # 一次计算校验和
 可以用下面的方式运行一个用例：
 
 ```powershell
-.\build\Release\jadeer-vm.exe .\build\selfhost\stage1.jbc --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- .\compiler\fixtures\jbc_container_dict.jde --emit-jbc .\dict.jbc
-.\build\Release\jadeer-vm.exe .\dict.jbc
+.\build\Release\jadeer.exe run .\compiler\fixtures\jbc_container_dict.jde
+.\build\Release\jadeer.exe check .\compiler\fixtures\jbc_container_dict.jde --json
 ```
 
 ```text

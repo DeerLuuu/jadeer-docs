@@ -91,9 +91,22 @@ updated: 2026-12-21
 
 | 限制 | 说明 |
 |---|---|
-| 失败时退出码为 0 | 需要检查是否出现 `JBC: wrote` |
-| 需要在仓库根目录运行 | 编译器按相对路径加载 Unicode 标量表 |
+| 统一 `jadeer` 已提供退出码 | `jadeer build/check/run` 成功 0、编译失败 4、用法 2、环境/工具链/输入 3、运行期 1/5；不再需要靠 `JBC: wrote` 判断 |
+| 直接经 `jadeer-vm` 运行 stage1 时编译失败仍退出 0 | 这是 VM 的既有行为；请使用统一 `jadeer`，或读取 `--diagnostics-json` 文档的 `ok` 字段 |
+| 直接 `jadeer-vm ... stage1.jbc -- ...` 需在仓库根目录运行 | 编译器按相对路径加载 Unicode 标量表；统一 `jadeer` 会自动定位源码根，可在任意 cwd 运行 |
 | 不检查缺失的返回值 | 函数在某条路径上没有返回值时，运行到那里会出错 |
+
+### 统一 `jadeer` 命令与结构化诊断（native，schemaVersion 1）
+
+| 限制 | 说明 |
+|---|---|
+| 子命令 | 只有 `build` / `run` / `check` 与 `--help` / `--version`；没有 `jadeer new`、`jadeer test`、watch、LSP |
+| I/O 错误不是诊断 | 缺失入口/被导入模块、无效 UTF-8、写盘失败等按退出码 3 报告，不产生 schema 诊断文档 |
+| 诊断 v1 边界 | v1 不产生 warning/note；`link` 与 `lower` 是保留 phase，没有已知的源码级合法触发点；emitter/link 字符串型错误不伪造文件位置 |
+| 长路径 | Windows 上不支持超过 260 字符的路径（未启用长路径前缀） |
+| 路径别名 | `entry` 与 `--sema-root` 应按同一拼写前缀给出；经符号链接或大小写不同的别名可能得到 `EntryOutsideSemaRoot`（合法诊断、退出 4） |
+| 中断清理 | 正常退出路径保证清理临时文件；Ctrl+C/强制终止时的清理为 best-effort |
+| 环境变量 | `JADEER_STAGE1` / `JADEER_VM` / `JADEER_SOURCE_ROOT` 可覆盖工具链定位；显式覆盖无效即退出 3，不回退默认 |
 
 ### 运行时
 
@@ -116,17 +129,18 @@ updated: 2026-12-21
 | 数学函数 | `abs`、`min`、`max` |
 | 输出 | 支持 `print(float)` 与容器 |
 | 标准库 | 目录操作、时间、环境变量 |
-| 错误处理 | `try` / `except` / `finally`、`raise` |
-| 编译器反馈 | 失败时返回非零退出码；更清晰的错误信息 |
+| 错误处理 | `try` / `except` / `finally`、`raise`（自举编译器） |
+| 编译器反馈 | 统一退出码与结构化诊断 v1 已交付；后续补充 warning/note 生产、更丰富的修复提示 |
 | 可空类型 | 判空之后自动收窄 |
 
 ### 中期：让项目更容易组织
 
 | 方向 | 内容 |
 |---|---|
-| 命令行工具 | 统一的 `new`、`build`、`run`、`test` 命令 |
-| 自动化测试 | 持续集成，自动运行全部回归用例 |
+| 命令行工具 | 统一 `build` / `run` / `check` 已交付（native `jadeer 1.0.0`）；`new` / `test` 不在 v1 范围 |
+| 自动化测试 | 持续集成（本地 ctest、CLI 脚本与固定点脚本已就绪），自动运行全部回归用例 |
 | 更多平台 | Linux 与 macOS |
+| 编辑器体验 | LSP、debugger（目前只有临时 VS Code 工具包） |
 
 ### 远期：更强大的抽象能力
 

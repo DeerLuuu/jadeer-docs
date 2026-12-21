@@ -54,7 +54,7 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 
 适合想深入了解或参与开发的人。
 
-- [工具与诊断](/docs/cli-diagnostics/)——两个命令行工具的完整参考，以及常见错误
+- [工具与诊断](/docs/cli-diagnostics/)——统一 `jadeer` 命令、结构化诊断 JSON、`jadeer-vm`/`jadeer-jbc` 参考，以及常见错误
 - [编译器内部](/docs/runtime/)——跟随一个程序走完编译的六个阶段
 - [原生运行时](/docs/native-runtime/)——垃圾回收、虚拟机与字节码格式
 - [自举编译器](/docs/selfhost-compiler/)——编译器如何编译它自己

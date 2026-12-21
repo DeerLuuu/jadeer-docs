@@ -1,12 +1,155 @@
 ---
 title: 工具与诊断
-description: jadeer-vm 与 jadeer-jbc 的命令行参考，以及常见诊断信息速查。
+description: 统一 jadeer 命令、结构化诊断 JSON、jadeer-vm 与 jadeer-jbc 的命令行参考，以及常见诊断信息速查。
 section: 工程与参考
 order: 1
 updated: 2026-12-21
 ---
 
-Jadeer 提供两个命令行工具：`jadeer-vm` 用来编译和运行程序，`jadeer-jbc` 用来检查字节码镜像。
+Jadeer 提供三个命令行工具：
+
+- **`jadeer`**：统一入口，`build` / `run` / `check`；负责定位工具链、编译、报告退出码与结构化诊断；
+- **`jadeer-vm`**：加载并运行 `.jbc` 镜像（编译器本身也是一个 `.jbc` 镜像）；
+- **`jadeer-jbc`**：只读地检查字节码镜像。
+
+日常使用推荐 `jadeer`；后两者是底层工具，契约与行为保持不变。
+
+## 统一 `jadeer` 命令
+
+```text
+jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]
+jadeer check <entry.jde> [--sema-root <dir>] [--json] [--diagnostics-json <path>]
+jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>] [-- <program args>...]
+
+jadeer --help | -h
+jadeer --version            # jadeer 1.0.0
+```
+
+`jadeer` 是用 C11 编写的原生可执行文件（`runtime-native/tools/jadeer.c`，构建产物 `build\Release\jadeer.exe`），不依赖 Rust、Node 或任何第三方库。它会在**任意 cwd** 下工作：默认从可执行文件目录及其祖先目录定位 `stage1.jbc`、`jadeer-vm` 与编译器源码根（Unicode 标量表）；也可用环境变量显式覆盖。
+
+### 常用示例
+
+```powershell
+# 编译并运行
+.\build\Release\jadeer.exe run .\hello.jde
+
+# 编译为镜像（默认输出 hello.jbc，位于入口同目录）
+.\build\Release\jadeer.exe build .\hello.jde
+.\build\Release\jadeer.exe build .\hello.jde -o .\out\hello.jbc --diagnostics-json .\out\diag.json
+
+# 只检查（跑到字节码发射阶段，但不写 .jbc）
+.\build\Release\jadeer.exe check .\hello.jde
+.\build\Release\jadeer.exe check .\hello.jde --json
+
+# 多模块项目：入口必须在 --sema-root 之下
+.\build\Release\jadeer.exe run .\app\main.jde --sema-root .\app -- arg1 arg2
+.\build\Release\jadeer.exe check .\app\main.jde --sema-root .\app --json
+```
+
+### 选项
+
+| 选项 | 适用 | 说明 |
+|---|---|---|
+| `-o <out.jbc>` | `build` | 输出路径；缺省为入口 `.jde` → `.jbc`（同目录）。`-o` 不能等于入口或 `--diagnostics-json` 路径 |
+| `--sema-root <dir>` | 全部 | 项目模式：把 `<dir>` 作为模块根加载整个导入图；入口必须按词法位于 `<dir>` 之下 |
+| `--json` | `check` | 把诊断 JSON 文档原样写到 stdout（仅此内容；stderr 为空） |
+| `--diagnostics-json <path>` | 全部 | 在编译结束（退出码 0 或 4）时把诊断 JSON 文档写到 `<path>`；退出码 2/3 不写 |
+| `-- <program args>...` | `run` | `--` 之后的 token 原样作为程序参数（可为 0 个）；不再被 `jadeer`/VM 解释 |
+| `--help` / `-h` | 全部 | 帮助；`--version` 仅顶层 |
+
+选项可出现在入口之前或之后（GNU 风格可交错），但不支持 `--opt=value`；同一选项重复出现是用法错误。选项值可以是 `-`（它就是普通文件名，不是标准流）。
+
+### 退出码
+
+| 退出码 | 含义 |
+|---|---|
+| 0 | 成功（`build` 已发布产物；`check` 无 error 诊断；`run` 程序正常结束） |
+| 1 | `run`：程序以未捕获异常结束（VM 退出码 1，原样传播） |
+| 2 | 用法/参数错误（两行 stderr：`jadeer: usage error: …` 与 try 提示） |
+| 3 | 环境/工具链/输入/内部 I/O 错误（工具链缺失或无效、入口缺失、`--sema-root` 不是目录、写盘失败、编译器未产出合法诊断文档等） |
+| 4 | 编译失败：编译器给出了合法诊断文档且 `ok=false`（lex/parse/sema/hir/link/emit） |
+| 5 | `run`：运行期失败（VM 退出 3/4/5、异常终止等映射为 5） |
+
+- `run` 的**编译失败固定为 4**，运行期失败为 **1 或 5**，二者不重叠。
+- 退出码 4 时**不会**创建或修改 `.jbc` 输出：目标原本不存在则仍不存在，原本存在则字节不变（`build` 用同目录临时文件 + 原子替换发布）。退出码 3 也不会发布 `.jbc`。
+- `build` 成功时 stdout 仅一行 `jadeer: built <输出路径>`；`check` 人类模式成功时为 `jadeer: check ok: <入口>`；`run` 只透传程序输出。
+
+### 工具链定位
+
+| 环境变量 | 覆盖对象 |
+|---|---|
+| `JADEER_STAGE1` | `stage1.jbc` 路径 |
+| `JADEER_VM` | `jadeer-vm` 可执行文件路径 |
+| `JADEER_SOURCE_ROOT` | 源码根（含 `compiler/src/lexer/unicode_scalars.txt`） |
+
+未设置时默认按可执行文件所在目录（`build\Release`）及其祖先目录搜索（如 `build\Release\jadeer.exe` → `build\selfhost\stage1.jbc`、同目录 `jadeer-vm.exe`、仓库根的源码根）。显式覆盖一旦设置即必须有效，无效会退出 3，**不会**静默回退。空字符串视为未设置。`jadeer` 会把传给编译器的路径转为绝对路径，并让编译器子进程以源码根为 cwd；`run` 的程序子进程保持调用方 cwd。
+
+### 结构化诊断 JSON（schemaVersion 1）
+
+`jadeer check <entry.jde> --json` 把文档原样写到 stdout；`--diagnostics-json <path>` 在编译结束（退出码 0 或 4）时把同一份文档写到文件。成功时是合法的**空诊断文档**：
+
+```json
+{"schemaVersion":1,"ok":true,"entry":"C:\\work\\hello.jde","mode":"single","semaRoot":null,"module":"hello","summary":{"errors":0,"warnings":0,"notes":0,"total":0},"diagnostics":[]}
+```
+
+失败时 `ok=false` 且带诊断，例如：
+
+```json
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "entry": "C:\\work\\sema_err.jde",
+  "mode": "single",
+  "semaRoot": null,
+  "module": "sema_err",
+  "summary": {"errors": 1, "warnings": 0, "notes": 0, "total": 1},
+  "diagnostics": [
+    {
+      "severity": "error",
+      "phase": "sema",
+      "code": "UndefinedName",
+      "message": "undefined name 'undefined_name'",
+      "module": "sema_err",
+      "file": "C:\\work\\sema_err.jde",
+      "span": {"startLine": 2, "startColumn": 11, "endLine": 2, "endColumn": 25}
+    }
+  ]
+}
+```
+
+（实际输出是**紧凑单行 UTF-8 JSON + 末尾 LF**，键序固定；上面为便于阅读而缩进。）
+
+- **顶层**：`schemaVersion`（固定 1）、`ok`（`true` ⇔ `summary.errors == 0`）、`entry`、`mode`（`single` / `project`）、`semaRoot`（单文件模式为 `null`）、`module`（入口模块名；项目模式为点分模块名）、`summary{errors,warnings,notes,total}`、`diagnostics`。
+- **每条诊断**：`severity`（`error`/`warning`/`note`；v1 只产生 `error`）、`phase`（`lex`/`parse`/`sema`/`hir`/`lower`/`link`/`emit`）、`code`（原始 code，如 `UndefinedName`、`UnterminatedString`、`ExpectedToken`、`ImportCycle`；字符串型错误用 `EmitError`/`LinkError`）、`message`、`module`（无法归属时为 `""`），以及可选的 `file`、`span{startLine,startColumn,endLine,endColumn}`（1 基、按 Unicode 标量计列、左闭右开，原样取自编译器既有 Span）。
+- **不伪造位置**：只有持有真实源码 Span 的诊断才输出 `span`；`ImportCycle` 的占位哨兵不输出；emitter/link 的字符串错误没有 `file`/`span`，`module=""`。项目模式依赖模块的 lex/parse 诊断保留原始 `phase` 与 `code`（不会出现笼统的 `"Lexical"`）。
+- **项目模式入口不在 `--sema-root` 下** 时产生唯一诊断 `phase="hir"`、`code="EntryOutsideSemaRoot"`、`module=""`、无 `file`/`span`、`message="entry file is not under --sema-root: <entry>"`，退出码 4。
+- **排序**：按 `module`（非空在前，UTF-8 字节序）→ 有 `span` 在前 → 起点/终点行列 → phase 顺序（lex,parse,sema,hir,lower,link,emit）→ `code` → `message` 稳定排序；同一输入重复运行逐字节相同。
+- **转义**：`"`、`\` 与控制字符按 JSON 规则转义（`\n` 等短转义、其余 `\u00xx` 小写）；非 ASCII 按 UTF-8 原样输出。
+
+完整 schema（JSON Schema Draft 2020-12）、转义规则、验收矩阵与错误优先级见仓库内 [JADEER_CLI_DIAGNOSTICS_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md)。
+
+### 人类可读输出
+
+统一 `jadeer` 在编译失败（退出码 4）的人类模式下，把 JSON 文档中的诊断按文档顺序渲染到 stderr，每条一行：
+
+```text
+<file>:<startLine>:<startColumn>: error[<phase>:<code>]: <message>
+```
+
+没有 `file` 时省略位置前缀；没有 `span` 但有 `file` 时只显示 `<file>: `。末尾追加：
+
+```text
+jadeer: compilation failed: <E> error(s), <W> warning(s)
+```
+
+stdout 为空。`check --json` 时则不输出这些人类文本；编译失败也只在 stdout 输出 JSON 文档（退出码 4）。
+
+### 已知边界（统一命令）
+
+- 只有 `build` / `run` / `check`；`jadeer new`、`jadeer test`、watch、LSP 不在 v1 范围。
+- 缺失/不可读的入口、缺失的被导入模块、无效 UTF-8 源码、写盘失败等 I/O 异常**不产生 schema 诊断**，由 `jadeer` 以退出码 3 报告（`jadeer: error: …`）。
+- v1 不产生 warning/note；`link` 与 `lower` 是保留 phase，没有已知源码级合法触发点。
+- Windows 上不支持超过 260 字符的路径；`entry` 与 `--sema-root` 应按同一拼写前缀给出（符号链接/大小写别名可能得到 `EntryOutsideSemaRoot`）；Ctrl+C 的临时文件清理为 best-effort（正常退出保证清理）。
 
 ## jadeer-vm
 
@@ -14,7 +157,7 @@ Jadeer 提供两个命令行工具：`jadeer-vm` 用来编译和运行程序，`
 jadeer-vm <module.jbc> [选项] [-- <参数>...]
 ```
 
-`jadeer-vm` 加载一个 `.jbc` 镜像并执行它的入口函数。编译器本身也是一个 `.jbc` 镜像，所以用它运行编译器就是在编译程序。
+`jadeer-vm` 加载一个 `.jbc` 镜像并执行它的入口函数。编译器本身也是一个 `.jbc` 镜像，所以用它运行编译器就是在编译程序。统一 `jadeer` 内部正是以这种方式驱动编译器和用户程序。
 
 ### 选项
 
@@ -42,7 +185,7 @@ jadeer-vm <module.jbc> [选项] [-- <参数>...]
 .\build\Release\jadeer-vm.exe .\build\selfhost\stage1.jbc --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- .\hello.jde --emit-jbc .\hello.jbc
 ```
 
-`--` 之前是 `jadeer-vm` 自己的选项，之后的内容会原样交给被运行的程序。编译器读取这些参数来完成工作。
+`--` 之前是 `jadeer-vm` 自己的选项，之后的内容会原样交给被运行的程序。编译器读取这些参数来完成工作。直接这样运行 stage1 时请在**仓库根目录**执行（编译器按相对路径加载 Unicode 标量表）。
 
 ### 传给程序的参数
 
@@ -57,8 +200,9 @@ jadeer-vm <module.jbc> [选项] [-- <参数>...]
 | 选项 | 说明 |
 |---|---|
 | `<文件.jde>` | 要编译的源文件 |
-| `--emit-jbc <文件>` | 写出 `.jbc` 镜像 |
+| `--emit-jbc <文件>` | 写出 `.jbc` 镜像（仅在编译完全成功时写出） |
 | `--sema-root <目录>` | 项目模式，把目录作为模块根 |
+| `--diagnostics-json <路径>` | 结构化诊断：产出 schemaVersion 1 的 JSON 文档（**仅与 `--emit-jbc` 组合生效**；成功也写空诊断文档） |
 | `--parse` | 只做语法分析并打印摘要 |
 | `--sema` | 只做语义分析并打印诊断 |
 | `--hir` | 打印中间表示 |
@@ -66,7 +210,9 @@ jadeer-vm <module.jbc> [选项] [-- <参数>...]
 | `--dump-view <文件>` | 输出可交互的语法树 HTML |
 | `--help` | 显示编译器的全部选项 |
 
-### 退出码
+- `--diagnostics-json` 是纯追加开关：不改变既有 stdout 行与旧 flags。不配 `--emit-jbc` 时打印 `--diagnostics-json requires --emit-jbc` 并继续既有流程，不写 JSON 文件。
+
+### 退出码（`jadeer-vm` 自身）
 
 | 退出码 | 含义 |
 |---|---|
@@ -77,13 +223,15 @@ jadeer-vm <module.jbc> [选项] [-- <参数>...]
 | 4 | 找不到入口函数，或入口函数带参数 |
 | 5 | 运行时错误 |
 
-:::warning 编译失败时退出码仍为 0
-编译器遇到错误时**不会**改变退出码，它只是不写出 `.jbc`。在脚本里判断编译结果时，请检查是否出现 `JBC: wrote`，或者检查输出文件是否存在：
+:::warning 直接经 `jadeer-vm` 运行 stage1 时，编译失败不改变退出码
+编译器作为普通 Jadeer 程序运行：它完成编译（成功或失败）后正常返回，因此 VM 退出码仍是 0；编译失败只是不写出 `.jbc`。直接调用时可以用 `--diagnostics-json <路径>` 读取文档的 `ok` 字段判断成败，或检查 stdout 中是否出现 `JBC: wrote`：
 
 ```powershell
 $out = & .\build\Release\jadeer-vm.exe .\build\selfhost\stage1.jbc --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- .\app.jde --emit-jbc .\app.jbc 2>&1
 if ($out -notmatch 'JBC: wrote') { throw "编译失败" }
 ```
+
+**推荐用统一 `jadeer build/check/run`**：它会校验诊断文档并返回明确的退出码（编译失败 = 4），且不会把旧 `.jbc` 当作本次成功产物。
 :::
 
 ## jadeer-jbc
@@ -130,22 +278,22 @@ jadeer-jbc <子命令> <module.jbc> [选项]
 .\build\Release\jadeer-jbc.exe dump .\hello.jbc --max-string unlimited
 ```
 
-`info` 的输出开头：
+`info` 的输出开头（当前固定点镜像）：
 
 ```text
 image: .\build\selfhost\stage1.jbc
-size: 666804 bytes
+size: 678869 bytes
 format: JADEERBC v2
 flags: checksum
 checksum: present
-pool: 11438 records
-root: #11437 module "main"
-module: "main" functions=513 globals=5
+pool: 11640 records
+root: #11639 module "main"
+module: "main" functions=533 globals=5
 ```
 
 ## 编译器输出
 
-编译一个文件时，编译器会依次报告每个阶段的结果：
+直接用 `jadeer-vm` 运行编译器时，它会依次报告每个阶段的结果：
 
 ```text
 file: .\hello.jde
@@ -163,15 +311,15 @@ JBC: wrote .\hello.jbc bytes 459 functions 2 classes 0
 | `SEMA: diagnostics` | 语义分析发现的错误数 |
 | `JBC: wrote` | 镜像已写出，以及它的大小与内容统计 |
 
-出错时，最后一行会变成 `JBC: errors N` 或 `JBC: skipped due to Sema diagnostics`。
+出错时，最后一行会变成 `JBC: errors N` 或 `JBC: skipped due to Sema diagnostics`。统一 `jadeer` 在成功时不会把这些日志混入程序输出；失败时输出上面“人类可读输出”一节的规范诊断行。
 
-## 诊断信息
+## 诊断信息（编译器的旧式人类输出）
 
-诊断信息按报告它的阶段分为三类。每条信息都带有位置（行、列），大多数还有一个可用于搜索的代码。
+直接运行编译器时，诊断信息按报告它的阶段分为三类，每条带有位置（行、列）或消息。统一 `jadeer` 与 `--diagnostics-json` 则把同一批诊断放进带 `phase`/`code`/`module`/`file`/`span` 的 JSON 文档（见上）。
 
 ### 语法错误
 
-由词法与语法分析报告，格式为 `PARSE ERROR: <代码> <说明> <行> <列>`。
+由词法与语法分析报告，格式为 `PARSE ERROR: <代码> <说明> <行> <列>`；词法错误为 `LEX ERROR: <代码> <说明> <行> <列>`。
 
 ```text
 PARSE ERROR: MixedBraceLiteral cannot mix key-value and bare value entries in a brace literal 2 22
@@ -198,7 +346,7 @@ PARSE ERROR: MixedBraceLiteral cannot mix key-value and bare value entries in a 
 JBC ERROR: print argument type 'Tuple[int, int]' is not supported by dynamic print
 ```
 
-发射错误同样会阻止镜像写出。
+发射错误同样会阻止镜像写出。它们在 JSON 文档中是 `phase="emit"`、`code="EmitError"`、`module=""`，没有 `file`/`span`（不伪造位置）。
 
 ## 常见诊断速查
 
@@ -227,7 +375,7 @@ JBC ERROR: print argument type 'Tuple[int, int]' is not supported by dynamic pri
 
 #### 虚拟机错误
 
-由虚拟机本身检查出的问题，退出码为 **5**，格式为 `jadeer-vm: runtime error <名称>`：
+由虚拟机本身检查出的问题，`jadeer-vm` 退出码为 **5**（经统一 `jadeer run` 映射后仍为 **5**），格式为 `jadeer-vm: runtime error <名称>`：
 
 | 名称 | 常见原因 |
 |---|---|
@@ -240,7 +388,7 @@ JBC ERROR: print argument type 'Tuple[int, int]' is not supported by dynamic pri
 
 #### 未捕获的宿主异常
 
-标准库与字符串操作遇到问题时会抛出异常。Jadeer 目前没有捕获异常的语法，所以这些异常会直接终止程序，退出码为 **1**，格式为 `Uncaught Host<类别>: <来源>: <原因>`：
+标准库与字符串操作遇到问题时会抛出异常。Jadeer 目前没有捕获异常的语法，所以这些异常会直接终止程序；`jadeer-vm` 退出码为 **1**（统一 `jadeer run` 也返回 **1**），格式为 `Uncaught Host<类别>: <来源>: <原因>`：
 
 ```text
 Uncaught HostRange: str.at: range
@@ -256,7 +404,7 @@ Uncaught HostNotFound: fs.read_text: not-found
 | `HostNotFound` | 文件不存在，或所在目录不存在 |
 
 :::tip 两种格式的区别
-看到 `runtime error …` 说明是虚拟机检查出的问题（退出码 5）；看到 `Uncaught Host…` 说明是内建函数抛出的异常（退出码 1）。两者的原因名称是共用的，例如 `range` 与 `not-found`。
+看到 `runtime error …` 说明是虚拟机检查出的问题（`jadeer-vm` 退出码 5）；看到 `Uncaught Host…` 说明是内建函数抛出的异常（退出码 1）。两者的原因名称是共用的，例如 `range` 与 `not-found`。经统一 `jadeer run` 运行时分别映射为退出码 5 与 1；编译失败则是退出码 4。
 :::
 
 :::warning 函数可能忘记返回值
@@ -273,6 +421,6 @@ func sign(n: int) -> String:
 ## 调试建议
 
 1. **先看第一条诊断。** 后面的错误常常是第一条引起的。
-2. **用 `--parse` 与 `--sema` 分步检查。** 它们只运行到指定阶段，输出更短。
-3. **用 `--hir` 查看中间表示。** 当源码看起来正确、结果却不对时，可以看到编译器实际理解的内容。
+2. **用 `jadeer check <entry.jde> --json` 看结构化诊断。** `phase`、`code`、`file`、`span` 可直接被脚本/编辑器消费。
+3. **需要分阶段查看时用编译器的 `--parse` / `--sema` / `--hir`。** 它们只运行到指定阶段；直接经 `jadeer-vm` 运行 stage1（在仓库根目录）并把这些选项放在 `--` 之后。
 4. **运行时错误时，缩小输入。** 用最小的数据复现问题。

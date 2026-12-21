@@ -257,6 +257,7 @@ fn #2 "main" arity=0 locals=1 consts=10 code=25
 | 可交互的语法树页面 | `--dump-view out.html`（成功时输出 `AST view written: …`） |
 | 中间表示 | `--hir` |
 | 生成镜像 | `--emit-jbc out.jbc` |
+| 结构化诊断 | `--diagnostics-json diag.json`（与 `--emit-jbc` 组合；schemaVersion 1） |
 | 镜像概要 | `jadeer-jbc info out.jbc` |
 | 函数反汇编 | `jadeer-jbc dump out.jbc` |
 
@@ -268,4 +269,4 @@ fn #2 "main" arity=0 locals=1 consts=10 code=25
 
 - [自举编译器](/docs/selfhost-compiler/)：编译器如何编译它自己。
 - [原生运行时](/docs/native-runtime/)：这些指令如何被执行。
-- [工具与诊断](/docs/cli-diagnostics/)：两个工具的完整参考。
+- [工具与诊断](/docs/cli-diagnostics/)：统一 `jadeer`、`jadeer-vm` 与 `jadeer-jbc` 的完整参考。

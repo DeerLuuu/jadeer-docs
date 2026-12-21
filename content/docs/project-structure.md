@@ -21,11 +21,15 @@ jadeer/
 │   └── fixpoint.txt
 ├── compiler/
 │   ├── src/               用 Jadeer 编写的编译器
+│   │   └── diagnostics/   结构化诊断 JSON 输出（--diagnostics-json）
 │   └── fixtures/          回归测试用例
+├── docs/                  契约、报告与能力说明（含 JADEER_CLI_DIAGNOSTICS_CONTRACT.md）
+├── scripts/               自举、CLI 验收脚本
+├── tests/diagnostics_json/ 结构化诊断回归套件（已纳入 git 跟踪）
 └── runtime-native/
     ├── include/           公开 C API
     ├── src/               运行时、虚拟机与内建函数
-    ├── tools/             jadeer-vm 与 jadeer-jbc
+    ├── tools/             jadeer（统一 CLI）、jadeer-vm 与 jadeer-jbc
     └── tests/             单元测试
 ```
 
@@ -33,7 +37,7 @@ jadeer/
 |---|---|
 | `compiler/src` | 编译器本身，全部由 Jadeer 源码写成 |
 | `compiler/fixtures` | 编译器的回归用例；正例以 `jbc_` 开头，反例以 `neg_` 开头 |
-| `runtime-native` | C11 实现的运行时库与两个命令行工具 |
+| `runtime-native` | C11 实现的运行时库与三个命令行工具（统一 `jadeer`、`jadeer-vm`、`jadeer-jbc`） |
 | `build/selfhost` | 编译器镜像。`stage1.jbc` 可直接使用 |
 
 `build/selfhost` 下的三个镜像大小与内容完全相同：`stage1` 编译出 `stage2`，`stage2` 再编译出 `stage3`，而 `stage3` 与 `stage2` 逐字节一致。这称为**自举固定点**，它证明编译器已经能够稳定地编译自身。详见[自举编译器](/docs/selfhost-compiler/)。
@@ -42,15 +46,15 @@ jadeer/
 
 ```text
 .jde 源文件
-   │  jadeer-vm 运行 stage1.jbc
+   │  jadeer build/check/run（内部由 jadeer-vm 运行 stage1.jbc）
    ▼
 词法分析 → 语法分析 → 语义分析 → 中间表示 → 模块链接 → 字节码发射
    │
    ▼
-.jbc 镜像  ──►  jadeer-jbc 检查
+.jbc 镜像  ──►  jadeer-jbc 检查（或 jadeer check --json 看结构化诊断）
    │
    ▼
-jadeer-vm 执行
+jadeer run（内部 jadeer-vm 执行）／jadeer-vm 直接执行
 ```
 
 编译器是用 Jadeer 自己写的，因此运行它也就是在运行一个 Jadeer 程序。
@@ -80,11 +84,12 @@ func main() -> void:
     print(greet("Jadeer"))
 ```
 
-编译时把 `hello` 目录作为 `--sema-root`：
+用统一 `jadeer` 命令把 `hello` 目录作为 `--sema-root`：
 
 ```powershell
-.\build\Release\jadeer-vm.exe .\build\selfhost\stage1.jbc --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- .\hello\main.jde --emit-jbc .\hello\app.jbc --sema-root .\hello
-.\build\Release\jadeer-vm.exe .\hello\app.jbc
+.\build\Release\jadeer.exe run .\hello\main.jde --sema-root .\hello
+.\build\Release\jadeer.exe build .\hello\main.jde --sema-root .\hello -o .\hello\app.jbc --diagnostics-json .\hello\diag.json
+.\build\Release\jadeer.exe check .\hello\main.jde --sema-root .\hello --json
 ```
 
 输出：
@@ -93,7 +98,7 @@ func main() -> void:
 你好, Jadeer
 ```
 
-编译器输出中的 `modules 2` 表示两个文件已被链接进同一个镜像。
+底层 `JBC: wrote ... modules 2 ...` 中的 `modules 2` 表示两个文件已被链接进同一个镜像；结构化文档中则体现为 `mode="project"`、`module` 为入口模块名、`diagnostics` 为空。
 
 ## 导入的写法
 
@@ -117,6 +122,8 @@ func main() -> void:
 ```powershell
 .\build\Release\jadeer-vm.exe .\build\selfhost\stage1.jbc -- .\hello.jde --parse
 ```
+
+直接经 `jadeer-vm` 运行 stage1 时，请在仓库根目录执行（编译器按相对路径加载 Unicode 标量表）。日常编译/检查推荐直接用上面的统一 `jadeer` 命令。
 
 | 选项 | 输出 |
 |---|---|
