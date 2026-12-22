@@ -270,3 +270,11 @@ fn #2 "main" arity=0 locals=1 consts=10 code=25
 - [自举编译器](/docs/selfhost-compiler/)：编译器如何编译它自己。
 - [原生运行时](/docs/native-runtime/)：这些指令如何被执行。
 - [工具与诊断](/docs/cli-diagnostics/)：统一 `jadeer`、`jadeer-vm` 与 `jadeer-jbc` 的完整参考。
+
+## 泛型与抽象类型在编译器中的处理（2026-12-22 批次）
+
+- **Parser/AST**：类型参数列表与上界、类型应用（`Box[int]`）、泛型类头子句（`uses`/`implements`）、`abstract class` 的无体方法、块式 `trait`、接口的 `extends` 与成员、显式实现 `func I.m` 都进入 AST（`compiler/src/ast/`）。
+- **Sema**：类型参数作用域/重名/上界循环、类型应用/实参数量/上界/不变量、不推断的显式实参、上界视图、继承与重写替换；abstract 具体化检查、trait 成员复制/冲突/视图、interface 闭包/满足性/显式实现；诊断 26 个新码（`docs/JADEER_GENERICS_ABSTRACT_CONTRACT.md` §7）。
+- **HIR/lowering**：类型实参擦除后写入 HIR；trait 复制成员成为使用类成员；接口方法/属性访问带槽信息；显式实现不在公开方法表。
+- **Emitter**：填充既有 class record 的 `flags`(abstract/interface)/`traits`/`interfaces` 字段与增强的方法表（接口槽 + 属性访问器合成）；**不新增 opcode/格式**；旧程序字节码不变。
+- **探针语料**：`docs/probes/generics_abstract/`（277 条 oracle 实测）；**回归 fixtures**：`gen_t2_*`、`gen_t3_*`、`oop_*`。详见[泛型与抽象类型](/docs/generics-abstractions/)。

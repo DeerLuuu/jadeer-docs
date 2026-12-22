@@ -6,7 +6,7 @@ order: 6
 updated: 2026-12-22
 ---
 
-类把数据和操作这些数据的方法组织在一起。Jadeer 的类支持单继承与方法覆写。
+类把数据和操作这些数据的方法组织在一起。Jadeer 的类支持单继承与方法覆写。 类还可以带类型参数（`class Box[T]:`），可以用 `abstract class`、`uses` 混入 trait、用 `implements` 实现接口——见[泛型与抽象类型](/docs/generics-abstractions/)。
 
 ## 定义类
 
@@ -251,6 +251,15 @@ func main() -> void:
 - 构造一个对象时，字段初始化器先**从基类到子类**全部执行，然后才调用最派生的 `_init`；父类 `_init` 只有在子类显式调用 `super._init(...)` 时执行。`super._init(...)` 不会重新执行字段初始化器。
 - `super` 只能在实例方法和 `_init` 里使用；在静态方法或顶层函数里会报 `InvalidSuperUse`。
 
+## 更进一步：泛型、trait 与接口
+
+- **泛型类**：`class Box[T]: var items: Array[T] = []`，用 `Box[int].new()` 实例化（显式类型实参，不推断）；详见[泛型与抽象类型](/docs/generics-abstractions/)。
+- **抽象类**：`abstract class Shape:` 中无函数体的 `func area() -> int` 是抽象方法，具体子类必须实现，`Shape.new()` 被拒绝。
+- **trait 混入**：`trait Loud:` + 类体内 `uses Loud` 会把 trait 的字段/方法/静态成员/const 复制进类。
+- **接口**：`interface Named:` + `implements Named`，可配合显式实现 `func Named.label(...)`；接口值可动态分派。
+
+这些能力自 2026-12-22 的泛型与抽象类型批次起在自举编译器中可用。完整示例与 v1 边界见[泛型与抽象类型](/docs/generics-abstractions/)。
+
 ## 类的限制
 
 | 限制 | 违反时的错误/说明 |
@@ -267,7 +276,7 @@ func main() -> void:
 | 类常量赋值 | `AssignToConst` |
 
 :::note 错误在哪一步报告
-这些错误都由语义分析（`phase="sema"`）报告，编译器**不会写出 `.jbc`**。推荐使用统一 `jadeer build/check/run`：编译失败返回退出码 4，并可用 `--diagnostics-json` 或 `check --json` 获得结构化诊断。完整的 code/message/span 对齐见 `docs/JADEER_LANGUAGE_BATCH1_CONTRACT.md`。
+这些错误都由语义分析报告，编译器**不会写出 `.jbc`**。使用统一 `jadeer build/check/run` 时，编译失败返回退出码 4，并可用 `check --json` 获得每条诊断的阶段、代码与位置，详见[工具与诊断](/docs/cli-diagnostics/)。
 :::
 
 ## 下一步

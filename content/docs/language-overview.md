@@ -72,6 +72,34 @@ class Dog:
 
 子类可以覆写父类的方法，调用时总是执行对象实际所属的类的方法。类还支持 `static var` / `static func`、类内 `const` 常量，以及用 `super.method(...)` 调用父类实现。
 
+### 泛型与抽象类型
+
+类、函数和方法可以带类型参数（显式实参、不做推断），还可使用 `abstract class`、`trait` 的 `uses` 成员复制混入与 `interface`/`implements` 契约：
+
+```jadeer
+class Box[T]:
+    var items: Array[T] = []
+func identity[T](x: T) -> T:
+    return x
+
+interface Named:
+    func label() -> String
+
+class Person:
+    implements Named
+    var name: String = "p"
+    func label() -> String:
+        return "P:" + self.name
+
+func main() -> void:
+    var b: Box[int] = Box[int].new()      # 类型实参必须显式
+    print(identity[String]("hi"))         # hi
+    var n: Named = Person.new()
+    print(n.label())                      # P:p
+```
+
+泛型采用类型擦除（`Box[int]` 与 `Box[String]` 运行期同一类）；抽象类不可实例化，具体子类必须实现抽象方法；trait 成员被复制进使用类，静态字段每使用类独立；接口可 `extends`，支持属性要求、显式实现与动态分派。v1 边界见[泛型与抽象类型](/docs/generics-abstractions/)。
+
 ### 异常处理
 
 用 `try` / `except` / `else` / `finally` 接住错误，用 `raise` 抛出异常；内置 19 个异常类（`ValueError`、`TypeError`、`OSError` 等，按继承链匹配），也可以声明继承异常类的用户异常类：
@@ -155,3 +183,4 @@ func main() -> void:
 - 想马上动手：[快速开始](/docs/getting-started/)
 - 想系统学习语法：[基础语法](/docs/syntax-basics/)
 - 想知道什么能用、什么不能用：[路线图与限制](/docs/roadmap/)
+- 想看类型与抽象能力：[泛型与抽象类型](/docs/generics-abstractions/)

@@ -81,9 +81,9 @@ func main() -> void:
 
 指令 `THROW` 可以抛出异常。每个函数可以带一张异常表（`ex_table`），表项为 `(start, end, handler, kind, cls_const)`：`kind=JVX_EXCEPT` 按 class 匹配消费异常，`kind=JVX_FINALLY` 无条件进入 finally 处理块；表序权威（内层表项先于外层）。异常会沿调用栈向上查找处理块，跨帧逐帧执行 finally。
 
-自异常处理批次（2026-12-22）起，编译器从语言级 `try` / `except` / `else` / `finally` / `raise` 发射这些表项与 `THROW`，并新增一个 opcode **`JO_CLEAR_PENDING = 0x47`**（清当前帧挂起的 finally 激活；finally 体内 `return`/`break`/`continue` 覆盖挂起完成所需）。`JO_END_FINALLY` 的操作数携带该 finally 的 `fin_entry` 标签（0 保留为手写 legacy 形态）；VM 以 **finally activation stack** 支持 finally 体内嵌套 `try`（`JVm` 末尾追加 `acts/act_values/act_len/act_cap/act_root`，详见契约 errata E-05）。异常对象统一为 `JThrowable`（class/message/cause），不新增 JTag/OBJ kind。语言层的使用方式见[异常处理](/docs/exceptions/)。
+编译器从语言级的 `try` / `except` / `else` / `finally` / `raise` 发射这些表项与 `THROW`，并使用一个专门的 opcode **`JO_CLEAR_PENDING = 0x47`** 清除当前帧挂起的 finally 激活（`finally` 体内的 `return` / `break` / `continue` 需要覆盖挂起的完成状态）。`JO_END_FINALLY` 的操作数携带该 finally 的入口标签。虚拟机用一个 **finally 激活栈** 支持 `finally` 体内嵌套 `try`。异常对象统一为 `JThrowable`（class / message / cause）。语言层的使用方式见[异常处理](/docs/exceptions/)。
 
-编译期/运行期两个边界：语言异常（`JO_THROW` 的合法 throwable）走异常表；VM 内部错误（类型错误、栈溢出、限制、除零、越界等）整次 unwind、**绝不查阅异常表**（契约 D-01）。
+两个边界：由 `raise` 抛出的语言异常走异常表；虚拟机内部错误（类型错误、栈溢出、超出限制、除零、越界等）整次 unwind、**不查阅异常表**。
 
 ### 任务
 
@@ -151,13 +151,13 @@ func main() -> void:
 
 ```text
 image: .\build\selfhost\stage1.jbc
-size: 834366 bytes
+size: 991862 bytes
 format: JADEERBC v2
 flags: checksum
 checksum: present
-pool: 13802 records
-root: #13801 module "main"
-module: "main" functions=641 globals=5
+pool: 15794 records
+root: #15793 module "main"
+module: "main" functions=753 globals=5
 ```
 
 ## 构建
@@ -178,7 +178,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 ### 主测试集
 
-`ctest` 运行 19 个测试程序，全部通过：
+`ctest` 运行 20 个测试程序，全部通过：
 
 | 测试 | 验证内容 |
 |---|---|
@@ -191,6 +191,7 @@ ctest --test-dir build -C Release --output-on-failure
 | `test_callable` | 可调用值 |
 | `test_vm` | 虚拟机 |
 | `test_exceptions` | 异常 |
+| `test_exceptions_v1` | 语言级 `try` / `except` / `else` / `finally` / `raise` |
 | `test_tasks` | 任务 |
 | `test_suspend` | 挂起与恢复 |
 | `test_platform` | 平台层（文件、输出、时钟） |
@@ -220,6 +221,17 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 ```
 
 其他三个目录的用法相同，只需替换路径。
+
+## 泛型、trait 与接口的运行期表示（2026-12-22）
+
+泛型/抽象类型批次**没有修改 `runtime-native/src`**，也没有新增 opcode、Host builtin 或 `.jbc` 格式字段（最大 opcode 仍 `JO_CLEAR_PENDING=0x47`）。运行期直接复用既有能力：
+
+- **类记录字段**：`flags` bit0 `is_abstract`、bit1 `is_interface`；`traits` 存本类直接 `uses` 的 trait 名；`interfaces` 存本类直接 `implements` 的接口记录（接口记录的 `interfaces` 存它的父接口）；`methods` 除公开方法外还包含 emitter 合成的**接口方法槽**（mangled 名）与接口属性 getter/setter 访问器条目；`statics` 含 trait 复制的每类独立静态槽。
+- **指令复用**：`JO_NEW_OBJECT` 已拒绝 abstract/interface 类记录；`JO_IS_KIND` 对接口目标沿 base 链与接口父闭包查实现（`j_class_implements`）；`JO_HAS_TRAIT` 沿类/基类链匹配直接 trait 名；`JO_LOAD_METHOD` 按名在实际类→基类链查找（含接口槽与显式实现）；`JO_GET_FIELD`/`JO_SET_FIELD` 按「基类字段 → trait 字段 → 自身字段」layout。
+- **类型擦除**：泛型实例不携带类型实参；`Box[int]` 与 `Box[String]` 共用一个类记录和同一份方法/静态存储；`is`/`as` 只检查原始类。
+- **旧镜像**：旧类记录字段值/方法表/static 表与字节码不变；旧镜像在 VM 上照常运行（旧回归 124/124、72 正例 `.jbc` 逐字节相同）。
+
+详见仓库 `docs/JADEER_GENERICS_ABSTRACT_CONTRACT.md` §6 与 `docs/RUNTIME_NATIVE_VM_LANGUAGE_CONTRACT.md` 的批次后记。
 
 ## 当前边界
 

@@ -4,7 +4,7 @@ navTitle: 文档总览
 description: 从哪里开始阅读 Jadeer 文档。
 section: 入门
 order: 0
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 这里是 Jadeer 的官方文档。Jadeer 是一门静态类型编程语言：源码编译为字节码，再由原生虚拟机执行。
@@ -16,6 +16,7 @@ updated: 2026-12-21
 | 尽快跑起第一个程序 | [快速开始](/docs/getting-started/) |
 | 学习语言的语法 | [基础语法](/docs/syntax-basics/) |
 | 了解有哪些类型与容器 | [类型与容器](/docs/types-collections/) |
+| 学泛型、抽象类、trait 与接口 | [泛型与抽象类型](/docs/generics-abstractions/) |
 | 知道某个功能能不能用 | [路线图与限制](/docs/roadmap/) |
 | 理解编译器是怎么工作的 | [编译器内部](/docs/runtime/) |
 | 查命令行选项 | [工具与诊断](/docs/cli-diagnostics/) |

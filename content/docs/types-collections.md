@@ -3,7 +3,7 @@ title: 类型与容器
 description: Jadeer 的基本类型，以及数组、字典、集合、元组四种容器的用法。
 section: 语言指南
 order: 4
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 Jadeer 提供四种容器：`Array`（数组）、`Dictionary`（字典）、`Set`（集合）和 `Tuple`（元组）。它们都是**类型化**的：声明时必须指明元素类型，编译器会检查放进去的每一个值。
@@ -385,6 +385,33 @@ var miss: int? = null
 ```
 
 可空类型的详细规则见[函数与可空安全](/docs/functions-null-safety/)。
+
+## 泛型类型参数
+
+容器的元素类型可以是类型参数（`T`）、泛型类实例或其他已定义类型。自己声明泛型类型时，类型参数写在声明名后的方括号里，上界用冒号：
+
+```jadeer
+class Box[T]:
+    var items: Array[T] = []
+
+func first[T](xs: Array[T], fallback: T) -> T:
+    if len(xs) > 0:
+        return xs[0]
+    return fallback
+
+func main() -> void:
+    var b: Box[int] = Box[int].new()      # 类型实参必须显式写出
+    b.items.append(1)
+    print(first[int]([3, 4], 0))          # 3
+```
+
+- 类型实参**不推断**：`first([3, 4], 0)` 会报 `TypeArgumentCount`。
+- 泛型**不变量**：`Box[Child]` 不能赋给 `Box[Parent]`；`Array[Child]` 不能赋给 `Array[Parent]`。
+- 可空：`T?`、`Box[int]?` 合法；未收窄的可空值不能访问成员（`I?`/`Box[int]?` 同样按 `!= null` 规则收窄）。
+- 上界：`T: Animal` 的 `T` 可以按 `Animal` 的成员使用；无界 `T` 只能做安全操作。
+- 类型擦除：`Box[int]` 与 `Box[String]` 运行期是同一个类；`is`/`as` 只检查原始类且目标带实参时源必须是 `any`。
+
+完整规则、泛型函数/方法/构造与 `is`/`as` 边界见[泛型与抽象类型](/docs/generics-abstractions/)。
 
 ## 下一步
 

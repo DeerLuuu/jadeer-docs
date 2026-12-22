@@ -10,7 +10,9 @@ updated: 2026-12-22
 
 > 2026-12-22（批次 1）：自举编译器新增 **nullable 流敏感收窄**、**`super` 调用**、**类 `static var` / `static func` / 类内 `const`**、**MissingReturn 与局部/参数确定赋值**、**`print(float/容器)`**、**`int/float/bool/String` 转换**、**`abs/min/max`** 与 **`assert`**。
 >
-> 2026-12-22（异常处理批次）：新增 **`try` / `except` / `else` / `finally`**、**`raise expr` / `raise expr from expr` / 裸 `raise`**、**19 个内置异常类**与**用户异常类 v1（message-only 规范形状）**、未捕获异常的显示块与退出码。完整规则见[异常处理](/docs/exceptions/)与仓库中的 `docs/JADEER_EXCEPTIONS_CONTRACT.md`（含 errata E-01..E-09）。下面是更新后的清单。
+> 2026-12-22：新增 **异常处理**（`try` / `except` / `else` / `finally` / `raise`，19 个内置异常类与用户异常类）、**`super` 调用**、**静态成员与类常量**、**可空类型的流敏感收窄**、**类型转换与数学函数**，以及**统一 `jadeer` 命令**。详见[异常处理](/docs/exceptions/)。下面是更新后的清单。
+>
+> 2026-12-22（泛型与抽象类型批次）：自举编译器新增 **用户泛型** 与 **`abstract` / `trait` / `interface` / `implements` / `uses`** 的 v1 子集（显式类型实参、不推断；类型擦除；trait 成员复制混入；接口分派与显式实现）。详见[泛型与抽象类型](/docs/generics-abstractions/)。
 
 ## 支持的语言特性
 
@@ -24,6 +26,8 @@ updated: 2026-12-22
 | 函数 | 顶层函数、递归、显式的参数与返回类型 |
 | 可空安全 | 局部/参数的流敏感收窄；`null` 字面量、可空类型与 `T?` |
 | 类 | 字段、方法、`_init` 构造器、单继承、方法覆写、动态分派、`super.method(...)`、`super._init(...)`、子类 `_init` |
+| 泛型 | 泛型类/函数/方法、类型参数与上界、类型应用/嵌套/可空、显式类型实参（不推断）、上界视图、泛型继承/重写、泛型抽象类/泛型接口、类型擦除；详见[泛型与抽象类型](/docs/generics-abstractions/) |
+| 抽象类型 | `abstract class` 与抽象方法（不可实例化）、块式 `trait` + `uses` 成员复制、`interface`/`extends`/`implements`/显式实现/属性要求、`is TraitName`、接口动态分派与 `is`/`as` |
 | 静态成员与类常量 | 类内 `static var`、`static func`、`const`（类常量） |
 | 枚举 | 顶层 `enum`，支持显式整数值 |
 | 类型测试 | `is`、`is not`、`as`，目标为类或枚举 |
@@ -34,7 +38,7 @@ updated: 2026-12-22
 | 转换与数学 | `int(x)`、`float(x)`、`bool(x)`、`String(x)`；`abs(x)`、`min(a, b, ...)`、`max(a, b, ...)`；`assert(cond, msg?)` |
 | 标准库 | 文件读写、命令行参数、UTF-8 编码、浮点位模式、字节拼接与校验和 |
 
-各项的详细用法见左侧的[语言指南](/docs/language-overview/)。五组新特性的完整规则、边界与错误码见仓库中的 `docs/JADEER_LANGUAGE_BATCH1_CONTRACT.md`。
+各项的详细用法见左侧的[语言指南](/docs/language-overview/)。
 
 ## 尚未支持的语言特性
 
@@ -42,18 +46,19 @@ updated: 2026-12-22
 
 | 特性 | 说明 |
 |---|---|
-| 泛型 | 没有泛型类、泛型函数或类型参数 |
-| 接口与特质 | 没有 `interface`、`trait`、`implements`、`abstract` |
 | 模式匹配 | 没有 `match`、`case` |
 | 上下文管理 | 没有 `with` |
 | 异步 | 没有 `async`、`await`、`Task`、`signal` |
 | 高阶函数 | 没有 `Callable`、lambda、闭包，函数不能作为值传递 |
 | 高级参数 | 没有默认参数、可变参数、`out` 参数，也不能用 `*` 展开实参 |
-| 关键字实参 | 函数与内建都不接受关键字实参（`assert` 的关键字实参会被拒绝） |
 
 ## 使用上的限制
 
 这些功能可以使用，但有一些需要留意的边界。
+
+:::note 关键字实参只对用户函数有效
+调用自己定义的函数时可以写参数名，顺序可以任意；调用 `assert` 这类内建函数时不能写参数名。详见[基础语法](/docs/syntax-basics/#调用函数时使用参数名)。
+:::
 
 ### 容器
 
@@ -89,6 +94,22 @@ updated: 2026-12-22
 | 静态成员的边界 | 静态存储属于声明类（继承共享，不复制）；不能经实例/`self` 访问；静态方法不参与虚分派，签名兼容的同名静态方法覆写会被拒绝 |
 | 类常量 | 初始化器须为编译期常量并只可引用此前声明的 const/字面量/枚举/不可变 Tuple；不能写；前向引用/环在语义分析被拒 |
 
+### 泛型与抽象类型（v1 边界）
+
+| 情况 | 说明 |
+|---|---|
+| 类型实参 | **必须显式写出，不做推断**；`id(5)`、`Box.new()`、省略或多余的实参报 `TypeArgumentCount`；泛型类/接口名必须写足实参 |
+| 上界 | 每个类型参数至多一个上界（类/接口/抽象类/容器/标量/枚举/异常类）；无多上界、变型、默认类型实参、高阶泛型、`Object` 根类型 |
+| 不允许的用法 | 类型参数不能作 `is`/`as` 目标或值（`T.new()` 报 `InvalidTypeParamUse`）；`main`/`_init`/接口方法不能有自有类型参数；静态成员不能使用类级类型参数 |
+| 泛型异常类 | native v1 的异常类仍是 message-only 规范形状；泛型/抽象/`uses`/`implements` 的异常类组合报 `UnsupportedExceptionClass`（oracle 支持，契约 D-01） |
+| trait 形态 | 仅块式 `trait Name:`（文件级 trait 不在 v1）；trait 不可有类型参数、`extends`、`_init`、抽象方法、`enum` 成员（trait enum 为 D-03）；`uses` 每条一个 trait |
+| trait 冲突 | 自身兼容成员优先；两个 trait 同名/与自身不兼容/与基类不兼容报 `TraitMemberConflict`；trait 字段被基类同型字段遮蔽是 warning（`TraitMemberShadowedByBase`）；同名 `const` 异值按契约报 `TraitMemberConflict`（oracle 接受，D-15）；trait 所在模块未被 import 时该异值检查有已知低风险退化（E-04） |
+| trait 视图 | trait 方法体里的 `self` 只暴露 trait 成员；访问使用类特有成员被拒；trait 内不能用 `super`；`is TraitName` 只看实际类/基类链直接 `uses`（不传递） |
+| interface 边界 | 无默认方法体、无 `static`/`const`/`enum`/`signal`/`async`/注解成员；接口方法不能有自有类型参数；属性要求名不能以 `_` 开头；接口不可 `.new`；接口值相等不设门禁（D-05） |
+| 擦除与字节码 | `Box[int]`/`Box[String]` 同一运行期类；`is`/`as` 只查原始类（目标带实参时源须为 `any`，否则 `InvalidTypeTest`）；无新 opcode、Host builtin 或 `.jbc` 格式（最大 opcode 仍 `JO_CLEAR_PENDING=0x47`） |
+| 非目标 | 默认参数、varargs、`out`、`match`/`with`、闭包/`Callable`、`async`/`await`/`signal`、注解/AI、包管理/LSP |
+
+
 ### 输出、转换与内建
 
 | 限制 | 说明 |
@@ -96,19 +117,19 @@ updated: 2026-12-22
 | `print` 不支持的实参 | enum、类实例、`Callable`、`Range`、`Task`、`any`（这些仍会被拒绝）；`Array`/`Tuple`/`Dictionary`/`Set` 与 `float` 已支持 |
 | 转换的参数 | `int`/`float`/`bool`/`String` 各接受一个位置实参，见[标准库](/docs/stdlib/#转换函数) |
 | `min` / `max` | 至少 2 个参数，且必须同为 `int` 或同为 `float`；不混合类型，也不接受容器 |
-| 运行期失败 | 转换失败（`HostBadArg`）等 Host builtin 失败**不可**被 `except` 接住（退出码 1）；`assert(false)` 失败是可被 `except AssertionError` 捕获的 `AssertionError`；除零/越界/缺键等既有 VM 运行期故障仍不可捕获、不执行 finally（`jadeer run` 退出码 5，契约 D-01） |
+| 运行期失败 | 转换失败（`HostBadArg`）等内建函数的失败**不可**被 `except` 接住（退出码 1）；`assert(false)` 抛出的 `AssertionError` 可以被 `except AssertionError` 捕获；除零、越界、缺键等虚拟机错误不可捕获，也不执行 `finally`（退出码 5） |
 
 ### 异常处理（v1 边界）
 
 | 限制 | 说明 |
 |---|---|
 | 没有裸 `except:` | 写 `except BaseException:` 捕获全部（`except Exception:` 只捕获 `Exception` 后代） |
-| 用户异常类形状 | v1 仅支持 message-only 规范形状（可选 `_init(message: String) -> void` 恰好为 `super._init(message)` 一条语句）；额外字段、非 `_init` 方法、static/const、泛型等报 `UnsupportedExceptionClass`（oracle 支持，契约 D-03） |
-| 运行期故障不可捕获 | 除零、越界、缺键、`range` step 0、空 pop、`std.fs`/转换等失败不是语言异常：不进入 handler、不执行 finally（契约 D-01） |
-| 异常值操作 | `print(exception)`、异常值 `==`/`is`/`as` 不是 v1 承诺；异常值只有只读 `.message`（D-08） |
-| cause / at 行 | cause 附着在异常值上（`raise X from C` 产生新 throwable 值；显式 `raise e` 保留 e 的 cause——oracle 会丢弃，D-05）；裸重抛的未捕获 `at` 行指向裸 `raise` 语句（D-06）；finally 体内发生过被捕获内层派发后的外层 `at` 行偏差见 errata E-06（非阻塞） |
+| 用户异常类形状 | 只支持只带消息的规范形状：类体中只能有一个可选的 `_init(message: String) -> void`，且函数体恰好是 `super._init(message)` 一条语句。额外字段、其他方法、static/const、泛型等会产生 `UnsupportedExceptionClass` |
+| 运行期故障不可捕获 | 除零、越界、缺键、空数组 `pop` 等虚拟机错误不进入 handler、不执行 `finally`，退出码 5；内建函数抛出的异常同样接不住，但会执行 `finally`，退出码 1。详见[异常处理](/docs/exceptions/#两种运行期失败) |
+| 异常值操作 | 不能 `print` 异常，也不能对异常值做 `==`、`is`、`as`；异常值只有只读的 `.message` |
+| cause / at 行 | `raise X from C` 会产生新的异常值；不带 `from` 的 `raise e` 保留 `e` 原有的 cause。裸重抛时 `at` 行指向裸 `raise` 语句 |
 | 无 traceback | 没有 traceback 对象、`__cause__`/`__context__` 属性或堆栈快照；cause 只能从未捕获显示块观察 |
-| 未进入 v1 | `std.async.CancelledError`、`std.ai.ModelError` 等需 async/AI 的预定义异常不可表达（D-09） |
+| 异步相关的异常 | 语言尚不支持 `async` / `await`，因此没有对应的预定义异常 |
 
 ### 编译器
 
@@ -138,19 +159,19 @@ updated: 2026-12-22
 |---|---|
 | 单线程 | 没有并发与真正的并行 |
 | 没有网络 | 没有 socket、HTTP 等功能 |
-| 异常捕获边界 | 语言异常与 `assert` 的 `AssertionError` 可被 `try/except` 捕获；既有 VM 运行期故障与 Host builtin 失败不走异常表（契约 D-01，见上“异常处理（v1 边界）”） |
+| 异常捕获边界 | 语言异常与 `assert` 的 `AssertionError` 可被 `try/except` 捕获；虚拟机运行期错误与内建函数的失败不走异常表（见上文“异常处理”） |
 | 主要支持 Windows | 其他平台未经系统验证 |
 
 ## 接下来的方向
 
-下面是按优先级排列的开发计划（2026-12-22 更新：已交付的批次 1 项已移出）。
+下面是按优先级排列的开发计划（2026-12-22 更新：已交付的批次 1、异常处理、泛型与抽象类型项已移出）。
 
 ### 近期：让语言更好用
 
 | 方向 | 内容 |
 |---|---|
 | 标准库 | 目录操作、时间、环境变量 |
-| 异常处理后续 | 异常处理 v1 已交付（2026-12-22）；后续可补：完整 oracle 用户异常类形状（额外字段/方法/泛型，D-03）、运行期故障可捕获化（D-01）、cause 附着点的 payload 级语义（D-05） |
+| 异常处理后续 | 异常处理已交付；后续可补：支持带额外字段与方法的用户异常类、让运行期故障可以被捕获 |
 | 编译器反馈 | 统一退出码与结构化诊断 v1 已交付；后续补充 warning/note 生产、更丰富的修复提示 |
 | 可空类型 | 类型测试收窄（`is T`）、可空 `Callable`、更细粒度的字段分析（批次 1 已交付流敏感收窄） |
 | 性能 | 自举编译已由 419 s 降到约 19 s；模块级 lex/parse 并行、增量缓存是下一步可选方向 |
@@ -162,14 +183,12 @@ updated: 2026-12-22
 | 命令行工具 | 统一 `build` / `run` / `check` 已交付（native `jadeer 1.0.0`）；`new` / `test` 不在 v1 范围 |
 | 自动化测试 | 持续集成（本地 ctest、CLI 脚本与固定点脚本已就绪），自动运行全部回归用例 |
 | 更多平台 | Linux 与 macOS |
-| 编辑器体验 | LSP、debugger（目前只有临时 VS Code 工具包） |
+| 编辑器体验 | 语法高亮、LSP、debugger（目前没有随仓库发布的编辑器工具） |
 
 ### 远期：更强大的抽象能力
 
 | 方向 | 内容 |
 |---|---|
-| 泛型 | 泛型类与泛型函数 |
-| 接口与特质 | `interface`、`trait`、`implements` |
 | 高阶函数 | `Callable`、闭包、lambda |
 | 模式匹配 | `match` / `case` |
 | 异步 | `async`、`await`、`signal` |

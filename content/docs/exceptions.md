@@ -6,10 +6,9 @@ order: 5
 updated: 2026-12-22
 ---
 
-Jadeer 自 2026-12-22 的异常处理批次起支持 **异常处理 v1**：`try` / `except` / `else` / `finally`、
+Jadeer 支持 **异常处理 v1**：`try` / `except` / `else` / `finally`、
 `raise expr`、`raise expr from expr` 与 handler 内的裸 `raise`，以及 19 个内置异常类和用户自定义异常类。
-完整规则、诊断表、HIR/字节码契约与偏差见仓库的
-[异常处理批次契约](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_EXCEPTIONS_CONTRACT.md)。
+本页说明这些规则的用法、边界与编译期诊断。
 
 :::note 与 Python 的差异
 Jadeer **没有**裸 `except:`（`except:` 是语法错误）；需要兜住全部异常时写 `except BaseException:`。
@@ -19,37 +18,44 @@ Jadeer **没有**裸 `except:`（`except:` 是语法错误）；需要兜住全�
 ## 基本形态
 
 ```jadeer title="exceptions_basic.jde"
-func try_div(x: int) -> int:
+func divide(x: int) -> String:
+    var result: String = ""
     try:
         if x == 0:
             raise ValueError.new("x is zero")
-        return 10 // x
+        result = String(10 // x)
     except ValueError as e:
-        print("caught: " + e.message)
-        return -1
+        result = "caught: " + e.message
     else:
         print("no exception")
     finally:
         print("done")
+    return result
 
 func main() -> void:
-    print(try_div(2))
-    print(try_div(0))
+    print(divide(2))
+    print(divide(0))
 ```
 
 ```text
 no exception
 done
 5
+done
 caught: x is zero
 done
--1
 ```
 
 - `try:` 后必须是一个**缩进块**（单行 `try: ...` 不支持，与 `except` / `else` / `finally` 的子句相同）。
 - 一个 `try` 至少要有 `except` 或 `finally` 之一；`else` 只有在前面的 `except` 至少有一个时才合法。
 - `except Type:` 与 `except Type as e:` 两种形态；可以有多个 `except` 子句，**按书写顺序取第一个类型匹配者**。
 - `Type` 可以是任何内置异常类，或继承自异常类的用户类；不支持 `except (A, B):` 元组写法与可空类型。
+- 四个子句的执行顺序：先执行 `try`；没有异常时接着执行 `else`；有异常时跳过 `else`，改执行匹配到的 `except`；无论哪条路径，最后都执行 `finally`。
+- `finally` 在 `try` 语句结束时执行，**早于**函数把结果返回给调用方。所以上面 `divide(0)` 先打印 `finally` 里的 `done`，`main` 才打印出 `caught: x is zero`。
+
+:::warning 在 try 里 return 会跳过 else
+`else` 只在 `try` 块**正常执行到底**时运行。如果在 `try` 里 `return`、`break` 或 `continue`，即使没有发生异常，也不会执行 `else`（`finally` 仍然执行）。上面的例子因此把结果先存进变量、在 `try` 语句结束后才返回。
+:::
 
 ## 异常匹配
 
@@ -64,7 +70,7 @@ done
 | `except BaseException` | 所有可抛异常（catch-all）；`BaseException` 本身**不能** `raise` |
 
 先写的 handler 先匹配；`except Exception` 写在前面时，后面的 `except ValueError` 永远轮不到（但编译器**不会**为此报错，
-也不检查重复 handler——这与 Rust oracle 一致）。
+也不检查重复 handler）。
 
 ## raise 的三种形态
 
@@ -87,9 +93,7 @@ Uncaught TypeError: outer
 Caused by: ValueError: inner
 ```
 
-（native 的未捕获显示块为 `Uncaught <类>[: <message>]` + `  at <fn>:<line>` + 逐级 `Caused by:`；退出码 **1**。
-oracle 参考实现另有源码行与 caret 的 `runtime[UncaughtException]` 文本，两套 CLI 的文本格式不同，但类名、message、
-cause 链与退出类别一致。）
+未捕获的异常以退出码 **1** 结束程序。异常的类名、消息与 cause 链都会显示在 stderr 中。
 
 ## 内置异常类
 
@@ -161,7 +165,7 @@ end
   `super._init(...)`（否则 `MissingSuperInit`），不能是非 void（`InvalidConstructor`）。
 - 异常类不能声明名为 `message` 的成员（`DuplicateMember: exception classes cannot declare a member named 'message'`）。
 - 用户异常实例的类沿继承链参与匹配：`SubError` 实例可被 `except ParentError` / `except Exception` 接住。
-- **v1 不支持的形状**（Rust oracle 支持，但 native 自举编译器会报 `UnsupportedExceptionClass`）：
+- **不支持的形状**（会产生 `UnsupportedExceptionClass` 诊断）：
   额外实例字段、`_init` 之外的方法、static 成员/类 const、泛型异常类、abstract/trait/interface，
   以及不是 `super._init(message)` 的任意 `_init` 函数体（例如 `super._init(make_message())` 或 `_init` 里再抛异常）。
 
@@ -206,7 +210,7 @@ func main() -> void:
 :::note finally 体内可以嵌套 try
 `finally` 体里可以再写完整的 `try` / `except` / `finally`。例如 `finally` 中先 `try` 一个可能失败的调用并 `except`
 掉它，原来的挂起异常仍会继续传播；`finally` 里嵌套的 `return`/`break`/`continue`/`raise` 同样按上表覆盖。这是
-VM activation stack（errata E-05）覆盖的场景。
+这是虚拟机的 finally 激活栈所覆盖的场景。
 :::
 
 ## 控制流与作用域
@@ -230,22 +234,53 @@ Uncaught ValueError: boom
 
 - stderr 显示块（`Uncaught <Class>[: <message>]`、`  at <fn>:<line>`、逐级 `Caused by: …`）；标准输出在失败之前的
   内容保留；`jadeer-vm` 与统一 `jadeer run` 退出码 **1**。
-- 发生显式 `raise` 时 `at` 行指向该 raise 语句所在行；裸 `raise` 重抛在 native 指向裸 `raise` 语句（oracle 保留最初
-  raise 的位置，见契约 D-06）。`finally` 体内发生过被捕获的内层派发后，外层未捕获异常的 `at` 行可能指向内层语句（契约 errata E-06，
-  非阻塞；class/message/cause/stdout/退出码仍正确）。
+- 发生显式 `raise` 时，`at` 行指向该 `raise` 语句所在行；裸 `raise` 重抛时，`at` 行指向裸 `raise` 语句本身。
+  如果 `finally` 体内发生过被捕获的内层异常，外层未捕获异常的 `at` 行可能指向内层语句。无论哪种情况，类名、消息、cause 链与退出码都是正确的。
 - 发生 `except` 匹配并正常结束的路径不打印任何异常文本。
 
-## v1 的限制（与 Rust oracle 的已知差异）
+## 当前版本的限制
 
 | 限制 | 说明 |
 |---|---|
 | 没有裸 `except:` | 写 `except BaseException:` 捕获全部；`except Exception:` 不捕获根为 `BaseException` 的非 Exception 类（v1 无可抛来源） |
-| 运行期故障不可捕获 | 除零（`ZeroDivisionError`）、越界（`IndexError`）、缺键（`KeyError`）、`range` step 0（`ValueError`）、空 pop（`RuntimeError`）、`std.fs` I/O 失败、Host builtin 失败等仍是 VM 内部错误：不进入 handler、不执行 finally，`jadeer run` 退出码 **5**（契约 D-01，沿用既有 VM 错误分层）。**例外**：`assert(false)` 的 `AssertionError` 可捕获（见上） |
-| 用户异常类形状 | 只支持 message-only 规范形状（见上）；额外字段/方法/static/泛型/任意 `_init` 体不支持（D-03） |
-| 异常值操作 | `print(exception)`、异常值 `==`/`!=`、`is`/`as` 不是 v1 承诺（D-08）；`.message` 是唯一属性 |
-| cause 附着 | `raise X from C`（非 null）与 `from null` 在 native 会产生新的 throwable 值（类、message 不变，身份不等原值）；不带 `from` 的显式 `raise e` 保留 e 的值级 cause（oracle 会丢弃）。见契约 D-05 |
+| 运行期故障不可捕获 | 虚拟机检测到的错误与内建函数抛出的异常都**不进入 handler**，详见下表。**例外**：`assert(false)` 抛出的 `AssertionError` 可以捕获（见上） |
+| 用户异常类形状 | 只支持只带消息的规范形状（见上）；额外字段、其他方法、static、泛型以及任意 `_init` 体都不支持 |
+| 异常值操作 | 不能 `print` 异常，也不能对异常值做 `==`、`!=`、`is`、`as`；`.message` 是唯一可用的属性 |
+| cause 附着 | `raise X from C` 会产生一个新的异常值（类名与消息不变，但与原来的 `X` 不是同一个对象）；不带 `from` 的 `raise e` 会保留 `e` 原有的 cause |
 | 无 traceback 对象 | 没有 `__cause__`/`__context__` 属性、无 traceback 对象或堆栈快照；cause 只能从未捕获显示块观察 |
-| `std.async.CancelledError` 等 | `async`/`await` 未进入自举编译器，对应预定义异常不可表达（D-09） |
+| 异步相关的异常 | 语言尚不支持 `async` / `await`，因此没有对应的预定义异常 |
+
+### 两种运行期失败
+
+`try` / `except` 只能接住由 `raise` 抛出的异常。程序运行中出现的其他问题分两类，它们都不会进入 `except`，但退出码和 `finally` 的行为不同：
+
+| 类型 | 例子 | 输出 | 退出码 | 执行 `finally` |
+|---|---|---|---|---|
+| 虚拟机错误 | 除零、数组越界、读取字典中不存在的键、空数组 `pop`、步数耗尽 | `jadeer-vm: runtime error <名称> at <函数>:<行>` | **5** | **否** |
+| 内建函数异常 | `int("abc")`、`float("1e")`、文件不存在、`str.at` 越界 | `Uncaught Host<类别>: <来源>: <原因>` | **1** | **是** |
+
+```jadeer
+func main() -> void:
+    try:
+        var n: int = int("abc")
+    except ValueError:
+        print("接住了")        # 不会执行
+    except BaseException:
+        print("兜底")          # 不会执行
+    finally:
+        print("finally")       # 会执行
+    print("结束")              # 不会执行
+```
+
+```text
+finally
+```
+
+程序以 `Uncaught HostBadArg: conv.int: bad-arg` 终止，退出码为 1。
+
+:::tip 需要处理这些情况时
+既然 `except` 接不住它们，就只能在调用之前自己检查：做除法前判断除数是否为零，取下标前用 `len` 检查范围，读字典前用 `in` 判断键是否存在，解析数字前先确认字符串的格式。
+:::
 
 ## 编译期诊断（L1 摘要）
 
@@ -261,7 +296,11 @@ Uncaught ValueError: boom
 | `InvalidAssignmentTarget` | `invalid assignment target`（给 `e.message` 赋值） |
 | `MissingSuperInit` / `InvalidConstructor` | 既有 batch1 诊断，异常类 `_init` 同样适用 |
 
-message 与 span 的逐字对齐表、L2/L3 诊断的边界、AST/HIR/字节码契约见
-[JADEER_EXCEPTIONS_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_EXCEPTIONS_CONTRACT.md)；
-218 条可重放的 oracle 实测探针在
-[docs/probes/exceptions](https://github.com/DeerLuuu/jadeer/tree/main/docs/probes/exceptions)。
+想确认某个写法是否被支持，最快的方法是让编译器回答。把代码交给 `jadeer check`，再对照上表：
+
+```powershell
+.\build\Release\jadeer.exe check .\my.jde
+```
+
+编译通过时退出码为 0；有问题时退出码为 4，并在 stderr 按行给出 `文件:行:列: error[sema:<code>]: <message>`。
+加上 `--json` 可以得到结构化的诊断文档，便于在脚本中处理，详见[工具与诊断](/docs/cli-diagnostics/)。

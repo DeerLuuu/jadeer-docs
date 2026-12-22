@@ -32,6 +32,13 @@ const features = [
     text: "Jadeer 的编译器用 Jadeer 编写，并能编译它自己。它已经达到固定点：再编译多少遍，结果都完全相同。",
     href: "/docs/selfhost-compiler/",
     link: "自举编译器"
+  },
+  {
+    icon: "layers",
+    title: "泛型与抽象类型",
+    text: "泛型类、函数与方法，abstract class、trait 混入与 interface 接口，自 2026-12-22 起在自举编译器中可用。",
+    href: "/docs/generics-abstractions/",
+    link: "泛型与抽象类型"
   }
 ];
 
@@ -195,7 +202,7 @@ export function renderHomePage({ samples }) {
     '<div class="section-head section-head--split"><div><span class="eyebrow"><i></i>SELF-HOSTING</span><h2>编译器编译它自己。</h2></div><p>Jadeer 的编译器是用 Jadeer 写的。它把自己编译成字节码，再用这份字节码编译一次，得到的结果逐字节相同。</p></div>',
     '<div class="callout callout--info" role="note">',
     `<span class="callout__icon">${icon("layers", { size: 19 })}</span>`,
-          '<div class="callout__body"><p class="callout__title">固定点</p><p>三个镜像 <code>stage1.jbc</code>、<code>stage2.jbc</code>、<code>stage3.jbc</code> 大小都是 834,366 字节，SHA-256 完全一致（27e8dd81…779a）。你可以按照文档中的三个命令亲自验证。</p></div>',
+          '<div class="callout__body"><p class="callout__title">固定点</p><p>三个镜像 <code>stage1.jbc</code>、<code>stage2.jbc</code>、<code>stage3.jbc</code> 大小都是 991,862 字节，SHA-256 完全一致（fe6c7e6b…e686）。你可以按照文档中的三个命令亲自验证。</p></div>',
     "</div>",
     `<a class="text-link" href="/docs/selfhost-compiler/">了解自举编译器${icon("arrow-right", { size: 15 })}</a>`,
     "</div>",
