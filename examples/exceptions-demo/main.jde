@@ -1,0 +1,15 @@
+func parse_positive(text: String) -> int:
+    var n: int = int(text)
+    if n <= 0:
+        raise ValueError.new("must be positive: " + text)
+    return n
+
+func main() -> void:
+    var inputs: Array[String] = ["12", "0", "7"]
+    for text in inputs:
+        try:
+            print(text, "->", parse_positive(text))
+        except ValueError as e:
+            print(text, "-> error:", e.message)
+        finally:
+            print("checked", text)

@@ -267,7 +267,7 @@ func main() -> void:
 | 类常量赋值 | `AssignToConst` |
 
 :::note 错误在哪一步报告
-这些错误都由语义分析（`phase="sema"`）报告，编译器**不会写出 `.jbc`**。推荐使用统一 `jadeer build/check/run`：编译失败返回退出码 4，并可用 `--diagnostics-json` 或 `check --json` 获得结构化诊断。完整的 code/message/span 对齐见 `docs/JADEER_LANGUAGE_BATCH1_CONTRACT.md`。
+这些错误都由语义分析报告，编译器**不会写出 `.jbc`**。使用统一 `jadeer build/check/run` 时，编译失败返回退出码 4，并可用 `check --json` 获得每条诊断的阶段、代码与位置，详见[工具与诊断](/docs/cli-diagnostics/)。
 :::
 
 ## 下一步

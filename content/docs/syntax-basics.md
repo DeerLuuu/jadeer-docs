@@ -251,6 +251,10 @@ func main() -> void:
 
 参数名写错会产生 `UnknownKeywordArg` 诊断，缺少参数会产生 `CallArity` 诊断。
 
+:::note 只有自己定义的函数可以这样调用
+`assert`、`print`、`len` 这类内建函数不接受参数名，写了会产生 `UnknownKeywordArgument` 诊断（注意与用户函数的 `UnknownKeywordArg` 拼写不同）。调用它们时只能按位置传参。
+:::
+
 ## 下一步
 
 - [函数与可空安全](/docs/functions-null-safety/)：可空类型与 `null` 的处理。

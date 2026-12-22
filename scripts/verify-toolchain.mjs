@@ -123,12 +123,24 @@ try {
     { fixture: "jbc_container_numeric_membership.jde", expect: "numeric membership ok" },
     { fixture: "jbc_container_aug_stack.jde", expect: "aug stack ok" },
     { fixture: "jbc_phase2_bytes.jde", expect: "std bytes ok" },
-    { fixture: "jbc_phase2_float_rounding.jde", expect: "float rounding ok" }
+    { fixture: "jbc_phase2_float_rounding.jde", expect: "float rounding ok" },
+    // 批次 1：可空收窄、静态成员、super、转换、数学、print 容器、assert
+    { fixture: "batch1_t2_narrow_pos.jde" },
+    { fixture: "batch1_t3_static_pos.jde" },
+    { fixture: "batch1_t3_super_pos.jde" },
+    { fixture: "batch1_t4_conversions_pos.jde" },
+    { fixture: "batch1_t4_math_pos.jde" },
+    { fixture: "batch1_t4_print_containers_pos.jde" },
+    { fixture: "batch1_t4_assert_pos.jde" },
+    // 异常处理批次
+    { fixture: "exc_t3_finally_matrix_pos.jde" },
+    { fixture: "exc_t3_raise_assert_pos.jde" }
   ];
 
   for (const testCase of cases) {
     const fixturePath = path.join(FIXTURES, testCase.fixture);
     const imagePath = path.join(temp, testCase.fixture.replace(/\.jde$/, ".jbc"));
+    const expected = testCase.expect === undefined ? null : testCase.expect;
 
     // 用仓库自带的 stage1.jbc（由 jadeer-vm 执行）来编译。
     const emit = invoke(JADEER_VM, [
@@ -157,12 +169,17 @@ try {
 
     // jbc_container_aug_stack.jde 会循环 110 万次，需要放宽步数上限。
     const executed = invoke(JADEER_VM, ["--max-steps", "unlimited", imagePath], JADEER_ROOT, 180000);
-    if (!expectOk(`运行 ${testCase.fixture}`, executed, testCase.expect)) continue;
+    if (executed.error || executed.status !== 0) {
+      problems.push(`运行 ${testCase.fixture}: exit ${executed.status}\n${trim(executed.stderr || executed.stdout).slice(-1500)}`);
+      continue;
+    }
+    if (expected !== null && !expectOk(`运行 ${testCase.fixture}`, executed, expected)) continue;
     results.push({
       fixture: testCase.fixture,
       bytes: fs.statSync(imagePath).size,
       format: "JADEERBC v2",
-      stdout: trim(executed.stdout)
+      // 多行输出的 fixture 只记录行数，避免日志过长。
+      stdout: expected === null ? `(${trim(executed.stdout).split("\n").length} 行输出，退出码 0)` : expected
     });
   }
 

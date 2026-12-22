@@ -23,9 +23,8 @@ jadeer/
 │   ├── src/               用 Jadeer 编写的编译器
 │   │   └── diagnostics/   结构化诊断 JSON 输出（--diagnostics-json）
 │   └── fixtures/          回归测试用例
-├── docs/                  契约、报告与能力说明（含 JADEER_CLI_DIAGNOSTICS_CONTRACT.md）
-├── scripts/               自举、CLI 验收脚本
-├── tests/diagnostics_json/ 结构化诊断回归套件（已纳入 git 跟踪）
+├── scripts/               命令行工具的验收脚本
+├── tests/                 结构化诊断的回归用例
 └── runtime-native/
     ├── include/           公开 C API
     ├── src/               运行时、虚拟机与内建函数
@@ -36,9 +35,11 @@ jadeer/
 | 目录 | 内容 |
 |---|---|
 | `compiler/src` | 编译器本身，全部由 Jadeer 源码写成 |
-| `compiler/fixtures` | 编译器的回归用例；正例以 `jbc_` 开头，反例以 `neg_` 开头 |
+| `compiler/fixtures` | 编译器的回归用例。文件名以 `jbc_`、`batch1_`、`exc_` 开头的是应当编译通过的用例，以 `neg_` 开头的是应当被拒绝的用例 |
 | `runtime-native` | C11 实现的运行时库与三个命令行工具（统一 `jadeer`、`jadeer-vm`、`jadeer-jbc`） |
 | `build/selfhost` | 编译器镜像。`stage1.jbc` 可直接使用 |
+| `scripts` | `test-jadeer-cli.ps1`，统一命令行的验收脚本 |
+| `tests` | `diagnostics_json/`，结构化诊断的回归用例 |
 
 `build/selfhost` 下的三个镜像大小与内容完全相同：`stage1` 编译出 `stage2`，`stage2` 再编译出 `stage3`，而 `stage3` 与 `stage2` 逐字节一致。这称为**自举固定点**，它证明编译器已经能够稳定地编译自身。详见[自举编译器](/docs/selfhost-compiler/)。
 

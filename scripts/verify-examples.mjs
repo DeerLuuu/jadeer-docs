@@ -64,6 +64,10 @@ const cases = [
   { name: "home-inherit", expect: "汪\n4" },
   { name: "home-counts", expect: "小明 2\n小红 1" },
   { name: "home-bytes", expect: "3 18027876433081418475" },
+  {
+    name: "exceptions-demo",
+    expect: "12 -> 12\nchecked 12\n0 -> error: must be positive: 0\nchecked 0\n7 -> 7\nchecked 7"
+  },
   { name: "args-demo", args: ["alpha", "beta"], expect: "收到 2 个参数\nalpha\nbeta" },
   { name: "fs-demo", cwd: "temp", expect: "11\nhello\nworld" },
   { name: "std-bytes-bits", cwd: "temp", expect: "4 4 65 228 184 173\n8 0 63" },

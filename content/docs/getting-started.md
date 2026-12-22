@@ -94,7 +94,7 @@ Hello, Jadeer!
 - `run` 先编译到私有临时镜像再执行；stdout/stderr 只包含程序自己的输出。
 - `check` 会跑到字节码发射阶段（能发现 emitter 错误），但从不发布 `.jbc`。
 - 编译失败时退出码为 **4**，`.jbc` 目标不会被创建或修改（已有旧文件保持原样）；成功时目标才被原子替换。
-- `check --json` 与 `--diagnostics-json <路径>` 产出 **schemaVersion 1** 的紧凑 JSON 文档：`ok`、`summary`、`diagnostics[]`（`severity`/`phase`/`code`/`message`/`module` 与可选的 `file`/`span`）等；成功时是合法的空诊断文档。完整字段、排序、转义与验收矩阵见 [CLI 与诊断契约](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md)。
+- `check --json` 与 `--diagnostics-json <路径>` 产出 **schemaVersion 1** 的紧凑 JSON 文档：`ok`、`summary`、`diagnostics[]`（`severity`/`phase`/`code`/`message`/`module` 与可选的 `file`/`span`）等；成功时是合法的空诊断文档。完整字段说明见[工具与诊断](/docs/cli-diagnostics/#结构化诊断-jsonschemaversion-1)。
 - 多模块项目加 `--sema-root <目录>`（入口必须位于该目录下）：`jadeer run .\app\main.jde --sema-root .\app`。
 - 工具链可用 `JADEER_STAGE1` / `JADEER_VM` / `JADEER_SOURCE_ROOT` 覆盖（显式覆盖无效即退出 3，不回退）。
 

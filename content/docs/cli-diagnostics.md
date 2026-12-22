@@ -126,7 +126,19 @@ jadeer --version            # jadeer 1.0.0
 - **排序**：按 `module`（非空在前，UTF-8 字节序）→ 有 `span` 在前 → 起点/终点行列 → phase 顺序（lex,parse,sema,hir,lower,link,emit）→ `code` → `message` 稳定排序；同一输入重复运行逐字节相同。
 - **转义**：`"`、`\` 与控制字符按 JSON 规则转义（`\n` 等短转义、其余 `\u00xx` 小写）；非 ASCII 按 UTF-8 原样输出。
 
-完整 schema（JSON Schema Draft 2020-12）、转义规则、验收矩阵与错误优先级见仓库内 [JADEER_CLI_DIAGNOSTICS_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md)。
+:::tip 在脚本中使用
+下面的 PowerShell 片段演示了如何用 `check --json` 判断编译结果并取出第一条错误的代码与位置：
+
+```powershell
+$doc = & .\build\Release\jadeer.exe check .\app.jde --json | ConvertFrom-Json
+if (-not $doc.ok) {
+    foreach ($d in $doc.diagnostics) {
+        "{0}:{1}:{2}: [{3}:{4}] {5}" -f $d.file, $d.span.startLine, $d.span.startColumn, $d.phase, $d.code, $d.message
+    }
+    exit 4
+}
+```
+:::
 
 ### 人类可读输出
 
@@ -390,7 +402,7 @@ JBC ERROR: print argument type 'Tuple[int, int]' is not supported by dynamic pri
 
 自 2026-12-22 异常处理批次起，Jadeer 有 `try` / `except` / `else` / `finally` 与 `raise`（见[异常处理](/docs/exceptions/)）。程序显式 `raise` 的语言异常未被捕获时输出 `Uncaught <Class>[: <message>]` + `  at <fn>:<line>` + 逐级 `Caused by:`，退出码 **1**。
 
-内建函数与字符串操作的失败是另一类通道：`str.at` 越界、`fs.read_text` 缺文件等 Host builtin 抛出的 **宿主异常** 不属于可捕获的内置异常层级（契约 D-01 的运行期故障边界；`assert(false)` 的 `AssertionError` 是例外，可被 `except AssertionError` 捕获）。它们直接终止程序：`jadeer-vm` 退出码为 **1**（统一 `jadeer run` 也返回 **1**），格式为 `Uncaught Host<类别>: <来源>: <原因>`：
+内建函数与字符串操作的失败是另一类通道：`str.at` 越界、`fs.read_text` 缺文件等内建函数抛出的 **宿主异常** 不能被 `except` 接住（`assert(false)` 抛出的 `AssertionError` 是例外，它可以被 `except AssertionError` 捕获）。它们直接终止程序：`jadeer-vm` 退出码为 **1**（统一 `jadeer run` 也返回 **1**），格式为 `Uncaught Host<类别>: <来源>: <原因>`：
 
 ```text
 Uncaught HostRange: str.at: range
@@ -405,7 +417,7 @@ Uncaught HostNotFound: fs.read_text: not-found
 | `HostRange` | 下标越界、字节值不在 `0`–`255` 之间 |
 | `HostNotFound` | 文件不存在，或所在目录不存在 |
 
-除法/取模除以零、数组越界、字典缺键等既有 VM 运行期故障同样不走异常表：不进入 handler、不执行 finally，`jadeer-vm` 退出码 5（统一 `jadeer run` 映射为 5）。见[异常处理：v1 的限制](/docs/exceptions/#v1-的限制与-rust-oracle-的已知差异)。
+除法/取模除以零、数组越界、字典缺键等虚拟机运行期故障不走异常表：不进入 handler、不执行 finally，`jadeer-vm` 退出码 5（统一 `jadeer run` 同样是 5）。详见[异常处理：两种运行期失败](/docs/exceptions/#两种运行期失败)。
 
 :::tip 两种格式的区别
 看到 `runtime error …` 说明是虚拟机检查出的问题（`jadeer-vm` 退出码 5）；看到 `Uncaught Host…` 说明是内建函数抛出的异常（退出码 1）。两者的原因名称是共用的，例如 `range` 与 `not-found`。经统一 `jadeer run` 运行时分别映射为退出码 5 与 1；编译失败则是退出码 4。
