@@ -3,7 +3,7 @@ title: 类与继承
 description: 用类定义自己的类型：字段、方法、构造器，以及单继承与方法覆写。
 section: 语言指南
 order: 6
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 类把数据和操作这些数据的方法组织在一起。Jadeer 的类支持单继承与方法覆写。
@@ -194,19 +194,80 @@ enum Status { Idle = 0, Running = 1, Done = 2 }
 枚举的成员属于这个枚举类型，而不是 `int`。它们之间可以用 `==` 与 `!=` 比较。
 :::
 
+## 静态成员与类常量
+
+类的成员可以是 **静态的**：它们属于类本身，而不是某个实例。
+
+```jadeer
+class Counter:
+    static var total: int = 0
+    const STEP: int = 1
+
+    static func bump() -> void:
+        total += STEP
+
+    func _init() -> void:
+        Counter.bump()
+
+func main() -> void:
+    var a: Counter = Counter.new()
+    var b: Counter = Counter.new()
+    print(Counter.total)     # 2
+    print(Counter.STEP)      # 1
+```
+
+- `static var` 必须带初始值；它在模块初始化时、按类声明在模块中的顺序执行一次（与顶层 `var` 的初始化交错，在 `main` 之前）。
+- 静态字段按**声明它的类**保存：子类访问继承来的静态字段时，读写的是父类的那一份（不会为每个子类复制）。继承来的静态方法也可以用子类名调用。
+- 类内可以直接写裸名（`total`、`STEP`、`bump()`），也可以用类名限定；`self.total`、`obj.total` 这类经实例的访问会被拒绝（`StaticViaInstance`）。
+- 类内 `const` 是编译期常量，没有运行期存储；初始化器须为常量表达式，且不可赋值。`static const` 不是合法语法（写 `const` 即可）。
+- 静态方法没有 `self`/`super`，也不能访问实例成员；它们不参与虚分派（静态方法同名覆写会被拒绝）。
+
+## 调用父类方法：`super`
+
+子类可以用 `super.method(...)` 调用祖先链上最近的实现：
+
+```jadeer
+class Animal:
+    func speak() -> String:
+        return "..."
+
+class Dog:
+    extends Animal
+    func speak() -> String:
+        return "汪"
+
+class Puppy:
+    extends Dog
+    func speak() -> String:
+        return super.speak() + "!"
+
+func main() -> void:
+    print(Puppy.new().speak())     # 汪!
+```
+
+- `super` 只能作为方法调用的接收者：`super.speak(...)`、`super._init(...)`。不能写 `super.x`、不能把 `super` 当作值、也不能访问静态成员。
+- `super.speak()` 静态地调用祖先链上最近的 `speak` 实现（跳过本类），但接收者仍是 `self`：在父方法体内再调用 `self.other()` 时，仍按对象的实际类型动态分派。
+- 子类可以有自己的 `_init`。如果祖先链里定义过 `_init`，子类的 `_init` 中**必须**出现至少一次 `super._init(...)`（只看语法出现次数：出现两次会报 `DuplicateSuperInit`；不按分支路径判断）。
+- 构造一个对象时，字段初始化器先**从基类到子类**全部执行，然后才调用最派生的 `_init`；父类 `_init` 只有在子类显式调用 `super._init(...)` 时执行。`super._init(...)` 不会重新执行字段初始化器。
+- `super` 只能在实例方法和 `_init` 里使用；在静态方法或顶层函数里会报 `InvalidSuperUse`。
+
 ## 类的限制
 
-| 限制 | 违反时的错误关键词 |
+| 限制 | 违反时的错误/说明 |
 |---|---|
 | 一个类只能有一个父类 | — |
-| 字段必须带初始值 | `UninitializedField` |
-| 子类字段不能与父类字段同名 | `shadows an inherited field` |
-| 没有 `static` 成员 | `static field ... is not supported` |
-| 没有 `super` | `method call not resolved` |
-| 子类不能重新定义 `_init` | `overrides an inherited constructor` |
+| 字段必须带初始值 | 既有 Sema 诊断（`UninitializedField` 等） |
+| 子类字段不能与父类字段同名 | `DuplicateMember`（`field '...' redeclares an inherited member`） |
+| 子类 `_init` 未调用 `super._init(...)`（祖先有 `_init` 时） | `MissingSuperInit` |
+| 子类 `_init` 多次调用 `super._init(...)` | `DuplicateSuperInit`（只报第二次出现处） |
+| `super` 的非法形态/位置 | `InvalidSuperUse` / `InvalidSuperTarget` / `UnknownMember`（unknown super member） |
+| 经实例访问静态成员、经类名访问实例成员 | `StaticViaInstance` / `InstanceMemberViaClass` |
+| 静态方法同名覆写（签名兼容） | `UnsupportedStaticOverride`；签名不兼容 `OverrideSignatureMismatch`；static/instance 种类改变 `OverrideStaticMismatch` |
+| 类常量前向引用/环 | `ForwardReference`（`class const '...' is referenced before its declaration`） |
+| 类常量赋值 | `AssignToConst` |
 
 :::note 错误在哪一步报告
-字段缺少初始值由语义分析报告（`SEMA ERROR`）。其余几项由字节码发射器报告（`JBC ERROR`）。两种情况下编译器都**不会写出 `.jbc`**。直接经 `jadeer-vm` 运行 stage1 时退出码仍为 0（以 `JBC: wrote` 是否出现为准）；推荐使用统一 `jadeer build/check/run`：编译失败返回退出码 4，并可用 `--diagnostics-json` 或 `check --json` 获得结构化诊断（`phase="sema"` / `phase="emit"`）。
+这些错误都由语义分析（`phase="sema"`）报告，编译器**不会写出 `.jbc`**。推荐使用统一 `jadeer build/check/run`：编译失败返回退出码 4，并可用 `--diagnostics-json` 或 `check --json` 获得结构化诊断。完整的 code/message/span 对齐见 `docs/JADEER_LANGUAGE_BATCH1_CONTRACT.md`。
 :::
 
 ## 下一步

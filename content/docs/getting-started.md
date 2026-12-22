@@ -3,7 +3,7 @@ title: 快速开始
 description: 构建 Jadeer 原生工具链，编译并运行第一个程序，然后了解统一 jadeer 命令、诊断与镜像检查的基本用法。
 section: 入门
 order: 1
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 本页带你从零开始：构建工具链、编译第一个 Jadeer 程序、运行它，并学会检查生成的字节码镜像。整个过程只需要一个 C++ 编译器，大约需要 10 分钟。
@@ -28,7 +28,7 @@ git clone https://github.com/DeerLuuu/jadeer.git
 cd jadeer
 ```
 
-仓库自带一份已经编译好的 Jadeer 编译器镜像 `build/selfhost/stage1.jbc`（固定点镜像，678,869 字节）。你不需要先有别的工具就能运行它——它由原生虚拟机直接执行。
+仓库自带一份已经编译好的 Jadeer 编译器镜像 `build/selfhost/stage1.jbc`（固定点镜像，834,366 字节）。你不需要先有别的工具就能运行它——它由原生虚拟机直接执行。
 
 ## 构建工具链
 
@@ -167,13 +167,13 @@ jadeer-vm  <stage1.jbc>  [VM 选项]  --  <源文件>  [编译器选项]
 
 ```text
 image: .\build\selfhost\stage1.jbc
-size: 678869 bytes
+size: 834366 bytes
 format: JADEERBC v2
 flags: checksum
 checksum: present
-pool: 11640 records
-root: #11639 module "main"
-module: "main" functions=533 globals=5
+pool: 13802 records
+root: #13801 module "main"
+module: "main" functions=641 globals=5
 ```
 
 ## 退出码

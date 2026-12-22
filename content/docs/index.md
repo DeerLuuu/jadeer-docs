@@ -47,6 +47,7 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [基础语法](/docs/syntax-basics/)——缩进、变量、运算符、控制流、函数
 - [函数与可空安全](/docs/functions-null-safety/)——函数声明，以及用 `T?` 表示"可能没有值"
 - [类型与容器](/docs/types-collections/)——`Array`、`Dictionary`、`Set`、`Tuple`
+- [异常处理](/docs/exceptions/)——`try` / `except` / `else` / `finally`、`raise`、内置与用户异常类
 - [类与继承](/docs/classes/)——字段、构造器、继承与方法覆写
 - [标准库](/docs/stdlib/)——文件、参数、字符串与字节工具
 

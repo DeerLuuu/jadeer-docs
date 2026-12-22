@@ -3,7 +3,7 @@ title: 标准库
 description: Jadeer 内置的模块与函数：文件读写、命令行参数、字符串与数值工具、字节运算。
 section: 语言指南
 order: 9
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 Jadeer 的标准库很小，只包含已经稳定验证过的功能。它们由运行时直接提供，不需要安装任何东西。
@@ -50,11 +50,75 @@ a 1 true
 
 ```
 
-`print` 接受 `String`、`int` 与 `bool`，也接受这些类型的可空形式（例如 `int?`）。
+`print` 支持 `int`、`float`、`bool`、`String`、`null`（以及这些类型的可空形式），也支持 `Array`、`Tuple`、`Dictionary`、`Set` 及其任意嵌套。几个例子：
 
-:::warning print 不能直接输出 float 与容器
-`print(3.14)`、`print([1, 2])` 无法编译。需要输出浮点数时，可以用 `float_bits` 查看它的位模式；需要输出容器时，请遍历后逐个输出元素。
-:::
+```jadeer
+print(3.14)                    # 3.14
+print([1, 2, 3])               # [1, 2, 3]
+print(["a", "b"])              # ['a', 'b']
+print((1, "x"))                # (1, 'x')
+print({"a": 1, "b": 2})        # {'a': 1, 'b': 2}
+print({1, 2, 3})               # {1, 2, 3}
+var empty: Set[int] = {}
+print(empty)                   # set()
+var none: int? = null
+print(none)                    # null
+```
+
+- 浮点数按 **最短往返** 十进制输出：`1.0`、`0.0`、`-0.0`、`inf`、`-inf`、`NaN`（`print(1.0e999)` 输出 `inf`）。
+- 容器里的字符串用单引号并转义 `\`、`'`、换行、回车、制表符；其它字符原样输出。元组的单元素写作 `(7,)`，空元组 `()`。
+- 字典与集合保持**插入顺序**；空集合输出 `set()`，空字典 `{}`。
+- 不支持打印的值：enum、类实例、`Callable`、`Range`、`Task`、`any`（会产生编译错误）。
+- 可空的 `float?`、容器? 也支持：值为 `null` 时输出 `null`。
+
+### 转换函数
+
+四个预置转换函数各接受**一个位置实参**：
+
+| 调用 | 接受的实参类型 | 结果 |
+|---|---|---|
+| `int(x)` | `int`、`bool`、`float`、`String` | `int`：`bool` → 0/1；`float` 向零截断（`int(2.9) == 2`，NaN/Inf 会运行期失败）；`String` 按十进制整数解析（两端 ASCII 空白、可选正负号，不允许小数/下划线/十六进制） |
+| `float(x)` | `float`、`int`、`bool`、`String` | `float`：最近偶舍入；`String` 支持小数/科学记数法/`inf`/`nan`（大小写不敏感），溢出为 `±Inf` |
+| `bool(x)` | `bool`、`int`、`float`、`String` | `bool`：`int` 非零、`float` 非 `0.0`（NaN 为 true）、`String` 非空为 true |
+| `String(x)` | `String`、`int`、`bool`、`float` | `String`：`float` 的文本与 `print(float)` 完全相同 |
+
+```jadeer
+print(int("42"), int(3.9), int(true))        # 42 3 1
+print(float("1.5"), float(2))                # 1.5 2.0
+print(bool(0), bool("x"))                    # false true
+print(String(12), String(1.5))               # 12 1.5
+```
+
+解析失败（例如 `int("abc")`、`float("1e")`）或 `int(NaN/Inf)` 是**运行期失败**：程序以未捕获的 `HostBadArg` 终止（退出码 1）。这类 Host builtin 失败不属于可捕获的内置异常层级，即使语言已有 `try/except` 也不能用 `except ValueError` 接住（契约 D-01；见[异常处理](/docs/exceptions/)）。`assert(false)` 的 `AssertionError` 则是可捕获的例外。
+
+### 数学函数
+
+| 调用 | 实参 | 结果 |
+|---|---|---|
+| `abs(x)` | 1 个 `int` 或 `float` | 与实参同类型：`abs(-3) == 3`、`abs(-1.5) == 1.5`、`abs(-0.0)` 为 `0.0` |
+| `min(a, b, ...)` | 至少 2 个，且**同为** `int` 或**同为** `float` | 最小值（同类型）；相等时取先出现者；按左折叠比较，不对 NaN 做特判 |
+| `max(a, b, ...)` | 同上 | 最大值 |
+
+不混合 `int`/`float`，也不接受容器或字符串（静态类型错误）。
+
+### assert
+
+```jadeer
+assert(cond)             # cond: bool
+assert(cond, msg)        # msg: String
+```
+
+条件为 `true` 时什么也不做；为 `false` 时立即以**未捕获的 `AssertionError`** 终止（退出码 1）：
+
+```text
+Uncaught AssertionError: assertion failed: one is not two
+  at main:2
+```
+
+- 失败文本为 `assertion failed`（无 msg）或 `assertion failed: <msg>`（有 msg）。
+- `msg` 只在条件为假时才求值（惰性）；条件只求值一次。
+- 条件必须是 `bool`，消息必须是 `String`；否则编译错误（`assert condition must have type bool` 等）。
+- `assert(false)` 之后的代码不可达，但断言本身不被当作返回语句（非 void 函数末尾的 `assert` 不能代替 `return`）。
 
 ### len
 

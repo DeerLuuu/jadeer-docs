@@ -3,7 +3,7 @@ title: 函数与可空安全
 description: 声明与调用函数，以及用可空类型 T? 表示"可能没有值"。
 section: 语言指南
 order: 3
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 本页介绍如何声明函数，以及如何用可空类型表示一个可能不存在的值。
@@ -111,39 +111,68 @@ func main() -> void:
 没有找到
 ```
 
-## 可空值可以做什么
+## 流敏感收窄：判空之后自动变非空
+
+判空之后，编译器会**在能确定非空的分支里**把可空变量的类型收窄为非空类型：
+
+```jadeer
+func main() -> void:
+    var v: int? = 5
+    if v != null:
+        var n: int = v + 1      # 这里 v 的类型是 int
+        print(n)                # 6
+    else:
+        print("null")
+```
+
+支持这些条件形式（`v` 必须是**局部 `var` 或参数**）：
+
+- `v != null`、`v == null`（`null != v`、`null == v` 同样可以）；
+- `not (v == null)`、`not (v != null)`（`not` 后需要括号）；
+- 用 `and` / `or` 组合，例如 `if v != null and v > 0:`、`while v != null:`；
+- `if` / `elif` / `else` 的分支，以及早退守卫：
+
+```jadeer
+func get_or_zero(v: int?):
+    if v == null:
+        return 0                # 早退之后，v 在本函数后续是 int
+    return v + 1
+```
+
+- 收窄之后，`v` 可以参与算术、比较、取下标、访问字段或调用方法、赋给非空变量、传给非空参数、作为非空值返回。
+- 对 `v` **赋值或复合赋值**后，收窄事实复位（重新变成 `T?`）。
+- 分支汇合时，只有在**每条路径**都持有的事实才保留；循环结束后按声明类型 `T?` 处理。
+
+收窄只发生在下面这些地方，其它位置仍按可空类型检查：
+
+| 可以收窄 | 不会收窄 |
+|---|---|
+| 局部 `var` 与函数参数 | 字段（`obj.f`、`self.f`）、下标（`a[i]`）、`const` 局部、模块级变量 |
+
+:::note 不支持的写法
+`is null` / `is not null` 不是 Jadeer 的语法（`null` 不是类型名）；`is T` 的**类型收窄**也不在本语言子集里（`is` 只用于类与枚举目标）。三元表达式 `a if cond else b` 也不会触发收窄。
+:::
+
+## 没有收窄时的规则
 
 | 操作 | 示例 | 是否可用 |
 |---|---|---|
 | 与 `null` 比较 | `v == null`、`v != null` | 可以 |
 | 与同类型的值比较 | `v == 5`、`v != other` | 可以 |
-| 输出 | `print(v)` | 可以 |
+| 输出 | `print(v)` | 可以（`null` 输出 `null`） |
 | 赋值与传递 | `var w: int? = v`、`f(v)` | 可以 |
 | 放进容器 | `[1, null, 3]` | 可以 |
-| 算术运算 | `v + 1` | 不可以 |
-| 下标与方法调用 | `d["k"]`、`s.len()` | 不可以 |
-| 赋给非可空变量 | `var n: int = v` | 不可以 |
+| 算术运算 | 未收窄的 `v + 1` | 不可以（收窄后可以） |
+| 下标与方法调用 | 未收窄的 `d["k"]`、`s.len()` | 不可以（收窄后可以） |
+| 赋给非可空变量 | 未收窄的 `var n: int = v` | 不可以（收窄后可以） |
 
-:::warning 判空之后不会自动收窄
-即使写过了 `if v == null: … else: …`，在 `else` 分支里 `v` 的类型**依然是** `int?`。把它赋给 `int` 变量会产生 `TypeMismatch`：
-
-```jadeer
-var v: int? = 5
-if v == null:
-    pass
-else:
-    var n: int = v        # 诊断：cannot assign int? to int
-```
-
-当前版本还没有提供把可空值"取出"为非空值的通用方法。可空值主要用于表示"有或没有"，并参与比较与传递。
-:::
-
-:::note 可空容器不能直接使用
-可空的数组、字典等不能直接下标或调用方法，会产生 `NullableAccess` 诊断：
+:::note 可空容器也要先收窄
+可空的数组、字典等不能直接下标或调用方法，会产生 `NullableAccess` 诊断。用 `if d != null:`（局部/参数）收窄后即可使用：
 
 ```jadeer
 var d: Dictionary[String, int]? = {"a": 1}
-var v: int = d["a"]       # 诊断：nullable value must be narrowed before indexing
+if d != null:
+    var v: int = d["a"]         # 可以
 ```
 :::
 

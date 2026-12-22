@@ -3,7 +3,7 @@ title: 工具与诊断
 description: 统一 jadeer 命令、结构化诊断 JSON、jadeer-vm 与 jadeer-jbc 的命令行参考，以及常见诊断信息速查。
 section: 工程与参考
 order: 1
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 Jadeer 提供三个命令行工具：
@@ -282,13 +282,13 @@ jadeer-jbc <子命令> <module.jbc> [选项]
 
 ```text
 image: .\build\selfhost\stage1.jbc
-size: 678869 bytes
+size: 834366 bytes
 format: JADEERBC v2
 flags: checksum
 checksum: present
-pool: 11640 records
-root: #11639 module "main"
-module: "main" functions=533 globals=5
+pool: 13802 records
+root: #13801 module "main"
+module: "main" functions=641 globals=5
 ```
 
 ## 编译器输出
@@ -386,9 +386,11 @@ JBC ERROR: print argument type 'Tuple[int, int]' is not supported by dynamic pri
 | `vm-stack-overflow` | 递归太深，超出调用深度上限 |
 | `step-limit` | 超出步数上限，常见于无限循环 |
 
-#### 未捕获的宿主异常
+#### 未捕获的异常
 
-标准库与字符串操作遇到问题时会抛出异常。Jadeer 目前没有捕获异常的语法，所以这些异常会直接终止程序；`jadeer-vm` 退出码为 **1**（统一 `jadeer run` 也返回 **1**），格式为 `Uncaught Host<类别>: <来源>: <原因>`：
+自 2026-12-22 异常处理批次起，Jadeer 有 `try` / `except` / `else` / `finally` 与 `raise`（见[异常处理](/docs/exceptions/)）。程序显式 `raise` 的语言异常未被捕获时输出 `Uncaught <Class>[: <message>]` + `  at <fn>:<line>` + 逐级 `Caused by:`，退出码 **1**。
+
+内建函数与字符串操作的失败是另一类通道：`str.at` 越界、`fs.read_text` 缺文件等 Host builtin 抛出的 **宿主异常** 不属于可捕获的内置异常层级（契约 D-01 的运行期故障边界；`assert(false)` 的 `AssertionError` 是例外，可被 `except AssertionError` 捕获）。它们直接终止程序：`jadeer-vm` 退出码为 **1**（统一 `jadeer run` 也返回 **1**），格式为 `Uncaught Host<类别>: <来源>: <原因>`：
 
 ```text
 Uncaught HostRange: str.at: range
@@ -403,18 +405,20 @@ Uncaught HostNotFound: fs.read_text: not-found
 | `HostRange` | 下标越界、字节值不在 `0`–`255` 之间 |
 | `HostNotFound` | 文件不存在，或所在目录不存在 |
 
+除法/取模除以零、数组越界、字典缺键等既有 VM 运行期故障同样不走异常表：不进入 handler、不执行 finally，`jadeer-vm` 退出码 5（统一 `jadeer run` 映射为 5）。见[异常处理：v1 的限制](/docs/exceptions/#v1-的限制与-rust-oracle-的已知差异)。
+
 :::tip 两种格式的区别
 看到 `runtime error …` 说明是虚拟机检查出的问题（`jadeer-vm` 退出码 5）；看到 `Uncaught Host…` 说明是内建函数抛出的异常（退出码 1）。两者的原因名称是共用的，例如 `range` 与 `not-found`。经统一 `jadeer run` 运行时分别映射为退出码 5 与 1；编译失败则是退出码 4。
 :::
 
-:::warning 函数可能忘记返回值
-如果声明了返回值，却存在某条路径没有 `return`，编译器**不会**在编译期报告这一点。程序运行到那条路径时会以 `bad-tag` 终止。请确保每条路径都有返回值：
+:::note 缺少返回值会在编译期报错
+如果声明了返回值，却存在某条可达路径没有 `return`，编译器会以 `MissingReturn: function '<name>' may fall through without returning a value` 拒绝（不生成镜像）；读取未确定赋值的局部则报 `UnassignedLocal`。两者自批次 1 起已在 Sema 中检查：
 
 ```jadeer
 func sign(n: int) -> String:
     if n > 0:
         return "正"
-    # 缺少其他情况的返回值，运行到这里会以 bad-tag 终止
+    # 缺少其他情况的返回值：Sema 报 MissingReturn
 ```
 :::
 

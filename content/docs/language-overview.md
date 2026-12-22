@@ -3,7 +3,7 @@ title: 语言概览
 description: Jadeer 是一门什么样的语言，它有哪些特点，以及它如何把源码变成可运行的程序。
 section: 语言指南
 order: 1
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 Jadeer 是一门面向本地软件的静态类型编程语言。它的源码编译为字节码，再由原生虚拟机执行。
@@ -25,7 +25,7 @@ var name: String = "Jadeer"
 var maybe: int? = null
 ```
 
-这样，空值问题会在编译时暴露，而不是留到运行时。
+这样，空值问题会在编译时暴露，而不是留到运行时。判空之后（如 `if maybe != null:`），局部变量与参数会被自动收窄为非空类型（流敏感收窄）；字段、下标等不会自动收窄。
 
 ### 用缩进组织代码
 
@@ -70,7 +70,29 @@ class Dog:
         return "汪"
 ```
 
-子类可以覆写父类的方法，调用时总是执行对象实际所属的类的方法。
+子类可以覆写父类的方法，调用时总是执行对象实际所属的类的方法。类还支持 `static var` / `static func`、类内 `const` 常量，以及用 `super.method(...)` 调用父类实现。
+
+### 异常处理
+
+用 `try` / `except` / `else` / `finally` 接住错误，用 `raise` 抛出异常；内置 19 个异常类（`ValueError`、`TypeError`、`OSError` 等，按继承链匹配），也可以声明继承异常类的用户异常类：
+
+```jadeer
+func parse(s: String) -> int:
+    try:
+        return int(s)
+    except ValueError as e:
+        raise ValueError.new("bad input: " + s) from e
+
+func main() -> void:
+    try:
+        print(parse("42"))
+        print(parse("x"))
+    except ValueError as e:
+        print("caught: " + e.message)
+```
+
+没有裸 `except:`（catch-all 写 `except BaseException:`）；未捕获的异常以 `Uncaught <类>: <message>` + `at <函数>:<行>` 终止程序，退出码 1。
+运行期故障（除零、越界等）与 `assert` 的 `AssertionError` 边界见[异常处理](/docs/exceptions/)。
 
 ### 编译器由语言自己写成
 

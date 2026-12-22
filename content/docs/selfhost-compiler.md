@@ -4,7 +4,7 @@ description: Jadeer 的编译器由 Jadeer 自己写成。本页介绍它的工�
 section: 工程与参考
 order: 4
 navKey: selfhost
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 Jadeer 的编译器是用 Jadeer 自己编写的。这件事本身有一个很有意思的推论：**编译器可以编译它自己**。
@@ -37,18 +37,22 @@ Jadeer 已经达到了固定点。仓库里的三个镜像完全相同：
 
 | 文件 | 大小 | SHA-256 |
 |---|---|---|
-| `stage1.jbc` | 678,869 字节 | `0113a6181edbdc185379ba0c9cec4346e6ce55356da96f26bdd9d22f2ef3eade` |
-| `stage2.jbc` | 678,869 字节 | 同上 |
-| `stage3.jbc` | 678,869 字节 | 同上 |
+| `stage1.jbc` | 834,366 字节 | `27e8dd81df921c921f82bc01b5998ec602106168a867c9b090bec6d6c105779a` |
+| `stage2.jbc` | 834,366 字节 | 同上 |
+| `stage3.jbc` | 834,366 字节 | 同上 |
 
-`build/selfhost/fixpoint.txt` 记录了这一结果：
+`build/selfhost/fixpoint.txt` 记录了这一结果（2026-12-22 异常处理批次 t7 重建；此前旧固定点为 761,509 B / `742a8c21…985f`）：
 
 ```text
-stage2.jbc bytes: 678869
-stage2.jbc sha256: 0113a6181edbdc185379ba0c9cec4346e6ce55356da96f26bdd9d22f2ef3eade
-stage3.jbc bytes: 678869
-stage3.jbc sha256: 0113a6181edbdc185379ba0c9cec4346e6ce55356da96f26bdd9d22f2ef3eade
+stage1.jbc bytes: 834366
+stage1.jbc sha256: 27e8dd81df921c921f82bc01b5998ec602106168a867c9b090bec6d6c105779a
+stage2.jbc bytes: 834366
+stage2.jbc sha256: 27e8dd81df921c921f82bc01b5998ec602106168a867c9b090bec6d6c105779a
+stage3.jbc bytes: 834366
+stage3.jbc sha256: 27e8dd81df921c921f82bc01b5998ec602106168a867c9b090bec6d6c105779a
 fixed_point: True
+validate: stage1=valid stage2=valid stage3=valid (exit 0)
+build_seconds: stage1(seed->stage1)=26.14 stage1->stage2=28.48 stage2->stage3=28.04
 ```
 
 :::tip 固定点意味着什么
@@ -57,7 +61,7 @@ fixed_point: True
 
 ## 亲自验证固定点
 
-你不需要相信文档，可以自己验证。推荐用统一 `jadeer` 命令（成功退出 0、编译失败退出 4；每一步约 5 分钟）：
+你不需要相信文档，可以自己验证。推荐用统一 `jadeer` 命令（成功退出 0、编译失败退出 4；优化后每一步约 **20–30 秒**，请用 Release 构建的 `jadeer`/`jadeer-vm`，并在 header/VM 布局变化后清理并重新 configure/build）：
 
 ```powershell
 # 第一步：用 stage1 编译器编译自己，得到新的 stage2
@@ -90,7 +94,7 @@ Get-FileHash .\build\selfhost\stage1.jbc, .\stage2-check.jbc, .\stage3-check.jbc
 三个哈希应该完全一致。
 
 :::note 需要等待一会儿
-每一步都要让虚拟机完整运行一遍编译器，编译器本身是个不小的程序。用 Release 构建的 `jadeer-vm` 需要几分钟；用 Debug 构建则可能需要十几分钟。命令结束时不会有额外的提示，请耐心等待它返回。
+每一步都要让虚拟机完整运行一遍编译器，编译器本身是个不小的程序。2026-12-22 的自举性能优化（`str.at` 码点偏移表）之后，用 Release 构建的 `jadeer-vm` 每一步约 20 秒（旧版约 7 分钟）；Debug 构建约慢 2.24 倍。异常处理批次 t7 最终固定点重建（镜像 834,366 B）实测：旧种子→stage1 26.14 s、stage1→stage2 28.48 s、stage2→stage3 28.04 s。命令结束时不会有额外的提示，请耐心等待它返回。
 :::
 
 :::note 必须在仓库根目录执行
@@ -172,10 +176,13 @@ var checksum: int = fnv1a64(image)           # 一次计算校验和
 
 | 类型 | 命名 | 数量 | 期望 |
 |---|---|---|---|
-| 正例 | `jbc_*.jde` 25 个 + `sample.jde` | 26 | 编译成功，运行输出符合预期 |
-| 反例 | `neg_*.jde` | 16 | 编译失败，不生成镜像 |
+| 旧正例 | `jbc_*.jde` 25 个 + `sample.jde` | 26 | 编译成功，运行输出符合预期 |
+| 旧反例 | `neg_*.jde` | 16 | 编译失败，不生成镜像 |
+| 批次 1（2026-12-22） | `batch1_t2_*`、`batch1_t3_*`、`batch1_t4_*`（含项目模式目录 `batch1_t*_project*`） | 43 个顶层文件 | 正例/负例/运行期失败；期望见 `compiler/fixtures/batch1_t*_README.md` |
+| 项目模式 | `containers_project`、`batch1_t2_project`、`batch1_t2_project_neg`、`batch1_t3_project`、`batch1_t4_project`、`exc_t2_project`、`exc_t2_project_same_name`、`exc_t3_project`、`exc_t3_project_uncaught` | 9 个目录 | `jadeer build/check/run --sema-root <dir>` |
+| 异常处理批次（2026-12-22） | `exc_t2_*`（前端 26 项：正例/负例/诊断/流分析）、`exc_t3_*`（运行期 6 项 + 2 个项目目录）、`exc_t10_*`（finally 体内嵌套 try 2 项） | 31 个顶层 `.jde` 文件 + 4 个项目目录 | 正例/负例/运行期输出/未捕获输出/退出码；期望见 `compiler/fixtures/exc_t*_README.md`；runner：`exc_t2_run_frontend_tests.py`、`exc_t3_run_runtime_tests.py` |
 
-正例覆盖了语言的各个方面：类与继承、枚举、运算符、字符串、浮点数、模块导入、容器。反例则检查编译器能否正确拒绝错误的程序，例如类型不匹配、元组下标越界、用元组作字典的键。
+旧正例覆盖了语言的各个方面：类与继承、枚举、运算符、字符串、浮点数、模块导入、容器；批次 1 新增 fixtures 覆盖 nullable 收窄、super、static/const、MissingReturn/确定赋值、print(float/容器)、转换、数学与 assert；异常处理批次新增 fixtures 覆盖 try/except/else/finally、raise/raise from/裸重抛、19 个内置异常类与用户异常类、finally 全控制流与覆盖、跨函数/方法/构造器/模块/跨模块、未捕获输出与退出码；反例检查编译器能否正确拒绝错误的程序（含 L1 诊断 code/message/span 对齐的探针语料 `docs/probes/exceptions/`，218 条 oracle 实测）。
 
 可以用下面的方式运行一个用例：
 

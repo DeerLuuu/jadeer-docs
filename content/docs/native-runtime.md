@@ -3,7 +3,7 @@ title: 原生运行时
 description: runtime-native 的内部结构：垃圾回收、字节码虚拟机、内建函数、.jbc 文件格式，以及如何构建和测试。
 section: 工程与参考
 order: 3
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 `runtime-native/` 是 Jadeer 的执行引擎。它是一个用 C11 编写的库 `jadeer_rt`，没有第三方依赖，提供垃圾回收、容器、对象模型、字节码虚拟机与 `.jbc` 文件的加载和保存。
@@ -42,7 +42,7 @@ func main() -> void:
 
 ### 指令集
 
-虚拟机共有 71 条指令，覆盖以下几类操作：
+虚拟机共有 72 条指令（opcode 0x00–0x47），覆盖以下几类操作：
 
 | 类别 | 示例指令 |
 |---|---|
@@ -57,7 +57,7 @@ func main() -> void:
 | 通用容器 | `LEN`、`SEQ_CONTAINS`、`VALUE_EQ` |
 | 对象与类 | `NEW_OBJECT`、`GET_FIELD`、`SET_FIELD`、`IS_KIND`、`LOAD_METHOD` |
 | 全局变量 | `GET_GLOBAL`、`SET_GLOBAL` |
-| 异常与任务 | `THROW`、`END_FINALLY`、`AWAIT`、`YIELD` |
+| 异常与任务 | `THROW`、`END_FINALLY`、`CLEAR_PENDING`、`AWAIT`、`YIELD` |
 
 可以用 `jadeer-jbc dump` 查看某个函数实际使用的指令。
 
@@ -79,7 +79,11 @@ func main() -> void:
 
 ### 异常
 
-指令 `THROW` 可以抛出异常。每个函数可以带一张异常表，记录哪段代码由哪个处理块负责；异常会沿调用栈向上查找处理块。
+指令 `THROW` 可以抛出异常。每个函数可以带一张异常表（`ex_table`），表项为 `(start, end, handler, kind, cls_const)`：`kind=JVX_EXCEPT` 按 class 匹配消费异常，`kind=JVX_FINALLY` 无条件进入 finally 处理块；表序权威（内层表项先于外层）。异常会沿调用栈向上查找处理块，跨帧逐帧执行 finally。
+
+自异常处理批次（2026-12-22）起，编译器从语言级 `try` / `except` / `else` / `finally` / `raise` 发射这些表项与 `THROW`，并新增一个 opcode **`JO_CLEAR_PENDING = 0x47`**（清当前帧挂起的 finally 激活；finally 体内 `return`/`break`/`continue` 覆盖挂起完成所需）。`JO_END_FINALLY` 的操作数携带该 finally 的 `fin_entry` 标签（0 保留为手写 legacy 形态）；VM 以 **finally activation stack** 支持 finally 体内嵌套 `try`（`JVm` 末尾追加 `acts/act_values/act_len/act_cap/act_root`，详见契约 errata E-05）。异常对象统一为 `JThrowable`（class/message/cause），不新增 JTag/OBJ kind。语言层的使用方式见[异常处理](/docs/exceptions/)。
+
+编译期/运行期两个边界：语言异常（`JO_THROW` 的合法 throwable）走异常表；VM 内部错误（类型错误、栈溢出、限制、除零、越界等）整次 unwind、**绝不查阅异常表**（契约 D-01）。
 
 ### 任务
 
@@ -103,8 +107,11 @@ func main() -> void:
 | 字符串 | `str.len`、`str.at`、`str.starts_with`、`str.ends_with`、`str.from_int`、`str.from_bool`、`str.utf8_bytes` |
 | 数值 | `num.float_bits` |
 | 字节 | `bytes.concat`、`bytes.fnv1a64` |
+| 转换与数学（批次 1） | `conv.int`、`conv.float`、`conv.bool`、`conv.string`、`num.abs`、`num.min`、`num.max` |
+| 输出与断言（批次 1） | `print.render`、`assert.fail` |
+| 异常（异常处理批次） | `exception.new`、`exception.message`、`exception.with_cause` |
 
-共 26 项。其中一部分通过[标准库](/docs/stdlib/)暴露给 Jadeer 程序，其余供编译器与运行时内部使用。
+共 **38 项** builtin，id 0–38 固定不变；另有 9 个 Host 异常类（`HostError` 及 7 个子类 + `AssertionError`），共 47 个 Host 槽位。其中一部分通过[标准库](/docs/stdlib/)暴露给 Jadeer 程序，其余供编译器与运行时内部使用。`exception.new` / `exception.message` / `exception.with_cause` 供编译器发射异常构造与 `.message` 读取，不是语言表面可直接调用的普通函数。
 
 用 `--no-builtins` 可以关闭内建函数。依赖它们的镜像在加载时会失败（退出码 3）。
 
@@ -144,13 +151,13 @@ func main() -> void:
 
 ```text
 image: .\build\selfhost\stage1.jbc
-size: 678869 bytes
+size: 834366 bytes
 format: JADEERBC v2
 flags: checksum
 checksum: present
-pool: 11640 records
-root: #11639 module "main"
-module: "main" functions=533 globals=5
+pool: 13802 records
+root: #13801 module "main"
+module: "main" functions=641 globals=5
 ```
 
 ## 构建
