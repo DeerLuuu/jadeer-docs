@@ -151,13 +151,13 @@ func main() -> void:
 
 ```text
 image: .\build\selfhost\stage1.jbc
-size: 991862 bytes
+size: 1235294 bytes
 format: JADEERBC v2
 flags: checksum
 checksum: present
-pool: 15794 records
-root: #15793 module "main"
-module: "main" functions=753 globals=5
+pool: 19392 records
+root: #19391 module "main"
+module: "main" functions=892 globals=5
 ```
 
 ## 构建
@@ -224,7 +224,7 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 
 ## 泛型、trait 与接口的运行期表示（2026-12-22）
 
-泛型/抽象类型批次**没有修改 `runtime-native/src`**，也没有新增 opcode、Host builtin 或 `.jbc` 格式字段（最大 opcode 仍 `JO_CLEAR_PENDING=0x47`）。运行期直接复用既有能力：
+泛型/抽象类型批次**没有修改 `runtime-native/src`**，也没有新增 opcode、Host builtin 或 `.jbc` 格式字段（该批最大 opcode 仍 `JO_CLEAR_PENDING=0x47`；其后调用语法增强批次追加了 `JO_TUPLE_FROM_ARRAY=0x48`，见下节）。运行期直接复用既有能力：
 
 - **类记录字段**：`flags` bit0 `is_abstract`、bit1 `is_interface`；`traits` 存本类直接 `uses` 的 trait 名；`interfaces` 存本类直接 `implements` 的接口记录（接口记录的 `interfaces` 存它的父接口）；`methods` 除公开方法外还包含 emitter 合成的**接口方法槽**（mangled 名）与接口属性 getter/setter 访问器条目；`statics` 含 trait 复制的每类独立静态槽。
 - **指令复用**：`JO_NEW_OBJECT` 已拒绝 abstract/interface 类记录；`JO_IS_KIND` 对接口目标沿 base 链与接口父闭包查实现（`j_class_implements`）；`JO_HAS_TRAIT` 沿类/基类链匹配直接 trait 名；`JO_LOAD_METHOD` 按名在实际类→基类链查找（含接口槽与显式实现）；`JO_GET_FIELD`/`JO_SET_FIELD` 按「基类字段 → trait 字段 → 自身字段」layout。
@@ -232,6 +232,18 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 - **旧镜像**：旧类记录字段值/方法表/static 表与字节码不变；旧镜像在 VM 上照常运行（旧回归 124/124、72 正例 `.jbc` 逐字节相同）。
 
 详见仓库 `docs/JADEER_GENERICS_ABSTRACT_CONTRACT.md` §6 与 `docs/RUNTIME_NATIVE_VM_LANGUAGE_CONTRACT.md` 的批次后记。
+
+## 调用语法增强的运行期表示（2026-12-23）
+
+调用语法增强批次只追加一个 opcode **`JO_TUPLE_FROM_ARRAY = 0x48`**（append-only：弹 Array、压入同序 Tuple，仅用于 `*args` 的动态长度物化），不新增 Host builtin、不改 `.jbc` 格式版本/记录布局：
+
+- **默认参数**：callee-side 默认由入口哨兵 prologue 补值（运行时目标的默认）；接口调用与非 spread 抽象声明调用在调用点注入声明默认值（详见契约 §3.7/§9.4）。
+- **varargs**：`*args` 槽位持有 Tuple、`**kwargs` 槽位持有 Dictionary，均由前端显式物化，不使用 VM variadic 标志。
+- **`out`**：单元素 Array 盒；被调读写经 `JO_ARRAY_GET`/`JO_ARRAY_SET` 走盒，调用方按形参声明顺序写回；callee 异常不写回。
+- **spread**：含 spread 的调用由 emitter 生成专用运行期绑定代码（扁平化位置/关键字 → 绑定/默认 → argv → `JO_CALL_TUPLE`），绑定失败抛可捕获的内置 `TypeError`。
+- **兼容性**：旧镜像 validate 0 且运行一致；旧正例 `.jbc` 逐字节不变。
+
+详见 `docs/JADEER_CALL_SYNTAX_CONTRACT.md` §9 与 `docs/JADEER_CALL_SYNTAX_INTEGRATION_REPORT_2026-12-23.md`。
 
 ## 当前边界
 
@@ -248,3 +260,15 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 
 - [自举编译器](/docs/selfhost-compiler/)：编译器如何把自己编译成 `.jbc`。
 - [工具与诊断](/docs/cli-diagnostics/)：统一 `jadeer`、`jadeer-vm` 与 `jadeer-jbc` 的完整参考。
+
+## 模式匹配批次（2026-12-23）
+
+模式匹配 v1 只追加一个 opcode **`JO_IS_TAG = 0x49`**（append-only）：`[v] → [bool]`，operand `0 = Array`、`1 = Tuple`、`2 = Dictionary`（用于 `any` 主体的容器种类测试；对任何值都不报错，`operand > 2` 被 validate 拒绝）。其余匹配全部复用既有 opcode：`JO_EQ`（tag 严格；**不用**会做数值跨类型相等的 `JO_VALUE_EQ`）、`JO_IS_KIND`、`JO_LEN`、`JO_ARRAY_GET`/`JO_TUPLE_GET`、`JO_DICT_CONTAINS`/`JO_DICT_GET`/`JO_DICT_KEYS`、`JO_GET_FIELD`、`JO_NEW_ARRAY`/`JO_NEW_DICT` 等。`.jbc` 格式/版本/记录布局不变，旧镜像 validate 0、旧正例 `.jbc` 字节不变。`JO_IS_KIND` 对 throwable 只在目标是异常类时命中；`print.render` 扩展了异常值（`Class: message` / `Class`）与实例（`<ClassName>`）的渲染，`print` 静态门禁允许 `any` 与异常类。详见 [JADEER_MATCH_CASE_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_MATCH_CASE_CONTRACT.md) §6。
+
+## with 上下文管理批次（2026-12-23）
+
+with 批次追加唯一 opcode **`JO_GET_PENDING = 0x4A`**（append-only、无操作数、operand 必须 0）：`[] → [v]`，`v` 是当前帧最内层挂起异常对象（激活 `kind == EXCEPTION`）否则 `JV_NULL`；只读（不清挂起）、不分配、不抛语言异常、恰 1 步。`vm.c` 校验/执行、`bc_format.c`、`jbc_tool.c` 名称与助记符、ctest `test_get_pending` 已同步；0x4B 成为第一个保留 opcode。`.jbc` 格式/版本/记录布局不变，旧镜像 validate 0、旧正例 `.jbc` 逐字节不变。
+
+**本批 emitter 不发射 `JO_GET_PENDING`**（该 opcode 仍完整实现并有原生测试；含 0x4A 的补丁镜像经验证可被 validate/dump/info/VM 接受）。实际 with 发射：按条目嵌套展开，同一条 with 的所有层共享 `exc/sup/ret` 临时槽；每层恰 2 个异常表项 `[通配 EXCEPT(JV_NULL), FINALLY]`（同区段、内层先 append、`handler == region end`）；主体异常由通配 EXCEPT 捕获并把异常对象压栈交给 `_exit(error)`；`_exit` 抛异常由外层 with 的通配 EXCEPT 再捕获（替换当前异常并复位抑制）；`return` 由 FINALLY 表项续扫；`break`/`continue` 复用既有 finally 帧/action dispatch；with 路径不使用 `JO_CLEAR_PENDING`。with 程序新增恰 1 个 `JV_NULL` 池常量（tag 0x00，仅含 with 程序创建、程序级去重）作通配 EXCEPT 的 `cls_const`。
+
+固定点：**1,235,294 B / `52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9`**（旧种子 1,206,895 B / `4fdd979a…ca8a`）；oracle 探针 229/229；native 对拍 with 214/214 + reject_ok 4/4；`ctest` 23/23。详见 [JADEER_WITH_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_WITH_CONTRACT.md) 与 [JADEER_WITH_INTEGRATION_REPORT_2026-12-23.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_WITH_INTEGRATION_REPORT_2026-12-23.md)。

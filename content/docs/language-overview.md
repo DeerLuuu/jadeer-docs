@@ -100,6 +100,86 @@ func main() -> void:
 
 泛型采用类型擦除（`Box[int]` 与 `Box[String]` 运行期同一类）；抽象类不可实例化，具体子类必须实现抽象方法；trait 成员被复制进使用类，静态字段每使用类独立；接口可 `extends`，支持属性要求、显式实现与动态分派。v1 边界见[泛型与抽象类型](/docs/generics-abstractions/)。
 
+### 模式匹配
+
+用 `match` 把一个值按模式分类：字面量、通配 `_`、捕获变量、枚举成员、OR `|`、`as`、数组/Tuple 结构、映射键、类字段与空括号类型测试；`case p if guard:` 写守卫，编译器检查穷尽性与不可达臂：
+
+```jadeer
+func fib_like(n: int) -> String:
+    match n:
+        case 0:
+            return "nothing"
+        case 1 | 2:
+            return "small"
+        case x if x < 0:
+            return "negative"
+        case _:
+            return "other"
+
+func main() -> void:
+    print(fib_like(2))
+```
+
+`match` 是语句（不是表达式）；subject 只求值一次；绑定只在所属臂的守卫与臂体可见且只读；最后一个分支必须兜底，或对枚举覆盖全部成员。完整规则、诊断与 v1 边界见[模式匹配 match / case](/docs/match-case/)。
+
+### 上下文管理 with
+
+`with` 语句在代码块开始时调用管理器的 `_enter()`，在离开时调用 `_exit(error)`——正常离开传 `null`，异常离开传异常对象；`_exit` 返回 `true` 抑制异常；`as` 绑定 `_enter` 的返回值：
+
+```jadeer
+class Scope:
+    func _enter() -> int:
+        print("enter")
+        return 7
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("exit")
+        else:
+            print("exit with error:", error.message)
+        return false
+
+func main() -> void:
+    with Scope.new() as v:
+        print("body", v)
+    with Scope.new(), Scope.new():
+        print("two managers")
+```
+
+- 管理器是一个提供 `_enter()`（零参数）与 `_exit(error: BaseException?) -> bool` 的类；协议只认这两个名字，沿继承链查找、按实际类虚分派，trait `uses` 复制来的成员也可用。
+- 多个管理器用逗号分隔：进入从左到右（求值与 `_enter` 逐条目交错），退出从右到左。
+- 异常路径上任一 `_exit` 返回 `true` 即抑制当前异常（其余外层 `_exit` 仍执行并收到同一异常）；`_exit` 自身抛出异常会替换当前异常并复位抑制。
+- `return` / `break` / `continue` 穿过 `with` 时同样执行 `_exit(null)`，返回值无效。
+- 进入后续管理器失败时，失败条目自身不调用 `_exit`，已进入的条目逆序以该异常退出。
+- native v1 收窄：`any` 动态管理器被拒绝（D-01，先用 `is` 收窄）；`with` 别名只读（赋值/`+=`/`out` 实参被拒绝，D-02）；接口/nullable 未收窄/无界类型参数等静态类型不是用户类时报告 `InvalidContextManager`。
+
+完整规则、诊断与 v1 边界见[上下文管理 with](/docs/with/)。
+
+### 调用语法增强
+
+函数可以声明带默认值的参数，调用时可以写关键字实参、用 `*args`/`**kwargs` 接收可变数量的实参、用 `out` 参数写回结果，或用 `*`/`**` 展开 Array/Tuple/Dictionary：
+
+```jadeer
+func greet(name: String, greeting: String = "你好") -> String:
+    return greeting + "，" + name
+
+func add(a: int, b: int = 10) -> int:
+    return a + b
+
+func main() -> void:
+    print(greet("Jadeer"))
+    print(add(4, b = 5))
+    var xs: Array[int] = [1, 2]
+    print(add(*xs))
+```
+
+```text
+你好，Jadeer
+9
+3
+```
+
+默认表达式限于默认常量表达式并且每次调用新鲜；`out` 按参数声明顺序写回、被调抛异常时不写回；含 spread 调用的绑定错误抛可捕获的 `TypeError`；`any` 动态调用只保留纯位置调用。完整规则、v1 边界与诊断见[调用语法增强](/docs/call-syntax/)。
+
 ### 异常处理
 
 用 `try` / `except` / `else` / `finally` 接住错误，用 `raise` 抛出异常；内置 19 个异常类（`ValueError`、`TypeError`、`OSError` 等，按继承链匹配），也可以声明继承异常类的用户异常类：

@@ -162,7 +162,7 @@ func main() -> void:
 - 只有**块式** trait；文件级 trait、类级/trait 级 `enum` 成员不在 v1（解析错误）。
 - 接口**没有**默认方法体、`static`/`const`/`enum` 成员；接口方法不能声明自有类型参数。
 - trait 中的同名 `const` 只有类型与值都相同才兼容；异值按契约报 `TraitMemberConflict`（oracle 接受，已在契约 D-15 登记；trait 所在模块未被 import 时该异值检查有已知的低风险退化，见契约 E-04）。
-- 以下仍是**非目标**：默认参数、varargs、`out`、`match`/`with`、闭包/`Callable`、`async`/`await`/`signal`、注解/AI、`Object` 根类型。
+- 以下仍是**非目标**：闭包/`Callable`、`async`/`await`/`signal`、注解/AI、`Object` 根类型。（默认参数、关键字实参、varargs、`out` 与实参展开已由 2026-12-23 的[调用语法增强](/docs/call-syntax/)批次支持；`match`/`case` 已由[模式匹配](/docs/match-case/)批次支持——有界类型参数可按上界视图匹配类模式，泛型类不能作类模式头；`with` 已由[上下文管理 with](/docs/with/)批次支持——有界类型参数、抽象类类型变量、泛型类实例、trait `uses` 复制来的 `_enter`/`_exit` 都可作管理器；`any` 动态管理器被拒绝，D-01。）
 - **字节码/运行期**：不新增 opcode、Host builtin 或 `.jbc` 格式字段；复用 class record 既有的 `flags`（abstract/interface）、`traits`/`interfaces` 表、方法表与 `JO_IS_KIND`/`JO_HAS_TRAIT`/`JO_LOAD_METHOD` 等既有指令。接口方法槽与属性访问器由 emitter 合成。旧程序 `.jbc` 字节不变。
 
 ## 常见诊断速查

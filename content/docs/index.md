@@ -4,7 +4,7 @@ navTitle: 文档总览
 description: 从哪里开始阅读 Jadeer 文档。
 section: 入门
 order: 0
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 这里是 Jadeer 的官方文档。Jadeer 是一门静态类型编程语言：源码编译为字节码，再由原生虚拟机执行。
@@ -17,6 +17,9 @@ updated: 2026-12-22
 | 学习语言的语法 | [基础语法](/docs/syntax-basics/) |
 | 了解有哪些类型与容器 | [类型与容器](/docs/types-collections/) |
 | 学泛型、抽象类、trait 与接口 | [泛型与抽象类型](/docs/generics-abstractions/) |
+| 学默认参数、关键字实参、varargs、out 与实参展开 | [调用语法增强](/docs/call-syntax/) |
+| 用模式给值分类：match / case、守卫、穷尽性 | [模式匹配 match / case](/docs/match-case/) |
+| 学 `with` 语句与资源清理 | [上下文管理 with](/docs/with/) |
 | 知道某个功能能不能用 | [路线图与限制](/docs/roadmap/) |
 | 理解编译器是怎么工作的 | [编译器内部](/docs/runtime/) |
 | 查命令行选项 | [工具与诊断](/docs/cli-diagnostics/) |
@@ -50,6 +53,10 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [类型与容器](/docs/types-collections/)——`Array`、`Dictionary`、`Set`、`Tuple`
 - [异常处理](/docs/exceptions/)——`try` / `except` / `else` / `finally`、`raise`、内置与用户异常类
 - [类与继承](/docs/classes/)——字段、构造器、继承与方法覆写
+- [泛型与抽象类型](/docs/generics-abstractions/)——类型参数、abstract、trait 与 interface
+- [调用语法增强](/docs/call-syntax/)——默认参数、关键字实参、varargs、`out` 与实参展开
+- [模式匹配 match / case](/docs/match-case/)——`match`/`case` 语句、模式、守卫、穷尽性与绑定
+- [上下文管理 with](/docs/with/)——`_enter` / `_exit` 协议、多管理器、异常抑制与替换、控制流清理
 - [标准库](/docs/stdlib/)——文件、参数、字符串与字节工具
 
 ### 工程与参考

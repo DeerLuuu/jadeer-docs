@@ -108,7 +108,7 @@ var p: Point = Point.new("三", 4)
 ```
 
 ```text
-SEMA ERROR: CallArgType argument type String does not match parameter int 13 30
+SEMA ERROR: CallArgumentType argument 1 has type String but the parameter expects int 13 30
 ```
 
 诊断给出了出错的模块、代码、说明与位置。所有语义错误的说明见[工具与诊断](/docs/cli-diagnostics/#常见诊断速查)。

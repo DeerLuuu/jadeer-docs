@@ -304,3 +304,16 @@ finally
 
 编译通过时退出码为 0；有问题时退出码为 4，并在 stderr 按行给出 `文件:行:列: error[sema:<code>]: <message>`。
 加上 `--json` 可以得到结构化的诊断文档，便于在脚本中处理，详见[工具与诊断](/docs/cli-diagnostics/)。
+
+## 与模式匹配
+
+- 用户异常类（`extends Exception`）可以作类模式头：`case MyError():`；**内建异常类**（`ValueError` 等）不能作类模式头（会报 `InvalidClassPatternType`），请用 `except ValueError as e:` 接住后在 guard 里判断或使用用户异常类。
+- `match` 可以写在 `try` / `except` / `finally` 的块里；守卫或臂体里的 `raise` 照常向外传播（先执行外层 `finally`）。
+- 细节见[模式匹配 match / case](/docs/match-case/)。
+
+## 与上下文管理 `with`
+
+- `with` 的 `_exit(error: BaseException?) -> bool` 在异常离开代码块时收到异常对象（可读 `error.message`、可用 `error is ValueError` 等判断）；正常结束或 `return` / `break` / `continue` 离开时收到 `null`。
+- 异常路径上 `_exit` 返回 `true` 会抑制该异常（`with` 之后的语句继续执行）；`_exit` 自己抛出的异常会替换当前异常并复位抑制。多个管理器逆序退出，所有已进入管理器的 `_exit` 仍会执行并收到同一异常。
+- 进入后续管理器失败时，已进入的管理器逆序以该异常退出；失败条目自身的 `_exit` 不调用。
+- 完整规则见[上下文管理 with](/docs/with/)。

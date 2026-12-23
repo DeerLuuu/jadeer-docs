@@ -211,6 +211,60 @@ func todo() -> void:
     pass
 ```
 
+## 模式匹配 `match`
+
+`match` 是语句：按模式给一个值分类，只执行第一个命中的 `case` 臂。
+
+```jadeer
+func describe(x: int) -> String:
+    match x:
+        case 0:
+            return "zero"
+        case 1 | 2:
+            return "small"
+        case n if n < 0:
+            return "negative"
+        case _:
+            return "other"
+
+func main() -> void:
+    print(describe(2))
+```
+
+- `match <subject>:` 后必须换行并缩进写至少一个 `case <pattern> [if <guard>]:` 臂；没有单行臂体。
+- `match` 不是表达式（没有值）；subject 只求值一次；命中一个臂后不贯穿。
+- 模式有字面量、通配 `_`、capture（单个名字）、枚举成员 `Color.Red`、OR `|`、`as`、数组 `[...]`（含 `*rest`）、固定 Tuple、映射 `{"k": p}`（含 `**rest`）、类字段 `P(x = 1)` 与空括号类型测试 `P()`/`I()`。
+- 守卫必须是 `bool`；守卫为假继续下一臂。
+- `match` 必须**穷尽**（`_`/capture 兜底，或枚举成员全部覆盖）；否则报 `MatchNotExhaustive`。不可达臂报 `UnreachableMatchArm`。
+
+完整规则（穷尽性算法、不可达的两条规则、绑定作用域/只读、与 nullable/泛型/异常的交互、诊断码与 v1 边界）见[模式匹配 match / case](/docs/match-case/)。
+
+## 上下文管理 `with`
+
+`with` 让一个对象在代码块开始时进入、结束时自动清理。管理器类提供 `_enter` / `_exit` 方法：
+
+```jadeer
+class Scope:
+    func _enter() -> int:
+        print("enter")
+        return 7
+    func _exit(error: BaseException?) -> bool:
+        print("exit")
+        return false
+
+func main() -> void:
+    with Scope.new() as v:
+        print("body", v)
+```
+
+- `with <expr> [as name]:` 后必须换行并缩进写代码块；`with` 是语句，不是表达式。
+- 多个管理器用逗号：`with a as x, b as y:`——进入从左到右，退出从右到左。
+- `as` 绑定的类型是 `_enter` 的返回类型，只在 `with` 块内可见且只读。
+- `_exit(error: BaseException?) -> bool` 在异常离开时收到异常对象；返回 `true` 抑制异常，`false` 继续传播。`_exit` 自己抛异常会替换当前异常。
+- `return` / `break` / `continue` 离开 `with` 时也会调用 `_exit(null)`。
+
+完整规则（协议签名、异常抑制/替换/进入失败清理、与 try/return/break/continue 的交互、诊断码与 v1 边界）见[上下文管理 with](/docs/with/)。
+
 ## 函数
 
 用 `func` 声明函数。参数与返回值都要写明类型：
@@ -249,10 +303,10 @@ func main() -> void:
 7
 ```
 
-参数名写错会产生 `UnknownKeywordArg` 诊断，缺少参数会产生 `CallArity` 诊断。
+参数名写错会产生 `UnknownKeywordArgument` 诊断，缺少参数会产生 `CallArgumentCount` 诊断。默认参数、`*args`/`**kwargs`、`out` 参数与实参展开见[调用语法增强](/docs/call-syntax/)。
 
 :::note 只有自己定义的函数可以这样调用
-`assert`、`print`、`len` 这类内建函数不接受参数名，写了会产生 `UnknownKeywordArgument` 诊断（注意与用户函数的 `UnknownKeywordArg` 拼写不同）。调用它们时只能按位置传参。
+`assert`、`print`、`len` 这类内建函数与标准库函数不接受参数名，写了会产生 `UnknownKeywordArgument` 诊断。调用它们时只能按位置传参。
 :::
 
 ## 下一步

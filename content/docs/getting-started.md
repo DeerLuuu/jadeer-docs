@@ -28,7 +28,7 @@ git clone https://github.com/DeerLuuu/jadeer.git
 cd jadeer
 ```
 
-仓库自带一份已经编译好的 Jadeer 编译器镜像 `build/selfhost/stage1.jbc`（固定点镜像，991,862 字节）。你不需要先有别的工具就能运行它——它由原生虚拟机直接执行。
+仓库自带一份已经编译好的 Jadeer 编译器镜像 `build/selfhost/stage1.jbc`（固定点镜像，1,235,294 字节）。你不需要先有别的工具就能运行它——它由原生虚拟机直接执行。
 
 ## 构建工具链
 
@@ -167,13 +167,13 @@ jadeer-vm  <stage1.jbc>  [VM 选项]  --  <源文件>  [编译器选项]
 
 ```text
 image: .\build\selfhost\stage1.jbc
-size: 991862 bytes
+size: 1235294 bytes
 format: JADEERBC v2
 flags: checksum
 checksum: present
-pool: 15794 records
-root: #15793 module "main"
-module: "main" functions=753 globals=5
+pool: 19392 records
+root: #19391 module "main"
+module: "main" functions=892 globals=5
 ```
 
 ## 退出码

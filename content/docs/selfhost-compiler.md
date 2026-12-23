@@ -37,22 +37,22 @@ Jadeer 已经达到了固定点。仓库里的三个镜像完全相同：
 
 | 文件 | 大小 | SHA-256 |
 |---|---|---|
-| `stage1.jbc` | 991,862 字节 | `fe6c7e6b6b86d6c5d6430de3665b5413d149b6386ce517970a6f06ad0c6de686` |
-| `stage2.jbc` | 991,862 字节 | 同上 |
-| `stage3.jbc` | 991,862 字节 | 同上 |
+| `stage1.jbc` | 1,235,294 字节 | `52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9` |
+| `stage2.jbc` | 1,235,294 字节 | 同上 |
+| `stage3.jbc` | 1,235,294 字节 | 同上 |
 
-`build/selfhost/fixpoint.txt` 记录了这一结果（2026-12-22 泛型 / 抽象类型批次 t9 重建；此前固定点为异常批次 834,366 B / `27e8dd81…779a`、批次 1 761,509 B / `742a8c21…985f`）：
+`build/selfhost/fixpoint.txt` 记录了这一结果（2026-12-23 with 上下文管理批次 t7 重建；此前固定点为模式匹配批次 1,206,895 B / `4fdd979a…ca8a`、调用语法增强批次 1,101,498 B / `cc5973cf…1941`、泛型 / 抽象类型批次 991,862 B / `fe6c7e6b…e686`、异常批次 834,366 B / `27e8dd81…779a`、批次 1 761,509 B / `742a8c21…985f`）：
 
 ```text
-stage1.jbc bytes: 991862
-stage1.jbc sha256: fe6c7e6b6b86d6c5d6430de3665b5413d149b6386ce517970a6f06ad0c6de686
-stage2.jbc bytes: 991862
-stage2.jbc sha256: fe6c7e6b6b86d6c5d6430de3665b5413d149b6386ce517970a6f06ad0c6de686
-stage3.jbc bytes: 991862
-stage3.jbc sha256: fe6c7e6b6b86d6c5d6430de3665b5413d149b6386ce517970a6f06ad0c6de686
+stage1.jbc bytes: 1235294
+stage1.jbc sha256: 52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9
+stage2.jbc bytes: 1235294
+stage2.jbc sha256: 52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9
+stage3.jbc bytes: 1235294
+stage3.jbc sha256: 52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9
 fixed_point: True
 validate: stage1=valid stage2=valid stage3=valid (exit 0)
-build_seconds: stage1(old-seed->stage1)=35.71 stage1->stage2=45.80 stage2->stage3=45.76
+build_seconds: stage1(old-seed->stage1)=69.10 stage1->stage2=69.37 stage2->stage3=68.98
 ```
 
 :::tip 固定点意味着什么
@@ -61,7 +61,7 @@ build_seconds: stage1(old-seed->stage1)=35.71 stage1->stage2=45.80 stage2->stage
 
 ## 亲自验证固定点
 
-你不需要相信文档，可以自己验证。推荐用统一 `jadeer` 命令（成功退出 0、编译失败退出 4；优化后每一步约 **35–48 秒**，请用 Release 构建的 `jadeer`/`jadeer-vm`，并在 header/VM 布局变化后清理并重新 configure/build）：
+你不需要相信文档，可以自己验证。推荐用统一 `jadeer` 命令（成功退出 0、编译失败退出 4；优化后每一步约 **69 秒**，请用 Release 构建的 `jadeer`/`jadeer-vm`，并在 header/VM 布局变化后清理并重新 configure/build）：
 
 ```powershell
 # 第一步：用 stage1 编译器编译自己，得到新的 stage2
@@ -94,7 +94,7 @@ Get-FileHash .\build\selfhost\stage1.jbc, .\stage2-check.jbc, .\stage3-check.jbc
 三个哈希应该完全一致。
 
 :::note 需要等待一会儿
-每一步都要让虚拟机完整运行一遍编译器，编译器本身是个不小的程序。2026-12-22 的自举性能优化（`str.at` 码点偏移表）之后，用 Release 构建的 `jadeer-vm` 每一步约 20 秒（旧版约 7 分钟）；Debug 构建约慢 2.24 倍。异常处理批次 t7 重建（834,366 B）曾实测 26.14 / 28.48 / 28.04 s；泛型 / 抽象类型批次 t9 最终固定点重建（991,862 B，fresh Release）实测：旧种子→stage1 35.71 s、stage1→stage2 45.80 s、stage2→stage3 45.76 s。命令结束时不会有额外的提示，请耐心等待它返回。
+每一步都要让虚拟机完整运行一遍编译器，编译器本身是个不小的程序。2026-12-22 的自举性能优化（`str.at` 码点偏移表）之后，用 Release 构建的 `jadeer-vm` 每一步约 20 秒（旧版约 7 分钟）；Debug 构建约慢 2.24 倍。异常处理批次 t7 重建（834,366 B）曾实测 26.14 / 28.48 / 28.04 s；泛型 / 抽象类型批次 t9 最终固定点重建（991,862 B，fresh Release）实测：旧种子→stage1 35.71 s、stage1→stage2 45.80 s、stage2→stage3 45.76 s；调用语法增强批次 t7 最终固定点重建（1,101,498 B，fresh Release）实测：旧种子→stage1 53.73 s、stage1→stage2 56.54 s、stage2→stage3 57.29 s；模式匹配 match/case 批次 t7 最终固定点重建（1,206,895 B，fresh Release；旧种子为调用语法增强批次 1,101,498 B）实测：旧种子→stage1 66.86 s、stage1→stage2 67.13 s、stage2→stage3 68.09 s；**with 上下文管理批次 t7 最终固定点重建（1,235,294 B，fresh Release；旧种子为模式匹配批次 1,206,895 B）实测：旧种子→stage1 69.10 s、stage1→stage2 69.37 s、stage2→stage3 68.98 s**。命令结束时不会有额外的提示，请耐心等待它返回。
 :::
 
 :::note 必须在仓库根目录执行

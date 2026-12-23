@@ -2,7 +2,7 @@
 title: 标准库
 description: Jadeer 内置的模块与函数：文件读写、命令行参数、字符串与数值工具、字节运算。
 section: 语言指南
-order: 9
+order: 11
 updated: 2026-12-22
 ---
 

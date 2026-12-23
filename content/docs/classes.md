@@ -260,6 +260,29 @@ func main() -> void:
 
 这些能力自 2026-12-22 的泛型与抽象类型批次起在自举编译器中可用。完整示例与 v1 边界见[泛型与抽象类型](/docs/generics-abstractions/)。
 
+## 作为上下文管理器：`_enter` / `_exit`
+
+类可以实现上下文管理器协议，供 `with` 语句使用：
+
+- `func _enter() -> T:`：实例方法，**零个显式参数**；返回值绑定给 `with ... as name` 的 `name`（类型是 `T`）。返回 `void` 时不能写 `as`。
+- `func _exit(error: BaseException?) -> bool:`：实例方法，**恰一个普通参数**（`BaseException?`）；正常离开时 `error` 是 `null`，异常离开时是异常对象；返回 `true` 抑制异常，`false` 继续传播。
+
+```jadeer
+class Scope:
+    func _enter() -> int:
+        print("enter")
+        return 7
+    func _exit(error: BaseException?) -> bool:
+        print("exit")
+        return false
+
+func main() -> void:
+    with Scope.new() as v:
+        print("body", v)
+```
+
+协议查找沿继承链进行、运行时按实际类虚分派；trait `uses` 复制来的成员也可作钩子（显式接口实现 `func I._enter` 不算）。多管理器、异常抑制/替换、进入失败清理与 `return`/`break`/`continue` 的完整规则见[上下文管理 with](/docs/with/)；`any` 动态管理器在 native v1 被拒绝。
+
 ## 类的限制
 
 | 限制 | 违反时的错误/说明 |

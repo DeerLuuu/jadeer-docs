@@ -294,13 +294,13 @@ jadeer-jbc <子命令> <module.jbc> [选项]
 
 ```text
 image: .\build\selfhost\stage1.jbc
-size: 991862 bytes
+size: 1235294 bytes
 format: JADEERBC v2
 flags: checksum
 checksum: present
-pool: 15794 records
-root: #15793 module "main"
-module: "main" functions=753 globals=5
+pool: 19392 records
+root: #19391 module "main"
+module: "main" functions=892 globals=5
 ```
 
 ## 编译器输出
@@ -365,8 +365,15 @@ JBC ERROR: print argument type 'Tuple[int, int]' is not supported by dynamic pri
 | 代码 | 原因 | 解决方法 |
 |---|---|---|
 | `TypeMismatch` | 两个类型不兼容 | 检查赋值两侧、实参与形参的类型 |
-| `CallArity` | 实参个数不对 | 补齐或删去参数 |
-| `CallArgType` | 实参类型不对 | 转换为形参要求的类型 |
+| `CallArgumentCount` | 实参个数/关键字绑定不对 | 补齐或删去参数，检查省略的必填参数 |
+| `CallArgumentType` | 实参类型不对 | 转换为形参要求的类型 |
+| `InvalidParameterList` | 参数表形状不对（默认/out/`*args`/`**kwargs` 顺序或重复） | 按 `(普通|out)* 默认* *args? **kwargs?` 排列 |
+| `NotConstantExpression` | 默认参数值不是默认常量表达式 | 改用字面量、const、枚举成员或常量运算 |
+| `DuplicateArgument` | 同一个参数被绑定多次 / out 位置重复 | 删除重复实参，或换一个可写变量 |
+| `UnknownKeywordArgument` | 关键字实参的名字不在形参表中 | 检查参数名拼写；内建函数不接受关键字实参 |
+| `InvalidSpreadArgument` | `*` / `**` 展开的操作数类型不对，或目标不接受展开 | 只对 Array/Tuple 用 `*`、Dictionary[String, T] 用 `**`；内建不接受展开 |
+| `InvalidOutArgument` | `out` 实参不是可写左值、目标没有 out 形参，或 out 与 spread 混用 | 传可写变量/字段/下标，并确认形参声明为 `out` |
+| `OutParameterUnassigned` | `out` 形参在某个正常返回路径没有赋值 | 每条返回路径都先给 `out` 形参赋值 |
 | `UndefinedName` | 找不到这个名字 | 检查拼写，或确认已经导入 |
 | `UnresolvedImportName` | 模块中没有这个名称 | 检查模块路径与导出的名称 |
 | `ImportCycle` | 模块循环导入 | 把共用的定义移到第三个模块 |
@@ -441,6 +448,14 @@ func sign(n: int) -> String:
 3. **需要分阶段查看时用编译器的 `--parse` / `--sema` / `--hir`。** 它们只运行到指定阶段；直接经 `jadeer-vm` 运行 stage1（在仓库根目录）并把这些选项放在 `--` 之后。
 4. **运行时错误时，缩小输入。** 用最小的数据复现问题。
 
+## 模式匹配诊断（2026-12-23 批次）
+
+自举编译器新增 8 个匹配语义诊断码，仍进入既有 `diagnostics[]`（`phase="sema"`），**schemaVersion 1、CLI 退出码与 JSON 格式不变**：
+
+`MatchNotExhaustive`（match 不穷尽）、`UnreachableMatchArm`（不可达臂）、`PatternTypeMismatch`（模式/子模式与静态类型不符，含字面量、枚举成员、数组/Tuple、映射键、类/接口头、void 主体等固定文案）、`PatternBindingMismatch`（OR 分支绑定不同名/型）、`DuplicatePatternBinding`（同臂重复绑定）、`GuardMustBeBool`（守卫不是非可空 bool）、`InvalidClassPatternType`（类模式头非法）、`InvalidClassPatternField`（字段不是实例字段）。
+
+复用既有码（L2）：`UndefinedName`（未解析枚举名或绑定越界）、`UnknownMember`（未知枚举成员/静态字段路径）、`UnknownType`（未知类模式头）、`ReservedName`（`_` 作 `as`/rest 名）、`TypeArgumentCount`（泛型类模式头未带实参）、`InvalidOperator`、`MissingReturn`、`UnassignedLocal`、`BreakOutsideLoop`。L1 诊断的 code/message/span 与 oracle 实测对齐（含多行臂 span 的 caret 投影）；完整模板与 L1/L2/L3 分级见契约 §7。探针语料 `docs/probes/match_case/`（270 条；`match` 260 / `reject_ok` 2 / `info` 8）。
+
 ## 泛型与抽象类型诊断（2026-12-22 批次）
 
 自举编译器新增 26 个语义诊断码（泛型 7A 的 7 个 + abstract/trait/interface 7B 的 19 个），仍进入既有 `diagnostics[]`（`phase="sema"`），**schemaVersion 1、CLI 退出码与 JSON 格式不变**。常见的有：
@@ -450,3 +465,7 @@ func sign(n: int) -> String:
 - 唯一新增 warning 码 `TraitMemberShadowedByBase`（可选；不会让 `ok` 变 false）。
 
 L1 诊断的 `code`/`message`/`span` 与 oracle 实测对齐；完整 26 码模板表、L1/L2/L3 分级与探针 id 见 [泛型与抽象类型](/docs/generics-abstractions/) 及仓库 `docs/JADEER_GENERICS_ABSTRACT_CONTRACT.md`、`docs/probes/generics_abstract/`（277 条）。
+
+## with 上下文管理批次（2026-12-23）
+
+with 批次不改变统一 `jadeer` 的 `build`/`run`/`check` 用法、退出码与 `schemaVersion 1` 诊断文档格式。新增 3 个 `phase="sema"` 诊断码：`InvalidContextManager`、`InvalidEnterHook`、`InvalidExitHook`（`check --json` 的 `diagnostics[].code`；message/span 见 [JADEER_WITH_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_WITH_CONTRACT.md) §7）。复用既有码如 `ReservedName`、`DuplicateDeclaration`、`TypeMismatch`、`UndefinedName`、`MissingReturn`；`any` 管理器与 with 别名赋值/`+=`/`out` 实参是登记在契约里的 v1 收窄（`reject_ok`：`InvalidContextManager` / `AssignToConst`）。oracle 探针语料 229 条（`docs/probes/with/`）。

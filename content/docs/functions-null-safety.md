@@ -3,7 +3,7 @@ title: 函数与可空安全
 description: 声明与调用函数，以及用可空类型 T? 表示"可能没有值"。
 section: 语言指南
 order: 3
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 本页介绍如何声明函数，以及如何用可空类型表示一个可能不存在的值。
@@ -40,7 +40,7 @@ func main() -> void:
 7
 ```
 
-实参的个数与类型必须与声明一致。个数不符会产生 `CallArity` 诊断，类型不符会产生 `CallArgType` 诊断。
+实参的个数与类型必须与声明一致。个数不符会产生 `CallArgumentCount` 诊断，类型不符会产生 `CallArgumentType` 诊断。还可以用默认参数、关键字实参、可变参数、`out` 参数与实参展开调用函数，见[调用语法增强](/docs/call-syntax/)。
 
 ## 递归
 
@@ -160,7 +160,7 @@ if v != null:
 | 局部 `var` 与函数参数 | 字段（`obj.f`、`self.f`）、下标（`a[i]`）、`const` 局部、模块级变量 |
 
 :::note 不支持的写法
-`is null` / `is not null` 不是 Jadeer 的语法（`null` 不是类型名）；`is T` 的**类型收窄**也不在本语言子集里（`is` 只用于类与枚举目标）。三元表达式 `a if cond else b` 也不会触发收窄。
+`is null` / `is not null` 不是 Jadeer 的语法（`null` 不是类型名）。`is T` 为真分支的**类型收窄**自 2026-12-23 模式匹配批次起支持：`if a is Dog: a.speak()`（以及 `match` 守卫 `case n if n is Dog:`）的臂体里 `a`/`n` 收窄为 `Dog`，见[模式匹配](/docs/match-case/)（契约 D-08）。三元表达式 `a if cond else b` 不会触发收窄。
 :::
 
 ## 没有收窄时的规则
