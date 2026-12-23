@@ -160,7 +160,7 @@ if v != null:
 | 局部 `var` 与函数参数 | 字段（`obj.f`、`self.f`）、下标（`a[i]`）、`const` 局部、模块级变量 |
 
 :::note 不支持的写法
-`is null` / `is not null` 不是 Jadeer 的语法（`null` 不是类型名）。`is T` 为真分支的**类型收窄**自 2026-12-23 模式匹配批次起支持：`if a is Dog: a.speak()`（以及 `match` 守卫 `case n if n is Dog:`）的臂体里 `a`/`n` 收窄为 `Dog`，见[模式匹配](/docs/match-case/)（契约 D-08）。三元表达式 `a if cond else b` 不会触发收窄。
+`is null` / `is not null` 不是 Jadeer 的语法（`null` 不是类型名）。`is T` 为真分支的**类型收窄**自 2026-12-23 模式匹配批次起支持：`if a is Dog: a.speak()`（以及 `match` 守卫 `case n if n is Dog:`）的臂体里 `a`/`n` 收窄为 `Dog`，见[模式匹配](/docs/match-case/)。三元表达式 `a if cond else b` 不会触发收窄。
 :::
 
 ## 没有收窄时的规则

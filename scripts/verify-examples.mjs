@@ -65,6 +65,10 @@ const cases = [
   { name: "home-counts", expect: "小明 2\n小红 1" },
   { name: "home-bytes", expect: "3 18027876433081418475" },
   {
+    name: "generics-demo",
+    expect: "42\nempty\n[demo]"
+  },
+  {
     name: "exceptions-demo",
     expect: "12 -> 12\nchecked 12\n0 -> error: must be positive: 0\nchecked 0\n7 -> 7\nchecked 7"
   },

@@ -6,7 +6,7 @@ order: 8
 updated: 2026-12-23
 ---
 
-从 2026-12-23 的「调用语法增强」批次起，native 自举编译器支持**默认参数**、**关键字实参**、**可变参数（`*args` / `**kwargs`）**、**`out` 参数**与 **`*` / `**` 实参展开**的 v1 子集。本页给出常用写法和边界；完整规则、诊断码与验证探针见 [JADEER_CALL_SYNTAX_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CALL_SYNTAX_CONTRACT.md)。
+Jadeer 支持几种让函数调用更灵活的写法：**默认参数**、**关键字实参**、**可变参数（`*args` / `**kwargs`）**、**`out` 参数**，以及用 `*` / `**` **展开**容器作为实参。本页介绍它们的用法、规则与当前版本的边界。
 
 ## 默认参数
 
@@ -161,8 +161,7 @@ func main() -> void:
 
 ## 延伸阅读
 
-- [语言指南](/docs/language-overview/)：按主题阅读语言
-- [函数与可空安全](/docs/functions-null-safety/)：函数声明与可空类型
+- [函数与可空安全](/docs/functions-null-safety/)：函数声明的基础与可空类型
+- [类与继承](/docs/classes/)：方法、`super` 与重写
+- [模式匹配](/docs/match-case/)：另一种按值分支的写法
 - [路线图与限制](/docs/roadmap/)：完整能力清单
-- [调用语法增强契约](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CALL_SYNTAX_CONTRACT.md)：完整规则、诊断、探针与偏差
-- [调用语法增强集成报告](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CALL_SYNTAX_INTEGRATION_REPORT_2026-12-23.md)：验收数字与固定点

@@ -89,7 +89,7 @@ print(bool(0), bool("x"))                    # false true
 print(String(12), String(1.5))               # 12 1.5
 ```
 
-解析失败（例如 `int("abc")`、`float("1e")`）或 `int(NaN/Inf)` 是**运行期失败**：程序以未捕获的 `HostBadArg` 终止（退出码 1）。这类 Host builtin 失败不属于可捕获的内置异常层级，即使语言已有 `try/except` 也不能用 `except ValueError` 接住（契约 D-01；见[异常处理](/docs/exceptions/)）。`assert(false)` 的 `AssertionError` 则是可捕获的例外。
+解析失败（例如 `int("abc")`、`float("1e")`）或 `int(NaN/Inf)` 是**运行期失败**：程序以未捕获的 `HostBadArg` 终止（退出码 1）。这类内建函数的失败不能用 `except ValueError` 接住，详见[异常处理](/docs/exceptions/#两种运行期失败)。`assert(false)` 抛出的 `AssertionError` 则是可捕获的例外。
 
 ### 数学函数
 

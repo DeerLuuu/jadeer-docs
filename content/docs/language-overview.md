@@ -150,7 +150,7 @@ func main() -> void:
 - 异常路径上任一 `_exit` 返回 `true` 即抑制当前异常（其余外层 `_exit` 仍执行并收到同一异常）；`_exit` 自身抛出异常会替换当前异常并复位抑制。
 - `return` / `break` / `continue` 穿过 `with` 时同样执行 `_exit(null)`，返回值无效。
 - 进入后续管理器失败时，失败条目自身不调用 `_exit`，已进入的条目逆序以该异常退出。
-- native v1 收窄：`any` 动态管理器被拒绝（D-01，先用 `is` 收窄）；`with` 别名只读（赋值/`+=`/`out` 实参被拒绝，D-02）；接口/nullable 未收窄/无界类型参数等静态类型不是用户类时报告 `InvalidContextManager`。
+- 当前限制：`any` 类型的管理器被拒绝（先用 `is` 收窄到具体类）；`with` 的别名只读（赋值、`+=`、作为 `out` 实参都会被拒绝）；接口、未收窄的可空值、无界类型参数等静态类型不是用户类时报告 `InvalidContextManager`。
 
 完整规则、诊断与 v1 边界见[上下文管理 with](/docs/with/)。
 

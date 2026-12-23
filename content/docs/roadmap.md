@@ -85,7 +85,7 @@ updated: 2026-12-23
 | 局部变量与参数 | `if v != null:`、`if v == null: return`、`elif`、`else`、`and`/`or`/`not (...)`、`while v != null:` 条件内，`v` 被收窄为非空类型，可用于运算、下标、成员访问与方法调用 |
 | 何时失效 | 对 `v` 赋值或复合赋值后收窄复位；分支汇合时任一分支没有的事实会丢弃；循环退出后按声明类型 |
 | 不能收窄的对象 | 字段（`obj.f`、`self.f`）、下标（`a[i]`）、`const` 局部、模块级变量 |
-| 不支持的写法 | `is null` / `is not null` 不是合法语法；三元表达式 `a if cond else b` 不产生收窄。`is T` 为真分支的**类型收窄**自 2026-12-23 模式匹配批次起支持（`if a is Dog: a.speak()`，D-08） |
+| 不支持的写法 | `is null` / `is not null` 不是合法语法；三元表达式 `a if cond else b` 不产生收窄。`is T` 为真分支的**类型收窄**自 2026-12-23 起支持（`if a is Dog: a.speak()`） |
 | 仍会报错 | 未收窄的可空值不能参与算术、取下标或调用方法；`== null`/`!= null` 以外的直接使用会被拒绝 |
 
 ### 模式匹配（v1 边界）
@@ -96,10 +96,10 @@ updated: 2026-12-23
 | 名字陷阱 | 单标识符/类型名/枚举名/常量名永远是 capture；类型测试写 `P()`；没有常量模式（用守卫 `n == LIMIT`）与负数字面量模式 |
 | 穷尽性 | 无守卫的 `_`/capture/`_ as name`（或含这些分支的 OR）兜底；否则只有枚举主体能靠枚举成员覆盖（nullable 枚举还要无守卫的 `null`）；`bool` 的 true/false 不算穷尽，需要 `_`；守卫臂不参与 |
 | 不可达 | 只两条：无守卫不可反驳臂之后全部臂；枚举成员被此前无守卫臂的顶层枚举成员覆盖。重复字面量臂**不**报 |
-| 绑定 | 仅在该臂守卫/臂体可见，可遮蔽外层；同名重复报错；OR 分支须同名同型；绑定只读（赋值报错，D-05）；`_` 不能作 `as`/rest 名 |
+| 绑定 | 仅在该臂守卫/臂体可见，可遮蔽外层；同名重复报错；OR 分支须同名同型；绑定只读（赋值报错）；`_` 不能作 `as`/rest 名 |
 | nullable | 字面量/枚举模式解包一层 `T?`；类模式允许 `T?` 主体（`null` 不命中）；数组/映射不接受可空主体 |
-| 枚举/泛型/类/接口 | 别名值枚举的成员模式在 native v1 拒绝（D-04）；有界类型参数按上界 view 匹配类模式；泛型类不能作类模式头；抽象类可作头；trait 只能在守卫 `is T`；接口只有零字段 `I()`；内建异常类不能作类模式头（用户异常类可以） |
-| 已知差异 | `Interface() as n` 在具体类/`any` 主体上绑定接口类型（D-06）；`print(any)` 持枚举值显示 `<Kind>`（D-09）；`print(any)`/异常类与 `is T` 收窄已对齐 oracle（D-08） |
+| 枚举/泛型/类/接口 | 别名值枚举的成员模式目前被拒绝；有界类型参数按上界 view 匹配类模式；泛型类不能作类模式头；抽象类可作头；trait 只能在守卫 `is T`；接口只有零字段 `I()`；内建异常类不能作类模式头（用户异常类可以） |
+| 已知差异 | `Interface() as n` 在具体类/`any` 主体上绑定接口类型；`print(any)` 持枚举值显示 `<Kind>` |
 | 非目标 | `match` 表达式、位置类模式、常量/范围/类型测试模式、非字符串字典键、泛型枚举、单行臂体（`with`×match 已由 with 批次支持） |
 
 ### 上下文管理 `with`（v1 边界）
@@ -112,7 +112,7 @@ updated: 2026-12-23
 | 别名 | 类型 = `_enter` 返回类型；作用域限 suite；可遮蔽外层；只读（赋值/`+=`/`out` 实参报 `AssignToConst`）；`as _` → `ReservedName`；同语句重名 → `DuplicateDeclaration`；后续条目表达式看不到前面别名 |
 | 异常与控制流 | 异常路径 `_exit(error)` 返回 true 抑制（任一 true 即抑制，其余 exit 仍执行并收到同一异常）；`_exit` 抛异常替换当前异常并复位抑制；进入失败：失败条目自身不 exit、已进入前缀逆序 exit(该异常)；正常/`return`/`break`/`continue` 的 `_exit(null)` 返回值无效；`return` 表达式先求值 |
 | 流 | 正常出口 = 代码块正常出口；块内给外层局部的赋值 DA 流出；块内新收窄不流出；可落空的非 void 函数 → `MissingReturn` |
-| 已知差异 / 非目标 | **D-01**：`any` 动态管理器 Sema 拒绝（oracle 支持运行期按名查协议）；**D-02**：别名赋值/`+=`/`out` 实参 Sema 拒绝（oracle 为 check 过/run lower 崩）；非目标：async/await 上下文管理器、生成器/协程 with、任意动态协议发现；D-03/D-04 为 oracle 跨模块 quirk 仅 info |
+| 已知差异 / 非目标 | `any` 动态管理器在语义分析阶段被拒绝；别名赋值/`+=`/`out` 实参被拒绝；非目标：async/await 上下文管理器、生成器/协程 with、任意动态协议 |
 | 运行期 | 唯一追加 append-only opcode `JO_GET_PENDING=0x4A`（读当前帧最内层挂起异常或 `JV_NULL`，1 步、无分配、只读；已实现并有 ctest，本批 emitter 不发射）；每层 with 2 个表项 `[通配 EXCEPT(JV_NULL), FINALLY]`（内层先）；同一条 with 各层共享 `exc/sup/ret` 临时槽；with 程序新增恰 1 个 `JV_NULL` 池常量；`.jbc` 格式/版本不变，旧正例 `.jbc` 逐字节不变 |
 
 ### 类
@@ -134,11 +134,11 @@ updated: 2026-12-23
 | 类型实参 | **必须显式写出，不做推断**；`id(5)`、`Box.new()`、省略或多余的实参报 `TypeArgumentCount`；泛型类/接口名必须写足实参 |
 | 上界 | 每个类型参数至多一个上界（类/接口/抽象类/容器/标量/枚举/异常类）；无多上界、变型、默认类型实参、高阶泛型、`Object` 根类型 |
 | 不允许的用法 | 类型参数不能作 `is`/`as` 目标或值（`T.new()` 报 `InvalidTypeParamUse`）；`main`/`_init`/接口方法不能有自有类型参数；静态成员不能使用类级类型参数 |
-| 泛型异常类 | native v1 的异常类仍是 message-only 规范形状；泛型/抽象/`uses`/`implements` 的异常类组合报 `UnsupportedExceptionClass`（oracle 支持，契约 D-01） |
-| trait 形态 | 仅块式 `trait Name:`（文件级 trait 不在 v1）；trait 不可有类型参数、`extends`、`_init`、抽象方法、`enum` 成员（trait enum 为 D-03）；`uses` 每条一个 trait |
-| trait 冲突 | 自身兼容成员优先；两个 trait 同名/与自身不兼容/与基类不兼容报 `TraitMemberConflict`；trait 字段被基类同型字段遮蔽是 warning（`TraitMemberShadowedByBase`）；同名 `const` 异值按契约报 `TraitMemberConflict`（oracle 接受，D-15）；trait 所在模块未被 import 时该异值检查有已知低风险退化（E-04） |
+| 泛型异常类 | 当前的异常类仍是 message-only 规范形状；泛型/抽象/`uses`/`implements` 的异常类组合报 `UnsupportedExceptionClass` |
+| trait 形态 | 仅块式 `trait Name:`；trait 不可有类型参数、`extends`、`_init`、抽象方法、`enum` 成员；`uses` 每条一个 trait |
+| trait 冲突 | 自身兼容成员优先；两个 trait 同名/与自身不兼容/与基类不兼容报 `TraitMemberConflict`；trait 字段被基类同型字段遮蔽是 warning（`TraitMemberShadowedByBase`）；同名 `const` 异值按契约报 `TraitMemberConflict`；trait 所在模块未被 import 时该异值检查有已知低风险退化 |
 | trait 视图 | trait 方法体里的 `self` 只暴露 trait 成员；访问使用类特有成员被拒；trait 内不能用 `super`；`is TraitName` 只看实际类/基类链直接 `uses`（不传递） |
-| interface 边界 | 无默认方法体、无 `static`/`const`/`enum`/`signal`/`async`/注解成员；接口方法不能有自有类型参数；属性要求名不能以 `_` 开头；接口不可 `.new`；接口值相等不设门禁（D-05） |
+| interface 边界 | 无默认方法体、无 `static`/`const`/`enum`/`signal`/`async`/注解成员；接口方法不能有自有类型参数；属性要求名不能以 `_` 开头；接口不可 `.new`；接口值相等不设门禁 |
 | 擦除与字节码 | `Box[int]`/`Box[String]` 同一运行期类；`is`/`as` 只查原始类（目标带实参时源须为 `any`，否则 `InvalidTypeTest`）；泛型/抽象批次无新 opcode、Host builtin 或 `.jbc` 格式（当前最大 opcode 为模式匹配批次追加的 `JO_IS_TAG=0x49`；之前是 `JO_TUPLE_FROM_ARRAY=0x48`） |
 | 非目标 | 闭包/`Callable`、`async`/`await`/`signal`、注解/AI、包管理/LSP（默认参数、关键字实参、varargs、`out` 与实参展开已由[调用语法增强](/docs/call-syntax/)批次支持；`match`/`case` 已由[模式匹配](/docs/match-case/)批次支持；`with` 已由[上下文管理 with](/docs/with/)批次支持） |
 
@@ -149,9 +149,9 @@ updated: 2026-12-23
 |---|---|
 | 默认表达式 | 仅限默认常量表达式：字面量、模块/导入 `const`、枚举成员、常量一元/二元运算、Tuple/Array/Dictionary/Set 字面量；不能调用函数、引用变量/前序参数/`self`，不能写条件表达式 |
 | 默认存在性与重写 | 具体覆写须参数名/默认存在性一致；抽象覆写可不同；接口满足忽略名字/默认存在性；trait 兼容要求一致；接口调用用接口声明的名字/默认；具体虚调用取运行时目标的默认 |
-| `any` 动态调用 | 只支持纯位置调用：关键字/spread/out 在编译期拒绝；默认省略/varargs 形态不支持（D-05） |
-| 不支持 | `import lib` 模块别名常量作默认（D-06）；类 `const` 作默认与枚举成员作 `int` 默认在 Sema 拒绝（D-03/D-04）；接口属性作 `out` 目标（D-11）；`*`/`**` 仅限调用实参位置 |
-| `out` | 实参必须可写左值且类型精确相同；被调每条正常返回路径须赋值；按参数声明顺序写回、callee 异常不写回；写回越界等故障走 native 运行期错误通道（D-07）；builtin/动态调用不支持 |
+| `any` 动态调用 | 只支持纯位置调用：关键字/spread/out 在编译期拒绝；默认省略/varargs 形态不支持 |
+| 不支持 | `import lib` 模块别名常量作默认；类 `const` 作默认与枚举成员作 `int` 默认在 Sema 拒绝；接口属性作 `out` 目标；`*`/`**` 仅限调用实参位置 |
+| `out` | 实参必须可写左值且类型精确相同；被调每条正常返回路径须赋值；按参数声明顺序写回、callee 异常不写回；写回越界等故障走 native 运行期错误通道；builtin/动态调用不支持 |
 | spread 运行期错误 | 未知键/重复键/多值/缺参/多余位置实参抛可捕获 `TypeError`；`*args` 动态长度物化使用新 opcode `JO_TUPLE_FROM_ARRAY=0x48`；旧正例 `.jbc` 字节不变 |
 | 其他 | `for` 遍历 Tuple 仍不支持；`await`×`out`、`Callable`/动态调用扩展等仍为非目标 |
 

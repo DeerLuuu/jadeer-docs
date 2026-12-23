@@ -134,7 +134,18 @@ try {
     { fixture: "batch1_t4_assert_pos.jde" },
     // 异常处理批次
     { fixture: "exc_t3_finally_matrix_pos.jde" },
-    { fixture: "exc_t3_raise_assert_pos.jde" }
+    { fixture: "exc_t3_raise_assert_pos.jde" },
+    // 泛型 / abstract / trait / interface
+    { fixture: "oop_interface_basic.jde" },
+    { fixture: "oop_trait_basic.jde" },
+    // 调用语法增强
+    { fixture: "call_t2_default_pos.jde" },
+    { fixture: "call_t2_out_pos.jde" },
+    { fixture: "call_t2_spread_pos.jde" },
+    // 模式匹配
+    { fixture: "match_t2_basic_pos.jde" },
+    // with 上下文管理
+    { fixture: "with_t2_protocol_pos.jde" }
   ];
 
   for (const testCase of cases) {

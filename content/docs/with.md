@@ -6,7 +6,7 @@ order: 10
 updated: 2026-12-23
 ---
 
-从 2026-12-23 的「`with` 语句与资源清理」批次起，native 自举编译器支持 `with` 的 v1 子集（`_enter` / `_exit` 协议、多管理器逆序退出、异常抑制与替换、进入失败清理、`return`/`break`/`continue` 清理）。完整规则、诊断模板、偏差 D-01..D-04 与验证记录见 [JADEER_WITH_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_WITH_CONTRACT.md)。`with` 与 [模式匹配](/docs/match-case/) 现在可以自由组合。
+`with` 让一个对象在代码块开始时“进入”、结束时自动“退出”，常用来成对获取与释放资源。它通过 `_enter` / `_exit` 两个方法协议工作，支持多个管理器、异常抑制与替换，以及在 `return` / `break` / `continue` 离开时清理。`with` 可以与[模式匹配](/docs/match-case/)、异常处理等特性自由组合。
 
 ## 基本写法
 
@@ -116,7 +116,7 @@ after
 - 不支持尾逗号、逗号后换行拆分条目、别名上的类型标注、`with ... else`。
 - `with (a, b):` 的 `(a, b)` 是 Tuple 表达式，不是管理器列表；要写逗号列表请直接写 `with a as x, b as y:`。
 - 别名不能是 `_`（保留名）；同一条 `with` 的两个条目不能同名；别名不能赋值 / 复合赋值 / 作为 `out` 实参。
-- **`any` 类型的动态管理器被拒绝**（D-01，oracle 支持动态按名查 `_enter` / `_exit`，native v1 不支持）；先用 `if a is C:` 或其它方式收窄到具体类。
+- **`any` 类型的管理器被拒绝**：编译器需要在编译期知道 `_enter` / `_exit` 的签名。先用 `if a is C:` 或其他方式收窄到具体类。
 - 这些是 `with` 独有的诊断码：`InvalidContextManager`、`InvalidEnterHook`、`InvalidExitHook`（其余复用 `ReservedName`、`DuplicateDeclaration`、`TypeMismatch`、`UndefinedName`、`MissingReturn` 等既有码）。
 
 ## 与其它特性一起用
@@ -131,5 +131,4 @@ after
 - [模式匹配 match / case](/docs/match-case/)
 - [异常处理](/docs/exceptions/)——异常层级与 `try/except/finally`
 - [类与继承](/docs/classes/)——`_init`、方法与 `super`
-- [JADEER_WITH_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_WITH_CONTRACT.md)——完整语法、协议、运行期语义、诊断与探针
-- [with 批次集成报告](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_WITH_INTEGRATION_REPORT_2026-12-23.md)——验收数字与固定点
+- [泛型与抽象类型](/docs/generics-abstractions/)——抽象类、泛型类与 trait 都可以作管理器

@@ -138,4 +138,4 @@ func main() -> void:
 
 ## 泛型 / 抽象类型批次的 fixtures（2026-12-22）
 
-除旧 fixtures 外，`compiler/fixtures/` 还包含本批新增的回归用例：`gen_t2_*`（泛型前端，45 个顶层 `.jde` + `gen_t2_project`）、`gen_t3_*`（泛型 emitter/runtime，9 个顶层 `.jde` + `gen_t3_project`）、`oop_*`（abstract/trait/interface，46 个顶层 `.jde` + `oop_project_iface`/`oop_project_trait`）及 runner/README；可重放的 oracle 探针语料在 `docs/probes/generics_abstract/`（277 条）。运行方式见 [泛型与抽象类型](/docs/generics-abstractions/) 与 [自举编译器](/docs/selfhost-compiler/#回归测试)。
+除旧 fixtures 外，`compiler/fixtures/` 还包含各批次的回归用例：`gen_t2_*`、`gen_t3_*`、`oop_*`（泛型与抽象类型）、`call_*`（调用语法）、`match_*`（模式匹配）、`with_*`（上下文管理）、`exc_*`（异常处理）、`batch1_*`（收窄、静态成员、`super`、转换与内建）。每个批次目录下都有对应的 README 与 runner 脚本。

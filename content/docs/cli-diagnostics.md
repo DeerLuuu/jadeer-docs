@@ -454,7 +454,7 @@ func sign(n: int) -> String:
 
 `MatchNotExhaustive`（match 不穷尽）、`UnreachableMatchArm`（不可达臂）、`PatternTypeMismatch`（模式/子模式与静态类型不符，含字面量、枚举成员、数组/Tuple、映射键、类/接口头、void 主体等固定文案）、`PatternBindingMismatch`（OR 分支绑定不同名/型）、`DuplicatePatternBinding`（同臂重复绑定）、`GuardMustBeBool`（守卫不是非可空 bool）、`InvalidClassPatternType`（类模式头非法）、`InvalidClassPatternField`（字段不是实例字段）。
 
-复用既有码（L2）：`UndefinedName`（未解析枚举名或绑定越界）、`UnknownMember`（未知枚举成员/静态字段路径）、`UnknownType`（未知类模式头）、`ReservedName`（`_` 作 `as`/rest 名）、`TypeArgumentCount`（泛型类模式头未带实参）、`InvalidOperator`、`MissingReturn`、`UnassignedLocal`、`BreakOutsideLoop`。L1 诊断的 code/message/span 与 oracle 实测对齐（含多行臂 span 的 caret 投影）；完整模板与 L1/L2/L3 分级见契约 §7。探针语料 `docs/probes/match_case/`（270 条；`match` 260 / `reject_ok` 2 / `info` 8）。
+其余情况复用既有的诊断码：`UndefinedName`（未解析的枚举名或绑定越界）、`UnknownMember`（未知的枚举成员或静态字段）、`UnknownType`（未知的类模式头）、`ReservedName`（`_` 作 `as` 名或 rest 名）、`TypeArgumentCount`（泛型类模式头未带实参）、`InvalidOperator`、`MissingReturn`、`UnassignedLocal`、`BreakOutsideLoop`。
 
 ## 泛型与抽象类型诊断（2026-12-22 批次）
 
@@ -464,8 +464,16 @@ func sign(n: int) -> String:
 - 抽象/trait/interface：`InstantiateAbstractClass`、`UnimplementedAbstractMethod`、`AbstractMethodNotAllowed`、`InvalidAbstractMethod`、`TraitMemberConflict`、`TraitUseCycle`、`DuplicateTraitUse`、`UnknownTrait`、`InvalidTraitUse`、`InterfaceNotSatisfied`、`InterfaceImplementationMismatch`、`InvalidExplicitInterfaceImplementation`、`InstantiateInterface`、`DuplicateInterface`、`InterfaceMemberConflict`、`InvalidInterfaceParent`、`InvalidImplementedType`、`InvalidInterfaceMember`；
 - 唯一新增 warning 码 `TraitMemberShadowedByBase`（可选；不会让 `ok` 变 false）。
 
-L1 诊断的 `code`/`message`/`span` 与 oracle 实测对齐；完整 26 码模板表、L1/L2/L3 分级与探针 id 见 [泛型与抽象类型](/docs/generics-abstractions/) 及仓库 `docs/JADEER_GENERICS_ABSTRACT_CONTRACT.md`、`docs/probes/generics_abstract/`（277 条）。
+每个诊断码的含义见[泛型与抽象类型](/docs/generics-abstractions/#常见诊断速查)与[模式匹配](/docs/match-case/#诊断)。要确认某段代码会产生哪个诊断，直接运行 `jadeer check <文件> --json`，然后查看 `diagnostics[].code`。
 
 ## with 上下文管理批次（2026-12-23）
 
-with 批次不改变统一 `jadeer` 的 `build`/`run`/`check` 用法、退出码与 `schemaVersion 1` 诊断文档格式。新增 3 个 `phase="sema"` 诊断码：`InvalidContextManager`、`InvalidEnterHook`、`InvalidExitHook`（`check --json` 的 `diagnostics[].code`；message/span 见 [JADEER_WITH_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_WITH_CONTRACT.md) §7）。复用既有码如 `ReservedName`、`DuplicateDeclaration`、`TypeMismatch`、`UndefinedName`、`MissingReturn`；`any` 管理器与 with 别名赋值/`+=`/`out` 实参是登记在契约里的 v1 收窄（`reject_ok`：`InvalidContextManager` / `AssignToConst`）。oracle 探针语料 229 条（`docs/probes/with/`）。
+`with` 不改变统一 `jadeer` 的 `build` / `run` / `check` 用法、退出码与 `schemaVersion 1` 诊断文档格式。它新增 3 个 `phase="sema"` 的诊断码，出现在 `check --json` 的 `diagnostics[].code` 中：
+
+| 诊断码 | 触发条件 |
+|---|---|
+| `InvalidContextManager` | 管理器表达式的静态类型不是带 `_enter` / `_exit` 的用户类（如标量、容器、接口、未收窄的可空值、`any`） |
+| `InvalidEnterHook` | `_enter` 不是零显式参数的实例方法 |
+| `InvalidExitHook` | `_exit` 不是恰好接受一个 `BaseException?` 参数、返回 `bool` 的实例方法 |
+
+其余情况复用既有诊断码：`ReservedName`（别名叫 `_`）、`DuplicateDeclaration`（同名别名）、`TypeMismatch`、`UndefinedName`、`MissingReturn`；给 `with` 的别名赋值、做 `+=` 或把它作为 `out` 实参，会报 `AssignToConst`。规则详见[上下文管理 with](/docs/with/)。

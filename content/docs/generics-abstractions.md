@@ -6,7 +6,7 @@ order: 7
 updated: 2026-12-22
 ---
 
-从 2026-12-22 的「泛型与抽象类型」批次起，native 自举编译器（发布固定点 `stage1.jbc`）支持**用户泛型**与 **abstract / trait / interface / implements / uses** 的 v1 子集。这一页介绍常用的写法；完整规则、26 个新诊断码与偏差清单见 [JADEER_GENERICS_ABSTRACT_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_GENERICS_ABSTRACT_CONTRACT.md)，可重放的 oracle 探针语料在 `docs/probes/generics_abstract/`（277 条）。
+Jadeer 提供**泛型**（带类型参数的类、函数与方法）与三种抽象机制：不能直接实例化的 **`abstract class`**、按成员复制方式混入的 **`trait`** 与 **`uses`**，以及只声明契约的 **`interface`** 与 **`implements`**。本页介绍常用的写法、规则与当前版本的边界。
 
 ## 泛型类、泛型函数与方法
 
@@ -107,7 +107,7 @@ func main() -> void:
 - trait 是**块式声明** `trait Name:`，只能写在模块顶层；trait 名在项目内全局唯一，`uses TraitName` 与 `is TraitName` 直接按全局 trait 名解析，**不需要 import**，也不能 `from m import TraitName`。
 - 支持 `uses` 组合（trait 用 trait）、传递复制与菱形去重；直接 `uses` 列表重复或成环会报 `DuplicateTraitUse` / `TraitUseCycle`。
 - **类自身声明的兼容成员优先**；两个 trait 提供同名成员、自身声明不兼容、或与基类成员冲突时报 `TraitMemberConflict`。
-- 与基类字段同名同型时，继承字段胜出并产生 warning `TraitMemberShadowedByBase`（oracle CLI 不打印文本；不阻止编译）；trait 方法可以**覆盖**继承的方法，签名须兼容。
+- 与基类字段同名同型时，继承字段胜出并产生 warning `TraitMemberShadowedByBase`（只产生警告，不阻止编译）；trait 方法可以**覆盖**继承的方法，签名须兼容。
 - 复制后的字段/方法归使用类所有：静态字段与 `const` **每个使用类各自一份**（`A.count` 与 `B.count` 互不影响）。
 - trait 方法体里的 `self` 是 **trait 视图**：只能访问 trait 自己（含其 `uses`）的成员，不能访问使用类特有的成员；`self.other()` 在运行期按使用类的实例动态分派，类覆盖同名方法后会命中覆盖（钩子）。
 - trait 内不能使用 `super`，也不能声明 `_init`；trait 名不能当类型、值或 `as` 目标用。
@@ -158,11 +158,11 @@ func main() -> void:
 
 - **泛型类/接口必须写足类型实参**；裸写 `Box` 报 `TypeArgumentCount`。
 - `is`/`as` 的**目标类型不能含类型参数**；要把 `any` 变成泛型实例用 `a as Box[int]`（源 `any`，运行期只检查原始类）。
-- 泛型**异常类**、异常类的 `abstract` / `uses` / `implements` 组合在 native v1 被拒绝（`UnsupportedExceptionClass`）：用户异常类仍保持 message-only 规范形状（见[异常处理](/docs/exceptions/)）。
+- 泛型**异常类**、异常类的 `abstract` / `uses` / `implements` 组合目前被拒绝（`UnsupportedExceptionClass`）：用户异常类仍保持 message-only 规范形状（见[异常处理](/docs/exceptions/)）。
 - 只有**块式** trait；文件级 trait、类级/trait 级 `enum` 成员不在 v1（解析错误）。
 - 接口**没有**默认方法体、`static`/`const`/`enum` 成员；接口方法不能声明自有类型参数。
-- trait 中的同名 `const` 只有类型与值都相同才兼容；异值按契约报 `TraitMemberConflict`（oracle 接受，已在契约 D-15 登记；trait 所在模块未被 import 时该异值检查有已知的低风险退化，见契约 E-04）。
-- 以下仍是**非目标**：闭包/`Callable`、`async`/`await`/`signal`、注解/AI、`Object` 根类型。（默认参数、关键字实参、varargs、`out` 与实参展开已由 2026-12-23 的[调用语法增强](/docs/call-syntax/)批次支持；`match`/`case` 已由[模式匹配](/docs/match-case/)批次支持——有界类型参数可按上界视图匹配类模式，泛型类不能作类模式头；`with` 已由[上下文管理 with](/docs/with/)批次支持——有界类型参数、抽象类类型变量、泛型类实例、trait `uses` 复制来的 `_enter`/`_exit` 都可作管理器；`any` 动态管理器被拒绝，D-01。）
+- trait 中的同名 `const` 只有类型与值都相同才兼容，否则报 `TraitMemberConflict`。
+- 以下仍是**非目标**：闭包与 `Callable`、`async` / `await` / `signal`、注解与 AI 相关能力、`Object` 根类型。（默认参数、关键字实参、可变参数、`out` 与实参展开见[调用语法增强](/docs/call-syntax/)；`match` / `case` 见[模式匹配](/docs/match-case/)；`with` 见[上下文管理](/docs/with/)。）
 - **字节码/运行期**：不新增 opcode、Host builtin 或 `.jbc` 格式字段；复用 class record 既有的 `flags`（abstract/interface）、`traits`/`interfaces` 表、方法表与 `JO_IS_KIND`/`JO_HAS_TRAIT`/`JO_LOAD_METHOD` 等既有指令。接口方法槽与属性访问器由 emitter 合成。旧程序 `.jbc` 字节不变。
 
 ## 常见诊断速查
@@ -186,8 +186,7 @@ func main() -> void:
 
 ## 进一步阅读
 
-- [泛型与抽象类型 v1 契约](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_GENERICS_ABSTRACT_CONTRACT.md)：完整语法/语义、26 个新诊断码、D-01..D-15 偏差与 errata。
-- [泛型与抽象类型批次集成报告](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_GENERICS_ABSTRACT_INTEGRATION_REPORT_2026-12-22.md)：验收数字与固定点。
 - [自举编译器](/docs/selfhost-compiler/)：固定点与回归测试。
 - [类与继承](/docs/classes/)：普通类、`_init`、`super` 与重写。
 - [异常处理](/docs/exceptions/)：用户异常类的 v1 规范形状。
+- [上下文管理 with](/docs/with/)：抽象类、泛型类与 trait 钩子都可以作管理器。

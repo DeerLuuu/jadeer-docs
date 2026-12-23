@@ -1,0 +1,34 @@
+class Box[T]:
+    var items: Array[T] = []
+
+    func put(x: T) -> void:
+        self.items.append(x)
+
+    func first_or(fallback: T) -> T:
+        if len(self.items) > 0:
+            return self.items[0]
+        return fallback
+
+interface Labelled:
+    func label() -> String
+
+class Tagged:
+    implements Labelled
+    var text: String = ""
+
+    func _init(text: String) -> void:
+        self.text = text
+
+    func label() -> String:
+        return "[" + self.text + "]"
+
+func main() -> void:
+    var numbers: Box[int] = Box[int].new()
+    numbers.put(42)
+    print(numbers.first_or(0))
+
+    var words: Box[String] = Box[String].new()
+    print(words.first_or("empty"))
+
+    var tagged: Labelled = Tagged.new("demo")
+    print(tagged.label())

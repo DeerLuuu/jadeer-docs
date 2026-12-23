@@ -42,7 +42,7 @@ func main() -> void:
 
 ### 指令集
 
-虚拟机共有 72 条指令（opcode 0x00–0x47），覆盖以下几类操作：
+虚拟机共有 75 条指令（opcode `0x00`–`0x4A`），覆盖以下几类操作：
 
 | 类别 | 示例指令 |
 |---|---|
@@ -57,7 +57,8 @@ func main() -> void:
 | 通用容器 | `LEN`、`SEQ_CONTAINS`、`VALUE_EQ` |
 | 对象与类 | `NEW_OBJECT`、`GET_FIELD`、`SET_FIELD`、`IS_KIND`、`LOAD_METHOD` |
 | 全局变量 | `GET_GLOBAL`、`SET_GLOBAL` |
-| 异常与任务 | `THROW`、`END_FINALLY`、`CLEAR_PENDING`、`AWAIT`、`YIELD` |
+| 异常与任务 | `THROW`、`END_FINALLY`、`CLEAR_PENDING`、`GET_PENDING`、`AWAIT`、`YIELD` |
+| 调用与匹配 | `CALL_TUPLE`、`TUPLE_FROM_ARRAY`、`IS_TAG` |
 
 可以用 `jadeer-jbc dump` 查看某个函数实际使用的指令。
 
@@ -178,7 +179,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 ### 主测试集
 
-`ctest` 运行 20 个测试程序，全部通过：
+`ctest` 运行 23 个测试程序，全部通过：
 
 | 测试 | 验证内容 |
 |---|---|
@@ -192,6 +193,9 @@ ctest --test-dir build -C Release --output-on-failure
 | `test_vm` | 虚拟机 |
 | `test_exceptions` | 异常 |
 | `test_exceptions_v1` | 语言级 `try` / `except` / `else` / `finally` / `raise` |
+| `test_tuple_from_array` | `*args` 的动态元组物化（`JO_TUPLE_FROM_ARRAY`） |
+| `test_is_tag` | `any` 主体的容器种类测试（`JO_IS_TAG`） |
+| `test_get_pending` | 读取当前帧挂起的异常（`JO_GET_PENDING`） |
 | `test_tasks` | 任务 |
 | `test_suspend` | 挂起与恢复 |
 | `test_platform` | 平台层（文件、输出、时钟） |
@@ -222,7 +226,7 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 
 其他三个目录的用法相同，只需替换路径。
 
-## 泛型、trait 与接口的运行期表示（2026-12-22）
+## 泛型、trait 与接口的运行期表示
 
 泛型/抽象类型批次**没有修改 `runtime-native/src`**，也没有新增 opcode、Host builtin 或 `.jbc` 格式字段（该批最大 opcode 仍 `JO_CLEAR_PENDING=0x47`；其后调用语法增强批次追加了 `JO_TUPLE_FROM_ARRAY=0x48`，见下节）。运行期直接复用既有能力：
 
@@ -231,9 +235,9 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 - **类型擦除**：泛型实例不携带类型实参；`Box[int]` 与 `Box[String]` 共用一个类记录和同一份方法/静态存储；`is`/`as` 只检查原始类。
 - **旧镜像**：旧类记录字段值/方法表/static 表与字节码不变；旧镜像在 VM 上照常运行（旧回归 124/124、72 正例 `.jbc` 逐字节相同）。
 
-详见仓库 `docs/JADEER_GENERICS_ABSTRACT_CONTRACT.md` §6 与 `docs/RUNTIME_NATIVE_VM_LANGUAGE_CONTRACT.md` 的批次后记。
 
-## 调用语法增强的运行期表示（2026-12-23）
+
+## 调用语法增强的运行期表示
 
 调用语法增强批次只追加一个 opcode **`JO_TUPLE_FROM_ARRAY = 0x48`**（append-only：弹 Array、压入同序 Tuple，仅用于 `*args` 的动态长度物化），不新增 Host builtin、不改 `.jbc` 格式版本/记录布局：
 
@@ -243,7 +247,7 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 - **spread**：含 spread 的调用由 emitter 生成专用运行期绑定代码（扁平化位置/关键字 → 绑定/默认 → argv → `JO_CALL_TUPLE`），绑定失败抛可捕获的内置 `TypeError`。
 - **兼容性**：旧镜像 validate 0 且运行一致；旧正例 `.jbc` 逐字节不变。
 
-详见 `docs/JADEER_CALL_SYNTAX_CONTRACT.md` §9 与 `docs/JADEER_CALL_SYNTAX_INTEGRATION_REPORT_2026-12-23.md`。
+
 
 ## 当前边界
 
@@ -256,19 +260,29 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 | 镜像 | 单模块；没有惰性加载、压缩或加密 |
 | 平台 | 主要在 Windows x64 上验证 |
 
+## 近期新增的指令
+
+指令集只追加、不修改已有的编号，因此旧镜像仍然有效。`0x47` 之后新增的四条：
+
+| opcode | 编号 | 栈效果 | 用途 |
+|---|---|---|---|
+| `JO_CLEAR_PENDING` | `0x47` | — | 清除当前帧挂起的 finally 激活 |
+| `JO_TUPLE_FROM_ARRAY` | `0x48` | `[Array] → [Tuple]` | 把数组转成同序元组，用于 `*args` 的动态长度物化 |
+| `JO_IS_TAG` | `0x49` | `[v] → [bool]` | 判断 `any` 值是不是某种容器：operand `0` = Array、`1` = Tuple、`2` = Dictionary |
+| `JO_GET_PENDING` | `0x4A` | `[] → [v]` | 取出当前帧最内层挂起的异常；没有则为 `null` |
+
+几点说明：
+
+- `JO_IS_TAG` 对任何值都不会报错；operand 大于 2 的镜像会在校验阶段被拒绝。
+- `JO_GET_PENDING` 已经完整实现并有测试覆盖，但编译器目前**不发射**它。`with` 语句用通配的 `EXCEPT` + `FINALLY` 表项实现：每个管理器两层，主体异常被捕获后交给 `_exit(error)`；`_exit` 抛出的新异常由更外层再捕获，从而替换当前异常。
+- `match` 大量复用已有指令，例如 `JO_LEN`、`JO_ARRAY_GET`、`JO_DICT_CONTAINS`、`JO_GET_FIELD`。字面量比较用的是 `JO_EQ` 而不是 `JO_VALUE_EQ`，因为前者按值的标签严格比较（`1` 不匹配 `1.0`）。
+
+:::note 固定点随之增长
+每加入一批语言特性，编译器镜像都会变大。当前固定点为 **1,235,294 字节**，SHA-256 `52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9`。历史数值见[自举编译器](/docs/selfhost-compiler/)。
+:::
+
 ## 延伸阅读
 
 - [自举编译器](/docs/selfhost-compiler/)：编译器如何把自己编译成 `.jbc`。
 - [工具与诊断](/docs/cli-diagnostics/)：统一 `jadeer`、`jadeer-vm` 与 `jadeer-jbc` 的完整参考。
 
-## 模式匹配批次（2026-12-23）
-
-模式匹配 v1 只追加一个 opcode **`JO_IS_TAG = 0x49`**（append-only）：`[v] → [bool]`，operand `0 = Array`、`1 = Tuple`、`2 = Dictionary`（用于 `any` 主体的容器种类测试；对任何值都不报错，`operand > 2` 被 validate 拒绝）。其余匹配全部复用既有 opcode：`JO_EQ`（tag 严格；**不用**会做数值跨类型相等的 `JO_VALUE_EQ`）、`JO_IS_KIND`、`JO_LEN`、`JO_ARRAY_GET`/`JO_TUPLE_GET`、`JO_DICT_CONTAINS`/`JO_DICT_GET`/`JO_DICT_KEYS`、`JO_GET_FIELD`、`JO_NEW_ARRAY`/`JO_NEW_DICT` 等。`.jbc` 格式/版本/记录布局不变，旧镜像 validate 0、旧正例 `.jbc` 字节不变。`JO_IS_KIND` 对 throwable 只在目标是异常类时命中；`print.render` 扩展了异常值（`Class: message` / `Class`）与实例（`<ClassName>`）的渲染，`print` 静态门禁允许 `any` 与异常类。详见 [JADEER_MATCH_CASE_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_MATCH_CASE_CONTRACT.md) §6。
-
-## with 上下文管理批次（2026-12-23）
-
-with 批次追加唯一 opcode **`JO_GET_PENDING = 0x4A`**（append-only、无操作数、operand 必须 0）：`[] → [v]`，`v` 是当前帧最内层挂起异常对象（激活 `kind == EXCEPTION`）否则 `JV_NULL`；只读（不清挂起）、不分配、不抛语言异常、恰 1 步。`vm.c` 校验/执行、`bc_format.c`、`jbc_tool.c` 名称与助记符、ctest `test_get_pending` 已同步；0x4B 成为第一个保留 opcode。`.jbc` 格式/版本/记录布局不变，旧镜像 validate 0、旧正例 `.jbc` 逐字节不变。
-
-**本批 emitter 不发射 `JO_GET_PENDING`**（该 opcode 仍完整实现并有原生测试；含 0x4A 的补丁镜像经验证可被 validate/dump/info/VM 接受）。实际 with 发射：按条目嵌套展开，同一条 with 的所有层共享 `exc/sup/ret` 临时槽；每层恰 2 个异常表项 `[通配 EXCEPT(JV_NULL), FINALLY]`（同区段、内层先 append、`handler == region end`）；主体异常由通配 EXCEPT 捕获并把异常对象压栈交给 `_exit(error)`；`_exit` 抛异常由外层 with 的通配 EXCEPT 再捕获（替换当前异常并复位抑制）；`return` 由 FINALLY 表项续扫；`break`/`continue` 复用既有 finally 帧/action dispatch；with 路径不使用 `JO_CLEAR_PENDING`。with 程序新增恰 1 个 `JV_NULL` 池常量（tag 0x00，仅含 with 程序创建、程序级去重）作通配 EXCEPT 的 `cls_const`。
-
-固定点：**1,235,294 B / `52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9`**（旧种子 1,206,895 B / `4fdd979a…ca8a`）；oracle 探针 229/229；native 对拍 with 214/214 + reject_ok 4/4；`ctest` 23/23。详见 [JADEER_WITH_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_WITH_CONTRACT.md) 与 [JADEER_WITH_INTEGRATION_REPORT_2026-12-23.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_WITH_INTEGRATION_REPORT_2026-12-23.md)。

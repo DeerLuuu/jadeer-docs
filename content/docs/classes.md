@@ -281,7 +281,7 @@ func main() -> void:
         print("body", v)
 ```
 
-协议查找沿继承链进行、运行时按实际类虚分派；trait `uses` 复制来的成员也可作钩子（显式接口实现 `func I._enter` 不算）。多管理器、异常抑制/替换、进入失败清理与 `return`/`break`/`continue` 的完整规则见[上下文管理 with](/docs/with/)；`any` 动态管理器在 native v1 被拒绝。
+协议查找沿继承链进行、运行时按实际类虚分派；trait `uses` 复制来的成员也可作钩子（显式接口实现 `func I._enter` 不算）。多管理器、异常抑制/替换、进入失败清理与 `return`/`break`/`continue` 的完整规则见[上下文管理 with](/docs/with/)；`any` 动态管理器目前被拒绝。
 
 ## 类的限制
 

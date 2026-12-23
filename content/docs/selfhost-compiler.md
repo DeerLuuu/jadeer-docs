@@ -181,11 +181,11 @@ var checksum: int = fnv1a64(image)           # 一次计算校验和
 | 批次 1（2026-12-22） | `batch1_t2_*`、`batch1_t3_*`、`batch1_t4_*`（含项目模式目录 `batch1_t*_project*`） | 43 个顶层文件 | 正例/负例/运行期失败；期望见 `compiler/fixtures/batch1_t*_README.md` |
 | 项目模式 | `containers_project`、`batch1_t2_project`、`batch1_t2_project_neg`、`batch1_t3_project`、`batch1_t4_project`、`exc_t2_project`、`exc_t2_project_same_name`、`exc_t3_project`、`exc_t3_project_uncaught`、`gen_t2_project`、`gen_t3_project`、`oop_project_iface`、`oop_project_trait` | 13 个目录 | `jadeer build/check/run --sema-root <dir>` |
 | 异常处理批次（2026-12-22） | `exc_t2_*`（前端 26 项：正例/负例/诊断/流分析）、`exc_t3_*`（运行期 6 项 + 2 个项目目录）、`exc_t10_*`（finally 体内嵌套 try 2 项） | 31 个顶层 `.jde` 文件 + 4 个项目目录 | 正例/负例/运行期输出/未捕获输出/退出码；期望见 `compiler/fixtures/exc_t*_README.md`；runner：`exc_t2_run_frontend_tests.py`、`exc_t3_run_runtime_tests.py` |
-| 泛型前端（2026-12-22） | `gen_t2_*`（正例矩阵/上界视图/擦除运行期/旧下标/遮蔽/负例） | 45 个顶层 `.jde` + `gen_t2_project` | runner `gen_t2_run_tests.py`：46 checks 全过；多处与 oracle 实测对拍（`docs/probes/generics_abstract/`，277 条） |
-| 泛型 emitter / runtime（2026-12-22） | `gen_t3_*`（擦除身份/泛型方法 print/运行期相等/print/负例） | 9 个顶层 `.jde` + `gen_t3_project` | runner `gen_t3_run_tests.py`：42 checks 全过（validate/两次 dump 确定/oracle 对拍/旧种子回归） |
-| abstract / trait / interface（2026-12-22） | `oop_*`（abstract/trait/interface/泛型组合/项目/负例） | 46 个顶层 `.jde` + `oop_project_iface`、`oop_project_trait` | runner `oop_run_tests.py`：192 checks 全过（含 `--oracle` 复核；`reject_ok` 的 D-01/D-02/D-03/D-15 形态见 `oop_README.md`） |
+| 泛型前端 | `gen_t2_*`（正例矩阵/上界视图/擦除运行期/旧下标/遮蔽/负例） | 45 个顶层 `.jde` + `gen_t2_project` | runner `gen_t2_run_tests.py`：46 checks 全过 |
+| 泛型 emitter / runtime（2026-12-22） | `gen_t3_*`（擦除身份/泛型方法 print/运行期相等/print/负例） | 9 个顶层 `.jde` + `gen_t3_project` | runner `gen_t3_run_tests.py`：42 checks 全过（validate 通过、两次 dump 一致、旧种子回归不变） |
+| abstract / trait / interface（2026-12-22） | `oop_*`（abstract/trait/interface/泛型组合/项目/负例） | 46 个顶层 `.jde` + `oop_project_iface`、`oop_project_trait` | runner `oop_run_tests.py`：192 checks 全过 |
 
-旧正例覆盖了语言的各个方面：类与继承、枚举、运算符、字符串、浮点数、模块导入、容器；批次 1 新增 fixtures 覆盖 nullable 收窄、super、static/const、MissingReturn/确定赋值、print(float/容器)、转换、数学与 assert；异常处理批次新增 fixtures 覆盖 try/except/else/finally、raise/raise from/裸重抛、19 个内置异常类与用户异常类、finally 全控制流与覆盖、跨函数/方法/构造器/模块/跨模块、未捕获输出与退出码；**泛型与抽象类型批次**新增 fixtures 覆盖泛型类/函数/方法、上界/上界视图、显式类型实参（不推断）、泛型继承/重写/super、类型擦除、abstract class/抽象方法、块式 trait+uses 复制/冲突/静态/const、interface/implements/显式实现/满足性/动态分派/属性读写、跨模块项目；反例检查编译器能否正确拒绝错误的程序（含 L1 诊断 code/message/span 对齐的探针语料 `docs/probes/exceptions/` 218 条与 `docs/probes/generics_abstract/` 277 条 oracle 实测）。
+旧正例覆盖了语言的各个方面：类与继承、枚举、运算符、字符串、浮点数、模块导入、容器。此后各批次新增的 fixtures 分别覆盖：可空收窄、`super`、静态成员与类常量、缺失返回值与确定赋值、`print` 浮点与容器、类型转换、数学函数与 `assert`；异常处理；泛型与抽象类型；调用语法；模式匹配；`with`。反例则检查编译器能否正确拒绝错误的程序。
 
 可以用下面的方式运行一个用例：
 
