@@ -1,7 +1,7 @@
 ---
 title: 文档总览
 navTitle: 文档总览
-description: 从哪里开始阅读 Jadeer 文档。
+description: 从哪里开始阅读 Jadeer 文档，以及六篇项目驱动教程的入口。
 section: 入门
 order: 0
 updated: 2026-12-25
@@ -14,24 +14,47 @@ updated: 2026-12-25
 | 你想要…… | 从这里开始 |
 |---|---|
 | 尽快跑起第一个程序 | [快速开始](/docs/getting-started/) |
-| 只拿三个文件开始、用 `jadeer new` / `init` 创建项目 | [项目命令 new / init](/docs/project-commands/) |
+| 跟着六篇教程从零做到多文件项目 | [教程 1：词频统计](/docs/tutorial-wordcount/)（[系列说明](#教程系列从入门到完整项目)） |
+| 用 `jadeer new` / `init` 创建项目 | [项目命令 new / init](/docs/project-commands/) |
+| 了解语言全貌 | [语言概览](/docs/language-overview/) |
 | 学习语言的语法 | [基础语法](/docs/syntax-basics/) |
-| 了解有哪些类型与容器 | [类型与容器](/docs/types-collections/) |
+| 学函数与可空安全 | [函数与可空安全](/docs/functions-null-safety/) |
+| 了解类型与容器 | [类型与容器](/docs/types-collections/) |
+| 学异常处理 | [异常处理](/docs/exceptions/) |
+| 学类与继承 | [类与继承](/docs/classes/) |
 | 学泛型、抽象类、trait 与接口 | [泛型与抽象类型](/docs/generics-abstractions/) |
-| 学默认参数、关键字实参、varargs、out 与实参展开 | [调用语法增强](/docs/call-syntax/) |
+| 学默认参数、关键字实参、varargs、out 与实参展开 | [调用语法](/docs/call-syntax/) |
 | 用模式给值分类：match / case、守卫、穷尽性 | [模式匹配 match / case](/docs/match-case/) |
-| 学 `with` 语句与资源清理 | [上下文管理 with](/docs/with/) |
+| 学 `with` 与资源清理 | [上下文管理 with](/docs/with/) |
 | 学函数值、lambda 与闭包 | [函数值、lambda 与闭包](/docs/closures/) |
 | 学 signal 声明、连接与同步发射 | [signal 信号（同步 v1）](/docs/signal/) |
+| 查标准库函数 | [标准库](/docs/stdlib/) |
 | 知道某个功能能不能用 | [路线图与限制](/docs/roadmap/) |
-| 理解编译器是怎么工作的 | [编译器内部](/docs/runtime/) |
+| 理解编译器 | [编译器内部](/docs/runtime/) |
 | 查命令行选项 | [工具与诊断](/docs/cli-diagnostics/) |
+
+## 教程系列：从入门到完整项目
+
+六篇教程围绕同一个逐步长大的命令行文本分析工具展开：从 `wordcount` 到多文件的 `wordlab`。建议按顺序阅读；每篇开头列出前置条件和完成后的效果。
+
+1. [教程 1：词频统计](/docs/tutorial-wordcount/)——从 `jadeer new` 和第一个程序开始，读文件、切词，用 `Array` 与 `Dictionary` 统计词频并支持阈值筛选。
+2. [教程 2：类型、容器与可空安全](/docs/tutorial-collections-and-null-safety/)——系统练习标量、运算符、控制流与 `String`/`Array`/`Dictionary`/`Set`/`Tuple`/`Range`，并掌握可空类型和流敏感收窄，做出排序报告。
+3. [教程 3：函数、调用语法与闭包](/docs/tutorial-functions-and-calls/)——学默认参数、关键字实参、`*args`/`**kwargs`、`out` 与实参展开，以及 `Callable`、lambda 与闭包。
+4. [教程 4：类、抽象与异常处理](/docs/tutorial-objects-and-errors/)——学类、继承、枚举、泛型、抽象类、trait/接口、异常处理与 `with`，把报告器对象化。
+5. [教程 5：模式匹配与 signal 信号](/docs/tutorial-match-and-signals/)——学 `match`/`case` 的模式、守卫与穷尽性，以及 `signal` 的声明、连接与同步发射，完成事件驱动的分析器。
+6. [教程 6：多文件项目、标准库与工具链](/docs/tutorial-project-and-tooling/)——学多文件项目与导入、完整工具链、诊断 JSON、退出码与标准库，完成多文件的 `wordlab`。
+
+每篇教程都有可运行的完整程序、运行命令和实际输出。先按[快速开始](/docs/getting-started/)准备好工具链，再从教程 1 开始。
 
 ## 第一个程序
 
 ```jadeer title="hello.jde"
 func main() -> void:
-    print("你好, Jadeer")
+    print("Hello, Jadeer!")
+```
+
+```text
+Hello, Jadeer!
 ```
 
 Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函数开始执行。完整的编译与运行步骤见[快速开始](/docs/getting-started/)。
@@ -40,11 +63,17 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 
 ### 入门
 
-从头开始把 Jadeer 用起来。
+从头开始把 Jadeer 用起来。本页是总览，下面是入门组的其余页面：
 
 - [快速开始](/docs/getting-started/)——只拿三个文件或用源码构建工具链，编译并运行第一个程序
 - [项目结构](/docs/project-structure/)——仓库的布局、最小运行集合，以及多文件项目
-- [完整示例：词频统计](/docs/tutorial-wordcount/)——一个可以运行的小工具
+- 六篇项目驱动教程（按学习顺序）：
+  - [教程 1：词频统计](/docs/tutorial-wordcount/)
+  - [教程 2：类型、容器与可空安全](/docs/tutorial-collections-and-null-safety/)
+  - [教程 3：函数、调用语法与闭包](/docs/tutorial-functions-and-calls/)
+  - [教程 4：类、抽象与异常处理](/docs/tutorial-objects-and-errors/)
+  - [教程 5：模式匹配与 signal 信号](/docs/tutorial-match-and-signals/)
+  - [教程 6：多文件项目、标准库与工具链](/docs/tutorial-project-and-tooling/)
 
 ### 语言指南
 
@@ -52,35 +81,35 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 
 - [语言概览](/docs/language-overview/)——Jadeer 的设计思路与整体样貌
 - [基础语法](/docs/syntax-basics/)——缩进、变量、运算符、控制流、函数
-- [函数与可空安全](/docs/functions-null-safety/)——函数声明，以及用 `T?` 表示"可能没有值"
-- [类型与容器](/docs/types-collections/)——`Array`、`Dictionary`、`Set`、`Tuple`
+- [函数与可空安全](/docs/functions-null-safety/)——函数声明，以及用 `T?` 表示“可能没有值”、流敏感收窄与类型测试
+- [类型与容器](/docs/types-collections/)——`Array`、`Dictionary`、`Set`、`Tuple` 与 `Range`
 - [异常处理](/docs/exceptions/)——`try` / `except` / `else` / `finally`、`raise`、内置与用户异常类
 - [类与继承](/docs/classes/)——字段、构造器、继承与方法覆写
 - [泛型与抽象类型](/docs/generics-abstractions/)——类型参数、abstract、trait 与 interface
-- [调用语法增强](/docs/call-syntax/)——默认参数、关键字实参、varargs、`out` 与实参展开
+- [调用语法](/docs/call-syntax/)——默认参数、关键字实参、varargs、`out` 与实参展开
 - [模式匹配 match / case](/docs/match-case/)——`match`/`case` 语句、模式、守卫、穷尽性与绑定
 - [上下文管理 with](/docs/with/)——`_enter` / `_exit` 协议、多管理器、异常抑制与替换、控制流清理
+- [标准库](/docs/stdlib/)——文件、环境、I/O、时间、文本、数字与字节工具
 - [函数值、lambda 与闭包](/docs/closures/)——`Callable`、方法引用、动态调用、lambda 与捕获
-- [signal 信号（同步 v1）](/docs/signal/)——`signal` 声明、`emit`/`connect`/`disconnect`/`is_connected`、快照与重入、trait/interface/继承/泛型、GC 与非目标
-- [标准库](/docs/stdlib/)——文件、参数、字符串与字节工具
+- [signal 信号（同步 v1）](/docs/signal/)——`signal` 声明、`emit`/`connect`/`disconnect`/`is_connected`、同步发射与组合
 
 ### 工程与参考
 
 适合想深入了解或参与开发的人。
 
-- [项目命令 new / init](/docs/project-commands/)——项目创建契约、三个文件的最小运行集合、内置 Unicode 标量资源（C′）与退出码
 - [工具与诊断](/docs/cli-diagnostics/)——统一 `jadeer` 命令、结构化诊断 JSON、`jadeer-vm`/`jadeer-jbc` 参考，以及常见错误
 - [编译器内部](/docs/runtime/)——跟随一个程序走完编译的六个阶段
 - [原生运行时](/docs/native-runtime/)——垃圾回收、虚拟机与字节码格式
 - [自举编译器](/docs/selfhost-compiler/)——编译器如何编译它自己
+- [项目命令 new / init](/docs/project-commands/)——项目创建规则、三个文件的最小运行集合、Unicode 资源与退出码
 - [路线图与限制](/docs/roadmap/)——完整的能力清单与开发计划
 
 ## 文档约定
 
 - 代码块标注 `jadeer` 的是源码，标注 `text` 的是输出。
-- 示例中的输出都是实际运行的结果。
-- 命令以 PowerShell 给出，并在仓库根目录执行。
-- 位置靠后的页面会假设你读过前面的内容。
+- 示例中的输出都是实际运行的结果；错误示例会给出实际诊断码。
+- 命令以 PowerShell 给出。参考页的示例默认在仓库根目录执行；六篇教程会在各自的练习目录执行，每段命令前会说明当前目录。
+- 每篇教程开头列出前置条件；语言指南页面可以独立查阅，遇到新概念会链接到对应页面。
 
 :::tip 使用搜索
 按 `Ctrl + K` 可以搜索全部文档。

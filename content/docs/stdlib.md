@@ -1,12 +1,14 @@
 ---
 title: 标准库
-description: Jadeer 内置的模块与函数：文件读写、命令行参数、字符串与数值工具、字节运算。
+description: Jadeer 的内置函数与标准库模块：print、转换、数学、assert、len、range，以及 std.fs、std.env、std.io、std.time、std.text、std.num、std.bytes 的签名、边界与示例。
 section: 语言指南
 order: 11
-updated: 2026-12-22
+updated: 2026-12-25
 ---
 
-Jadeer 的标准库很小，只包含已经稳定验证过的功能。它们由运行时直接提供，不需要安装任何东西。
+Jadeer 的标准库由运行时直接提供，不需要安装包或配置依赖。可用的模块有 `std.fs`、`std.env`、`std.io`、`std.time`、`std.text`、`std.num` 与 `std.bytes`；`print`、转换、数学、`assert`、`len` 与 `range` 则是不用导入的内建。
+
+想把这里的内容放进一个完整项目，见[教程 6：多文件项目、标准库与工具链](/docs/tutorial-project-and-tooling/)。
 
 ## 导入
 
@@ -27,8 +29,26 @@ from std.bytes import concat as join_bytes
 ```
 
 :::note 导入的写法
-标准库只支持 `from 模块 import 名称` 这一种写法。`import std.fs` 与 `from std.fs import *` 都无法使用。
+标准库只支持 `from std.<模块> import <名称>` 这一种写法（可带 `as` 别名）。`import std.fs` 会报 `UnsupportedSemanticFeature(StdNamespace)`；`from std.fs import *` 会报 `UnresolvedImportName`；导入模块不存在的名字同样报 `UnresolvedImportName`。
 :::
+
+:::warning 内建与标准库函数只接受位置实参
+函数调用不能使用关键字实参，包括带默认值的 `mkdir(path, recursive=false)`。例如 `read_text(path = "x")` 会报 `UnknownKeywordArgument`。默认值只能通过省略尾部实参或传入位置实参表达。普通用户函数的关键字调用规则见[调用语法](/docs/call-syntax/)。
+:::
+
+## 错误约定
+
+内建函数与标准库在运行期的失败通过宿主异常报告。这类失败**不是**可以用 `raise` 抛出、用 `except` 接住的语言异常：
+
+| 类别 | 典型来源 |
+|---|---|
+| `HostBadArg` | 数值转换解析失败；非法的路径或环境变量名（空、超长、含 NUL、非法 UTF-8、环境名含 `=`） |
+| `HostNotFound` | 文件、父目录不存在；`rename` 的源不存在；`list_dir` 的目标不是目录 |
+| `HostIO` | 权限不足、`mkdir` 目标已存在（非递归时）、删除非空目录、重命名覆盖目录、跨卷重命名等 I/O 失败 |
+| `HostInvalidUtf8` | `read_text`、`read_all`、`read_line` 读到非法 UTF-8，或环境变量值不是合法 UTF-8 |
+| `HostRange` | 字符串放大操作或 stdin 超过 16 MiB、字节数组元素不在 `0..255`、`Array` 的 `pop`/`insert`/`pop_at` 位置越界、字符串下标越界或为负（`str.at`） |
+
+未捕获时输出 `Uncaught Host<类别>: <来源>: <原因>`，进程以**退出码 1**终止；已经进入的 `finally` 仍会执行。`assert(false)` 抛出的 `AssertionError` 是例外：它是普通的可捕获异常，见下文 [assert](#assert)。两类运行期失败的完整对照见[异常处理](/docs/exceptions/#两种运行期失败)。
 
 ## 内置函数
 
@@ -36,7 +56,7 @@ from std.bytes import concat as join_bytes
 
 ### print
 
-输出一个或多个值，之间以空格分隔，末尾换行。
+`print(value, ...)` 输出一个或多个值，之间以一个空格分隔，末尾换行；`print()` 只输出一个空行。
 
 ```jadeer
 print("你好")
@@ -50,7 +70,18 @@ a 1 true
 
 ```
 
-`print` 支持 `int`、`float`、`bool`、`String`、`null`（以及这些类型的可空形式），也支持 `Array`、`Tuple`、`Dictionary`、`Set` 及其任意嵌套。几个例子：
+`print` 支持的值：
+
+- `int`、`float`、`bool`、`String` 及其可空形式（可空值为 `null` 时输出 `null`）。裸 `print(null)` 会报 `NullLiteralNotAllowed`：`null` 要先赋给可空类型变量再打印，例如 `var none: int? = null`。
+- `Array`、`Tuple`、`Dictionary`、`Set` 及任意嵌套。容器里的字符串用单引号并转义 `\`、`'`、换行、回车、制表符；其它字符原样输出。单元素元组写作 `(7,)`，空元组 `()`；空集合输出 `set()`，空字典 `{}`。字典与集合保持插入顺序。
+- `Range`：输出 `range(start, stop)`（步长为 1）或 `range(start, stop, step)`。
+- `any`：按运行期实际值渲染，可以是数值、字符串、容器、`Range`、异常、`Callable` 或普通类实例（输出 `<类名>`）。
+- 异常值：有消息时输出 `类名: 消息`（如 `ValueError: boom`），没有消息时只输出类名。
+- `Callable`：`<function f>`、`<static method C.m>`、`<bound method C.m>`、`<closure main$lambda$0>` 等。
+
+可空的容器、`Range?` 与 `Callable?` 同样支持：值为 `null` 时输出 `null`，否则按对应的非空类型输出。
+
+浮点数按**最短往返**十进制输出：`1.0`、`0.0`、`-0.0`、`inf`、`-inf`、`NaN`。浮点字面量溢出同样得到无穷大，例如 `print(1.0e999)` 输出 `inf`。
 
 ```jadeer
 print(3.14)                    # 3.14
@@ -65,21 +96,29 @@ var none: int? = null
 print(none)                    # null
 ```
 
-- 浮点数按 **最短往返** 十进制输出：`1.0`、`0.0`、`-0.0`、`inf`、`-inf`、`NaN`（`print(1.0e999)` 输出 `inf`）。
-- 容器里的字符串用单引号并转义 `\`、`'`、换行、回车、制表符；其它字符原样输出。元组的单元素写作 `(7,)`，空元组 `()`。
-- 字典与集合保持**插入顺序**；空集合输出 `set()`，空字典 `{}`。
-- 不支持打印的值：enum、类实例、`Task`（`Range` 自 2026-12-24 起打印为 `range(start, stop[, step])`）；`any` 与异常值自模式匹配批次起可打印，`Callable` 自 2026-12-24 闭包批次起可打印（`<function f>` / `<static method C.m>` / `<bound method C.m>` / `<closure main$lambda$N>`）。
-- 可空的 `float?`、容器? 也支持：值为 `null` 时输出 `null`。
+```jadeer
+func double(x: int) -> int:
+    return x * 2
+
+func main() -> void:
+    print(Range(0, 3))             # range(0, 3)
+    print(double)                  # <function double>
+    print(ValueError.new("boom"))  # ValueError: boom
+```
+
+:::note 静态类型为枚举、接口或普通类实例的值不能直接 print
+编译器会以 `EmitError` 拒绝（例如 `print(Color.Red)`、`print(Point.new())`）。把这样的值放进 `any` 后，`print` 会按运行期值渲染；普通类实例输出 `<类名>`。
+:::
 
 ### 转换函数
 
-四个预置转换函数各接受**一个位置实参**：
+四个预置转换函数各接受**恰好一个位置实参**（否则报 `CallArgumentCount`）；实参类型不在下表范围内时报 `CallArgumentType`。
 
 | 调用 | 接受的实参类型 | 结果 |
 |---|---|---|
-| `int(x)` | `int`、`bool`、`float`、`String` | `int`：`bool` → 0/1；`float` 向零截断（`int(2.9) == 2`，NaN/Inf 会运行期失败）；`String` 按十进制整数解析（两端 ASCII 空白、可选正负号，不允许小数/下划线/十六进制） |
-| `float(x)` | `float`、`int`、`bool`、`String` | `float`：最近偶舍入；`String` 支持小数/科学记数法/`inf`/`nan`（大小写不敏感），溢出为 `±Inf` |
-| `bool(x)` | `bool`、`int`、`float`、`String` | `bool`：`int` 非零、`float` 非 `0.0`（NaN 为 true）、`String` 非空为 true |
+| `int(x)` | `int`、`bool`、`float`、`String` | `int`：`bool` → 0/1；`float` 向零截断（`int(2.9) == 2`，NaN/Inf 运行期失败）；`String` 按十进制整数解析 |
+| `float(x)` | `float`、`int`、`bool`、`String` | `float`：`int` 按最近偶舍入；`String` 支持小数、科学记数法、`inf`/`infinity`/`nan`（大小写不敏感）；溢出为 `±Inf` |
+| `bool(x)` | `bool`、`int`、`float`、`String` | `bool`：`int` 非零为 `true`；`float` 非 `0.0` 为 `true`（`NaN` 为 `true`）；`String` 非空为 `true` |
 | `String(x)` | `String`、`int`、`bool`、`float` | `String`：`float` 的文本与 `print(float)` 完全相同 |
 
 ```jadeer
@@ -89,17 +128,28 @@ print(bool(0), bool("x"))                    # false true
 print(String(12), String(1.5))               # 12 1.5
 ```
 
-解析失败（例如 `int("abc")`、`float("1e")`）或 `int(NaN/Inf)` 是**运行期失败**：程序以未捕获的 `HostBadArg` 终止（退出码 1）。这类内建函数的失败不能用 `except ValueError` 接住，详见[异常处理](/docs/exceptions/#两种运行期失败)。`assert(false)` 抛出的 `AssertionError` 则是可捕获的例外。
+- `int(String)`：先去掉两端 ASCII 空白，再接受可选的正负号与一个或多个十进制数字。不允许小数点、下划线或十六进制前缀，空串与只有空白的串会失败。整数没有位数限制，例如 `int("99999999999999999999999999999999")` 保留全部数字。
+- `float(String)`：先去掉两端 ASCII 空白，再接受可选符号、十进制小数（`1.5`、`.5`、`5.` 均可）、`e`/`E` 科学记数法，以及大小写不敏感的 `inf`、`infinity`、`nan`。`float("1e999")` 得到 `inf`，`float("-1e999")` 得到 `-inf`，`float("1e-999")` 得到 `0.0`。
+- `bool(String)` 不解析内容：`bool("false")`、`bool("0")` 都是 `true`，只有 `bool("")` 是 `false`。`bool(float("nan"))` 是 `true`。
+- `String(float)` 不添加多余的数字：`String(-0.0)` 是 `"-0.0"`，`String(float("inf"))` 是 `"inf"`，`String(float("nan"))` 是 `"NaN"`。
+
+解析失败（例如 `int("abc")`、`float("1e")`）或 `int(NaN/Inf)` 是**运行期失败**：stderr 输出 `Uncaught HostBadArg: conv.int: bad-arg`（或 `conv.float: bad-arg`），退出码 1。这类内建函数的失败不能用 `except ValueError` 接住，详见[异常处理](/docs/exceptions/#两种运行期失败)。`assert(false)` 抛出的 `AssertionError` 则是可捕获的例外。
 
 ### 数学函数
 
 | 调用 | 实参 | 结果 |
 |---|---|---|
 | `abs(x)` | 1 个 `int` 或 `float` | 与实参同类型：`abs(-3) == 3`、`abs(-1.5) == 1.5`、`abs(-0.0)` 为 `0.0` |
-| `min(a, b, ...)` | 至少 2 个，且**同为** `int` 或**同为** `float` | 最小值（同类型）；相等时取先出现者；按左折叠比较，不对 NaN 做特判 |
+| `min(a, b, ...)` | 至少 2 个，且**同为** `int` 或**同为** `float` | 最小值（同类型）；相等时取先出现者；按左折叠比较，不对 `NaN` 做特判 |
 | `max(a, b, ...)` | 同上 | 最大值 |
 
-不混合 `int`/`float`，也不接受容器或字符串（静态类型错误）。
+不混合 `int` / `float`，也不接受容器或字符串（静态类型错误）。`abs` 的类型不符时报 `CallArgumentType`；参数个数不对时报 `CallArgumentCount`。例如 `min(1, 2.0)` 会报 `CallArgumentType: min expects arguments of the same type, found float`。
+
+```jadeer
+print(abs(-3), abs(-1.5))                 # 3 1.5
+print(min(2, 1), max(2, 1))               # 1 2
+print(min(1, 1), max(1.5, 2.5))           # 1 2.5
+```
 
 ### assert
 
@@ -108,21 +158,36 @@ assert(cond)             # cond: bool
 assert(cond, msg)        # msg: String
 ```
 
-条件为 `true` 时什么也不做；为 `false` 时立即以**未捕获的 `AssertionError`** 终止（退出码 1）：
+条件为 `true` 时什么也不做；为 `false` 时抛出 `AssertionError`，它可以被 `except AssertionError` 捕获：
+
+```jadeer
+func main() -> void:
+    try:
+        assert(false, "demo failure")
+    except AssertionError as e:
+        print("caught:", e.message)     # caught: assertion failed: demo failure
+```
+
+- 失败文本为 `assertion failed`（无 msg）或 `assertion failed: <msg>`（有 msg）。
+- `msg` 只在条件为假时才求值；条件只求值一次。
+- 条件必须是 `bool`，消息必须是 `String`；否则报 `CallArgumentType`，例如 `assert condition must have type bool, found int`、`assert message must have type String, found int`。
+- `assert(false)` 之后的代码不可达，但断言本身不被当作返回语句：非 `void` 函数末尾只有 `assert` 时仍报 `MissingReturn`。
+
+未捕获的断言按普通异常输出。下面这个两行程序以退出码 1 终止：
+
+```jadeer
+func main() -> void:
+    assert(false, "one is not two")
+```
 
 ```text
 Uncaught AssertionError: assertion failed: one is not two
   at main:2
 ```
 
-- 失败文本为 `assertion failed`（无 msg）或 `assertion failed: <msg>`（有 msg）。
-- `msg` 只在条件为假时才求值（惰性）；条件只求值一次。
-- 条件必须是 `bool`，消息必须是 `String`；否则编译错误（`assert condition must have type bool` 等）。
-- `assert(false)` 之后的代码不可达，但断言本身不被当作返回语句（非 void 函数末尾的 `assert` 不能代替 `return`）。
-
 ### len
 
-返回数组、字典、集合、元组或字符串的长度：
+`len(x)` 返回 `Array`、`Dictionary`、`Set`、`Tuple`、`String` 或 `Range` 的长度（一个 `int`）。字符串的长度是 Unicode 标量数，不是字节数；`Range` 的长度按任意精度计算。
 
 ```jadeer
 print(len([1, 2, 3]))           # 3
@@ -130,62 +195,55 @@ print(len({"a": 1}))            # 1
 print(len({1, 2, 2}))           # 2
 print(len((1, 2, 3)))           # 3
 print(len("你好, Jadeer"))       # 10
+print(len(Range(0, 10, 2)))     # 5
 ```
+
+可空类型、`int`、类实例等其它类型不能作为 `len` 的实参，会报 `CallArgumentType`。
 
 ### range
 
-生成一个从 `start` 到 `stop`（不含）的整数数组，步长为 1：
+`range(stop)` 与 `range(start, stop)` 生成一个从 `start`（默认 `0`）到 `stop`（不含）的整数数组，步长为 1：
 
 ```jadeer
 var xs: Array[int] = range(3)       # [0, 1, 2]
 var ys: Array[int] = range(2, 5)    # [2, 3, 4]
-```
-
-`range` 常与 `for` 搭配使用：
-
-```jadeer
 for i in range(3):
-    print(i)            # 0、1、2
+    print(i)                        # 0、1、2 各占一行
 ```
 
-:::tip 大范围请用 Range
-`range` 会**立即生成整个数组**。范围很大或需要步长时，请改用惰性的 `Range` 类型：`for i in Range(0, 1000000, 2):`。两者的区别见[类型与容器](/docs/types-collections/#范围-range)。
+`range` 立即物化整个数组。它只接受 1–2 个位置实参：零个或三个实参（如 `range(0, 10, 2)`）会以 `EmitError` 编译失败，关键字实参报 `UnknownKeywordArgument`。实参应当是 `int`：由于 `range` 不做参数类型检查，非 `int` 实参能通过编译，但运行时会以 VM 错误 `bad-tag` 失败（退出码 5），所以不要依赖它替你转换类型。范围很大或需要步长时，用惰性的 `Range` 类型：
+
+:::tip 大范围、步长与惰性遍历请用 Range
+大写的 `Range(...)` 是惰性范围值：`for i in Range(0, 1000000, 2):` 不会先创建一个百万元素的数组，`print(Range(0, 3))` 输出 `range(0, 3)`。构造、索引、`has`、比较与全部边界见[类型与容器](/docs/types-collections/#范围-range)。
+
+`for` 可以直接遍历 `String` 与 `Range`：字符串每轮给出一个只含单个 Unicode 标量的 `String`（`\r\n` 是两轮，组合字符不合并）；`Range` 每轮惰性给出一个 `int`。它们的细节见[类型与容器](/docs/types-collections/#遍历字符串)与[范围 Range](/docs/types-collections/#范围-range)。
 :::
-
-> **2026-12-24 更新**：`range(stop)` / `range(start, stop)` 是兼容旧程序的**物化数组**内置（`range(start, stop, step)` 仍编译错误）。要**懒遍历**（不物化 N 个元素）请用新值类型 `Range(...)`：
-
-```jadeer
-for x in Range(0, 1000000000000000000000000000000):
-    print(x)                   # 0、1、2…（O(1) 额外内存）
-    if x == 2:
-        break
-
-var r: Range = Range(10, 0, -2)    # 10, 8, 6, 4, 2
-print(len(r), r[0], r.has(6))      # 5 10 true
-print(r)                           # range(10, 0, -2)
-```
-
-- 构造：`Range(stop)` / `Range(start, stop)` / `Range(start, stop, step)`（位置 int 实参 1..3，默认 start=0、step=1；关键字实参不支持）；`step == 0` 在全部实参求值后抛可捕获 `ValueError`。
-- `len(r)`、`r.size()`、`r.is_empty()`、`r.has(x)`；只读 `r.start/.stop/.step`；`r[i]`（非负索引，支持任意精度大索引；负数/越界与数组索引同错误通道）；`==`/`!=` 结构相等（native 扩展）；`print` 为 `range(start, stop[, step])`；不可哈希、不可排序、不支持 `x in r`。
-- `for c in s:` 遍历 `String`：按 **Unicode 标量（码点）** 逐轮返回单标量 `String`（不是 int；组合字符不合并；`\r\n` 两轮；空串 0 轮）。`for x in r:` 遍历 `Range`：懒生成 int（不物化数组；跨 i64 自动提升 BigInt）。
 
 ## std.fs
 
-读写文本文件与二进制文件。
+读写文本文件、二进制文件与目录。导入全部名称：
 
-| 函数 | 说明 |
-|---|---|
-| `read_text(path) -> String` | 读取整个文本文件 |
-| `write_text(path, text)` | 写入文本文件 |
-| `read_bytes(path) -> Array[int]` | 读取文件的原始字节，每项为 `0..255` |
-| `write_bytes(path, data)` | 写入字节 |
-| `list_dir(path) -> Array[String]` | 目录条目名（无路径前缀、无 `.`/`..`、含隐藏项；**顺序 = OS 枚举序，不排序**；缺失/常规文件 → HostNotFound） |
-| `exists(path) -> bool` | 跟随符号链接的 stat；缺失/悬空链接 → false（非错误） |
-| `is_dir(path) -> bool` | 跟随符号链接；存在且是目录 → true |
-| `is_file(path) -> bool` | 跟随符号链接；存在且非目录 → true |
-| `mkdir(path, recursive=false)` | 建目录；`recursive=false`：父目录须已存在、已存在则失败；`true`：逐级创建、目标已是目录则成功 no-op、目标是文件则失败 |
-| `remove(path)` | 删除常规文件、**空目录**或符号链接/联接本身（不跟随链接目标）；非空目录失败；不递归 |
-| `rename(from, to)` | 同卷重命名/移动；不覆盖已有目录；已有文件目标仅当源也是文件时原子覆盖；跨卷失败（不回退复制）；`from==to` no-op |
+```jadeer
+from std.fs import read_text, write_text, read_bytes, write_bytes, list_dir, exists, is_dir, is_file, mkdir, remove, rename
+```
+
+| 调用 | 返回 | 说明 |
+|---|---|---|
+| `read_text(path: String)` | `String` | 读取整个文本文件；内容必须是合法 UTF-8 |
+| `write_text(path: String, text: String)` | `void` | 写入文本文件；覆盖已有内容，不自动创建父目录 |
+| `read_bytes(path: String)` | `Array[int]` | 读取文件原始字节，每项为 `0..255` |
+| `write_bytes(path: String, data: Array[int])` | `void` | 写入 `Array[int]`；元素须为 `0..255`，先整体校验再写文件 |
+| `list_dir(path: String)` | `Array[String]` | 目录条目名（无路径前缀、无 `.`/`..`、含隐藏项）；顺序是 OS 枚举顺序，**不排序**；缺失或非目录报 `HostNotFound` |
+| `exists(path: String)` | `bool` | 跟随符号链接检查；缺失或悬空链接返回 `false`，不报错 |
+| `is_dir(path: String)` | `bool` | 跟随符号链接；存在且是目录返回 `true`，否则 `false` |
+| `is_file(path: String)` | `bool` | 跟随符号链接；存在且不是目录返回 `true`，否则 `false` |
+| `mkdir(path: String, recursive: bool = false)` | `void` | 建目录；`recursive=false` 要求父目录已存在，且目标已存在即失败；`true` 时逐级创建，目标已是目录则无事发生，目标是文件则失败 |
+| `remove(path: String)` | `void` | 删除常规文件、**空目录**或符号链接/联接本身（不跟随链接目标）；非空目录失败；不递归 |
+| `rename(from: String, to: String)` | `void` | 同卷重命名/移动；不覆盖已有目录；目标已有文件时仅当源也是文件才覆盖；跨卷失败（不回退复制）；`from == to` 时若存在则无事发生，不存在报 `HostNotFound` |
+
+- 路径相对于**运行程序时所在的目录**，而不是 `.jde` 文件所在的目录。路径必须是 1–4096 字节的合法 UTF-8 且不能含 NUL；否则报 `HostBadArg`。
+- `write_text` / `write_bytes` 在文件不存在时创建它，覆盖原有内容，但不会创建父目录（父目录缺失报 `HostNotFound`）。`write_bytes` 的元素若有不在 `0..255` 范围内的值，会在打开文件之前报 `HostRange`，不会留下部分写入。
+- 读写失败、链接目标问题等经宿主异常报告：`HostBadArg`、`HostNotFound`、`HostIO`、`HostInvalidUtf8`、`HostRange`；它们未捕获时退出码为 1，不能用 `except` 接收。详见[异常处理](/docs/exceptions/#两种运行期失败)。
 
 ```jadeer
 from std.fs import read_text, write_text
@@ -203,11 +261,6 @@ func main() -> void:
 第二行
 ```
 
-- 文件不存在时，`write_text` 与 `write_bytes` 会创建它。
-- 写入会覆盖原有内容，但**不会自动创建父目录**。
-- `read_text` 要求文件内容是合法的 UTF-8 文本。
-- 新增函数均为仅位置参数；错误经宿主异常报告（`HostNotFound` / `HostIO` / `HostBadArg` / `HostInvalidUtf8` / `HostRange`），未捕获时退出码为 1，且不能用 `except` 接住（详见[异常处理](/docs/exceptions/#两种运行期失败)）。
-
 ```jadeer
 from std.fs import read_bytes, write_bytes
 
@@ -221,15 +274,49 @@ func main() -> void:
 3 65 67
 ```
 
-:::note 路径是相对于工作目录的
-文件路径相对于**运行程序时所在的目录**，而不是 `.jde` 文件所在的目录。
-:::
+目录操作放在一起看：
+
+```jadeer
+from std.fs import mkdir, write_text, list_dir, exists, is_dir, is_file, rename, remove
+
+func main() -> void:
+    mkdir("demo/sub", true)
+    write_text("demo/a.txt", "A")
+    write_text("demo/sub/b.txt", "B")
+    rename("demo/a.txt", "demo/sub/a.txt")
+    var names: Array[String] = list_dir("demo/sub")
+    names.sort()
+    print(names)
+    print(exists("demo/sub/a.txt"), is_file("demo/sub/a.txt"), is_dir("demo/sub"))
+    remove("demo/sub/a.txt")
+    remove("demo/sub/b.txt")
+    remove("demo/sub")
+    remove("demo")
+    print(exists("demo"))
+```
+
+```text
+['a.txt', 'b.txt']
+true true true
+false
+```
 
 ## std.env
 
-### args
+```jadeer
+from std.env import args, get, has, get_or
+```
 
-返回启动程序时传入的命令行参数：
+| 调用 | 返回 | 说明 |
+|---|---|---|
+| `args()` | `Array[String]` | 启动程序时 `--` 之后传入的命令行参数（不含程序名，也不含 VM 选项） |
+| `get(name: String)` | `String?` | 变量存在时返回值（空值是一个长度为 0 的 `String`），不存在时返回 `null` |
+| `has(name: String)` | `bool` | 变量是否存在（空值也算存在） |
+| `get_or(name: String, default: String)` | `String` | 变量存在时返回值（包括空值），不存在时返回 `default` |
+
+变量名必须是 1–4096 字节的合法 UTF-8，不能为空、不能含 `=` 或 NUL；否则报 `HostBadArg`。变量名的比较：Windows 不区分大小写，POSIX 区分大小写。标准库只提供读取，没有写入、删除或枚举全部环境变量的 API。
+
+### args
 
 ```jadeer
 from std.env import args
@@ -253,54 +340,117 @@ hello
 world
 ```
 
-### 环境变量（2026-12-24 新增）
+### get、has 与 get_or
+
+```jadeer
+from std.env import get, has, get_or
+
+func main() -> void:
+    var name: String = "JADEER_DOCS_GUIDE_DEMO"
+    print(has(name), get(name) == null, get_or(name, "fallback"))
+```
+
+假设演示变量没有设置，输出为：
+
+```text
+false true fallback
+```
+
+若它存在（包括被设置为空串），`has` 为 `true`，`get` 返回 `String` 而不是 `null`，`get_or` 不再使用 `default`。
+
+## std.io
+
+标准输入输出。导入全部名称：
+
+```jadeer
+from std.io import read_line, read_all, read_all_bytes, write, write_line, write_bytes, write_err, write_err_line, write_err_bytes, flush, flush_err
+```
+
+| 调用 | 返回 | 说明 |
+|---|---|---|
+| `read_line()` | `String?` | 从 stdin 读一行到 `\n` 或 EOF：不含 `\n`，`\r\n` 的 `\r` 也去掉；立即 EOF 返回 `null`，没有换行结尾的最后一行仍返回内容 |
+| `read_all()` | `String` | 读完 stdin 剩余的**全部**字节并校验 UTF-8；不转换换行（`\r\n` 原样保留）；EOF 返回 `""` |
+| `read_all_bytes()` | `Array[int]` | 读完 stdin 剩余的全部原始字节（每项 `0..255`，不校验 UTF-8）；EOF 返回 `[]` |
+| `write(text: String)` | `void` | 把 `text` 的 UTF-8 字节写到 stdout，不加换行 |
+| `write_line(text: String)` | `void` | 写到 stdout，并在末尾加 `\n` |
+| `write_err(text: String)` | `void` | 把 `text` 的 UTF-8 字节写到 stderr，不加换行 |
+| `write_err_line(text: String)` | `void` | 写到 stderr，并在末尾加 `\n` |
+| `write_bytes(data: Array[int])` | `void` | 把 `Array[int]` 作为原始字节写到 stdout；元素须为 `0..255`，先整体校验再写出 |
+| `write_err_bytes(data: Array[int])` | `void` | 同上，写到 stderr |
+| `flush()` / `flush_err()` | `void` | 刷新 stdout / stderr |
+
+- 标准流不归运行时所有，**没有 close API**。所有 stdin 读取共享同一个字节流，按调用顺序消费；例如先 `read_line()` 再 `read_all()` 只会得到后续内容，`read_all_bytes()` 在流已耗尽时返回 `[]`。
+- `read_line` 遇到 `\r\n` 才去掉行尾的 `\r`；单独的 `\r` 保留。`read_all` 与 `read_all_bytes` 不做任何换行转换。
+- 单行与整段读取的上限都是 16 MiB（16,777,216 字节）：超过时以 `HostRange` 失败。`read_line` 与 `read_all` 读到非法 UTF-8 时以 `HostInvalidUtf8` 失败；`read_all_bytes` 不校验 UTF-8。
+- 文本写入（`write*` / `write_err*` 的文本版本）与 `print` 共用底层输出通道；`write_bytes` / `write_err_bytes` 绕过文本转换、逐字节写出，元素不在 `0..255` 时在写出前报 `HostRange`。在 Windows 上，第一次二进制写入会把对应流切换到二进制模式；此后本进程对该流的文本写入也不再经过文本模式的新行转换。
+- 失败经 `HostBadArg` / `HostIO` / `HostInvalidUtf8` / `HostRange` 报告；未捕获时退出码为 1，不能用 `except` 接收。
+
+下面这个程序会调用 `std.io` 的全部 11 个函数。假设标准输入是 `first`、换行、`ABC`（末尾没有换行）：
+
+```jadeer
+from std.io import read_line, read_all, read_all_bytes, write, write_line, write_bytes, write_err, write_err_line, write_err_bytes, flush, flush_err
+
+func main() -> void:
+    var first: String? = read_line()
+    if first != null:
+        write_line("first=" + first)
+    var rest: Array[int] = read_all_bytes()
+    print(rest)
+    print(read_all() == "")
+    write("A")
+    write_bytes([66, 10])
+    flush()
+    write_err("E")
+    write_err_bytes([70, 10])
+    write_err_line("done")
+    flush_err()
+```
+
+标准输出：
+
+```text
+first=first
+[65, 66, 67]
+true
+AB
+```
+
+标准错误：
+
+```text
+EF
+done
+```
+
+## std.time
+
+```jadeer
+from std.time import unix_ms, monotonic_ms
+```
 
 | 函数 | 返回 | 说明 |
 |---|---|---|
-| `get(name)` | `String?` | 命中 → 值（空值 = 长度 0 的 String）；缺失 → `null`；名字空/含 `=`/含 NUL/非法 UTF-8/超 4096 B → HostBadArg |
-| `has(name)` | `bool` | 变量存在（空值也算存在）；不返回值 |
-| `get_or(name, default)` | `String` | 命中 → 值（含空值）；缺失 → `default` |
+| `unix_ms()` | `int` | 自 Unix epoch（1970-01-01T00:00:00Z）起的毫秒数，读取系统墙上时钟；会受系统时间调整影响，**不适合测量持续时间** |
+| `monotonic_ms()` | `int` | 单调增加的毫秒计数（Windows 为系统启动以来的毫秒数，POSIX 为 `CLOCK_MONOTONIC`）；起点没有约定，只应比较两次调用的差来测量持续时间 |
 
-只读：没有写入/删除/枚举全部环境变量的 API；错误消息不包含变量值。Windows 环境名不区分大小写、POSIX 区分。
+两个函数都不接受实参。打印绝对时间戳没有可移植的意义；需要计时时取首尾两个 `monotonic_ms()` 的差值。
 
-## std.io（2026-12-24 新增）
+```jadeer
+from std.time import unix_ms, monotonic_ms
 
-`from std.io import ...`。标准流不归运行时所有，**无 close API**；全部 position-only（0 或 1 个实参）。
+func main() -> void:
+    print(unix_ms() > 0, monotonic_ms() >= 0)
+```
 
-| 函数 | 返回 | 说明 |
-|---|---|---|
-| `read_line()` | `String?` | 读 stdin 一行：到 `\n` 或 EOF；不含 `\n`（`\r\n` 的 `\r` 也去掉）；立即 EOF → `null`；末行无换行仍返回内容；行上限 16 MiB → HostRange；非法 UTF-8 → HostInvalidUtf8 |
-| `read_all()` | `String` | 读完 stdin 剩余全部字节并按 UTF-8 校验；**不转换换行**（`\r\n` 原样）；>16 MiB → HostRange；EOF → `""` |
-| `read_all_bytes()` | `Array[int]` | 读完 stdin 剩余原始字节（0..255；不校验 UTF-8）；>16 MiB → HostRange；EOF → `[]` |
-| `write(text)` / `write_err(text)` | void | 写 text 的 UTF-8 字节到 stdout / stderr，不加换行（复用既有 stdout/stderr sink） |
-| `write_line(text)` / `write_err_line(text)` | void | 文本 + `\n` |
-| `write_bytes(data)` / `write_err_bytes(data)` | void | 把 `Array[int]`（元素 0..255，先整体校验）作为原始字节写出；**不翻译 0x0A**；Windows 上首次二进制写会切二进制模式（此后本进程文本 stdout/stderr 的换行不再被 CRT 转 CRLF） |
-| `flush()` / `flush_err()` | void | 刷新 stdout / stderr |
-
-- 所有 stdin 读取共享同一字节流（按调用顺序消费；`read_line` 后 `read_all` 得到后续内容）；Windows 首次任何 stdin 读取时切二进制模式（runtime 自行处理 CRLF），不影响 stdout/stderr。
-- 文本写入沿用既有 CRT/console 换行行为（与 `print` 一致）；二进制写保证逐字节精确。错误为 Host*（HostIO/HostInvalidUtf8/HostRange/HostBadArg；未捕获 exit 1）。
-
-## std.time（2026-12-24 新增）
-
-| 函数 | 返回 | 说明 |
-|---|---|---|
-| `unix_ms()` | `int` | Wall clock 自 Unix epoch（1970-01-01T00:00:00Z）起的毫秒数；i64 → `JV_INT`；会受系统时钟调整影响，**不可用于测持续时间** |
-
-## String / Array / Dictionary 常用方法（2026-12-24 新增）
-
-这三个类型新增了一批方法。完整签名、示例与边界情况见[类型与容器](/docs/types-collections/)，这里只列出名字：
-
-| 类型 | 新增方法 |
-|---|---|
-| [String](/docs/types-collections/#布尔值与字符串) | `split`、`trim` / `trim_start` / `trim_end`、`strip_edges`、`trim_chars` 系列、`contains`、`find` / `rfind`、`replace`、`to_upper` / `to_lower`、`substr`、`left` / `right`、`repeat`、`join` |
-| [Array](/docs/types-collections/#数组) | `size`、`is_empty`、`insert`、`erase`、`pop_at`、`clear`、`has`、`find`、`slice`、`reverse`、`sort`、`duplicate` |
-| [Dictionary](/docs/types-collections/#字典) | `size`、`is_empty`、`has`、`erase`、`clear`、`merge`、`duplicate` |
+```text
+true true
+```
 
 ## std.text
 
 ### utf8_bytes
 
-把字符串编码为 UTF-8 字节数组：
+把字符串按 UTF-8 编码为字节数组：
 
 ```jadeer
 from std.text import utf8_bytes
@@ -314,13 +464,13 @@ func main() -> void:
 4 65 228 184 173
 ```
 
-返回的长度是**字节数**，与 `len` 返回的字符数不同。
+`utf8_bytes(s: String) -> Array[int]` 返回的字节数一般与 `len(s)` 的 Unicode 标量数不同：`"A中"` 有 2 个标量、4 个 UTF-8 字节。每个元素都在 `0..255` 范围内。字符串已经合法，不需要校验。
 
 ## std.num
 
 ### float_bits
 
-返回一个浮点数的 64 位表示，按小端序排列为 8 个字节：
+`float_bits(x: float) -> Array[int]` 返回浮点数的 IEEE 754 64 位位模式，按小端序排列为恒定的 8 个字节：
 
 ```jadeer
 from std.num import float_bits
@@ -334,14 +484,18 @@ func main() -> void:
 8 0 63
 ```
 
+`1.0` 的位模式是 `0x3ff0000000000000`，最低字节是 0、最高字节是 63。参数必须是 `float`；`float_bits(1)` 这类 `int` 实参会被静态类型检查拒绝，报 `CallArgType`（`argument type int does not match parameter float`）。
+
 ## std.bytes
 
-处理字节数组。
+```jadeer
+from std.bytes import concat, fnv1a64
+```
 
-| 函数 | 说明 |
-|---|---|
-| `concat(parts) -> Array[int]` | 把多个字节数组按顺序拼接成一个新数组 |
-| `fnv1a64(data) -> int` | 计算字节数组的 FNV-1a 64 位校验和 |
+| 函数 | 返回 | 说明 |
+|---|---|---|
+| `concat(parts: Array[Array[int]])` | `Array[int]` | 把多个 `Array[int]` 按顺序拼接成一个**新数组**；输入数组不会被修改 |
+| `fnv1a64(data: Array[int])` | `int` | 计算字节数组的 FNV-1a 64 位校验和，返回值是 64 位无符号数 |
 
 ```jadeer
 from std.bytes import concat, fnv1a64
@@ -352,16 +506,18 @@ func main() -> void:
     var joined: Array[int] = concat([a, b])
     print(len(joined), joined[0], joined[2])
     print(fnv1a64(joined))
+    print(fnv1a64([]))
 ```
 
 ```text
 3 65 67
 18027876433081418475
+14695981039346656037
 ```
 
-- `concat` 返回一个**新数组**，不会修改传入的数组。
-- `fnv1a64` 对相同的内容总是返回相同的结果，可以用来校验数据是否一致。
-- 数组中的每个数都必须在 `0` 到 `255` 之间。
+- 两个函数都按字节处理：`data` 的每个元素、`concat` 每个片段中的每个元素都必须在 `0..255` 之间，否则报 `HostRange`；`concat` 在分配结果之前就会验证全部片段。
+- `concat([])` 返回 `[]`；空片段不贡献任何字节。`fnv1a64` 对相同内容总是返回相同结果，空数组的校验和是 `14695981039346656037`。
+- `fnv1a64` 的结果可以超过 `i64`，仍然是合法的 `int`。
 
 ## 一个完整的例子
 
@@ -408,5 +564,6 @@ run 1
 
 ## 下一步
 
-- [类型与容器](/docs/types-collections/)：容器的完整用法。
-- [工具与诊断](/docs/cli-diagnostics/)：`jadeer-vm` 与 `jadeer-jbc` 的全部选项。
+- [教程 6：多文件项目、标准库与工具链](/docs/tutorial-project-and-tooling/)：把标准库、多文件项目与工具链串起来。
+- [类型与容器](/docs/types-collections/)：`String`、容器、`Range` 与 `Callable` 的完整用法。
+- [工具与诊断](/docs/cli-diagnostics/)：`jadeer`、`jadeer-vm` 与 `jadeer-jbc` 的命令行选项和诊断格式。

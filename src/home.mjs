@@ -202,7 +202,7 @@ export function renderHomePage({ samples }) {
     '<div class="section-head section-head--split"><div><span class="eyebrow"><i></i>SELF-HOSTING</span><h2>编译器编译它自己。</h2></div><p>Jadeer 的编译器是用 Jadeer 写的。它把自己编译成字节码，再用这份字节码编译一次，得到的结果逐字节相同。</p></div>',
     '<div class="callout callout--info" role="note">',
     `<span class="callout__icon">${icon("layers", { size: 19 })}</span>`,
-          '<div class="callout__body"><p class="callout__title">固定点</p><p>三个镜像 <code>stage1.jbc</code>、<code>stage2.jbc</code>、<code>stage3.jbc</code> 大小都是 1,101,498 字节，SHA-256 完全一致（cc5973cf…1941）。你可以按照文档中的三个命令亲自验证。</p></div>',
+          '<div class="callout__body"><p class="callout__title">固定点</p><p>三个镜像 <code>stage1.jbc</code>、<code>stage2.jbc</code>、<code>stage3.jbc</code> 逐字节相同；你可以按照文档中的步骤亲自验证。</p></div>',
     "</div>",
     `<a class="text-link" href="/docs/selfhost-compiler/">了解自举编译器${icon("arrow-right", { size: 15 })}</a>`,
     "</div>",

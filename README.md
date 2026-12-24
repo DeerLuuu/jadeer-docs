@@ -13,24 +13,39 @@ Jadeer 官方中文文档的源码。在线地址：<https://deerluuu.github.io/
 ```text
 content/docs/
 ├── 入门
-│   ├── index.md                  文档总览
-│   ├── getting-started.md        快速开始
-│   ├── project-structure.md      项目结构
-│   └── tutorial-wordcount.md     教程：词频统计
+│   ├── index.md                                   文档总览
+│   ├── getting-started.md                         快速开始
+│   ├── project-structure.md                       项目结构
+│   ├── tutorial-wordcount.md                      教程 1：词频统计
+│   ├── tutorial-collections-and-null-safety.md     教程 2：类型、容器与可空安全
+│   ├── tutorial-functions-and-calls.md             教程 3：函数、调用语法与闭包
+│   ├── tutorial-objects-and-errors.md              教程 4：类、抽象与异常处理
+│   ├── tutorial-match-and-signals.md               教程 5：模式匹配与 signal 信号
+│   └── tutorial-project-and-tooling.md             教程 6：多文件项目、标准库与工具链
 ├── 语言指南
-│   ├── language-overview.md      语言概览
-│   ├── syntax-basics.md          基础语法
-│   ├── functions-null-safety.md  函数与可空安全
-│   ├── types-collections.md      类型与容器
-│   ├── classes.md                类与继承
-│   └── stdlib.md                 标准库
+│   ├── language-overview.md                       语言概览
+│   ├── syntax-basics.md                           基础语法
+│   ├── functions-null-safety.md                   函数与可空安全
+│   ├── types-collections.md                       类型与容器
+│   ├── exceptions.md                              异常处理
+│   ├── classes.md                                 类与继承
+│   ├── generics-abstractions.md                   泛型与抽象类型
+│   ├── call-syntax.md                             调用语法
+│   ├── match-case.md                              模式匹配 match / case
+│   ├── with.md                                    上下文管理 with
+│   ├── stdlib.md                                  标准库
+│   ├── closures.md                                函数值、lambda 与闭包
+│   └── signal.md                                  signal 信号（同步 v1）
 └── 工程与参考
-    ├── cli-diagnostics.md        工具与诊断
-    ├── runtime.md                编译器内部
-    ├── native-runtime.md         原生运行时
-    ├── selfhost-compiler.md      自举编译器
-    └── roadmap.md                路线图与限制
+    ├── cli-diagnostics.md                         工具与诊断
+    ├── runtime.md                                 编译器内部
+    ├── native-runtime.md                          原生运行时
+    ├── selfhost-compiler.md                       自举编译器
+    ├── project-commands.md                        项目命令 new / init
+    └── roadmap.md                                 路线图与限制
 ```
+
+共 28 篇：入门 9 篇（总览、快速开始、项目结构与六篇教程）、语言指南 13 篇、工程与参考 6 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
 
 每篇文档顶部的 front matter 决定它属于哪个分组、如何排序：
 
@@ -44,6 +59,27 @@ navKey: language         # 可选，指定高亮的顶部导航项
 ---
 ```
 
+## 教程体系与示例约定
+
+六篇教程按顺序讲同一个逐步长大的文本分析工具：`wordcount` → `wordreport` → `wordfilter` → 对象化报告器 → 事件驱动分析器 → 多文件 `wordlab`。
+
+| # | 教程文件（同时是 slug） | 主要内容 | 贯穿程序 |
+|---:|---|---|---|
+| 1 | [tutorial-wordcount.md](content/docs/tutorial-wordcount.md) | 读文件、切词、数组与字典、命令行参数 | `wordcount` |
+| 2 | [tutorial-collections-and-null-safety.md](content/docs/tutorial-collections-and-null-safety.md) | 标量、运算符、控制流、全部常用容器、可空与收窄 | `wordreport` |
+| 3 | [tutorial-functions-and-calls.md](content/docs/tutorial-functions-and-calls.md) | 默认/关键字参数、varargs、`out`、实参展开、`Callable`、lambda、闭包 | `wordfilter` |
+| 4 | [tutorial-objects-and-errors.md](content/docs/tutorial-objects-and-errors.md) | 类、继承、枚举、泛型、抽象类、trait/接口、异常与 `with` | 对象化报告器 |
+| 5 | [tutorial-match-and-signals.md](content/docs/tutorial-match-and-signals.md) | `match` 模式、守卫与穷尽性，`signal` 声明、连接与同步发射 | 事件驱动分析器 |
+| 6 | [tutorial-project-and-tooling.md](content/docs/tutorial-project-and-tooling.md) | 多文件项目与导入、统一命令与底层工具、诊断 JSON、退出码、标准库 | `wordlab` |
+
+- 教程按编号顺序阅读。每篇开头列出前置条件，正文给出学习目标、最终效果、完整程序、运行命令与预期输出，结尾给出小结、练习和下一篇的入口（教程 6 指向参考页与路线图）。
+- 教程里的完整程序必须自足，必须是能通过当前 `build/selfhost/stage1.jbc` 编译并实际运行的程序；运行命令后的 `text` 块就是它的期望输出，不能凭推测填写。只展示函数或局部语句时，正文要明确说明它是片段以及接续在哪份完整程序上。
+- 单文件示例的目录约定是 `docs-site/examples/<名称>/main.jde`；教程相关示例使用 `tutorial-<主题>` 命名，已在 `examples/tutorial-wordcount/` 中登记。需要输入文件时，把输入文件放在示例目录里，并在验证用例中复制到运行目录。
+- 新增或修改可自动验证的示例时，必须登记到 `scripts/verify-examples.mjs` 的 `cases`（或新增、并由 npm script 调用的等价验证脚本）；`verify-examples` 会把 `examples/` 下未登记的顶层目录报告为问题。
+- 负例不要放进 `examples/`。应放到 `examples/` 之外的独立负例目录（例如 `docs-site/negatives/`），由专门的验证脚本断言 `jadeer check --json` 的退出码和 `diagnostics[].code`；运行期反例还要断言退出码与 stderr。教程 4–6 的多文件项目、标准输入、期望 stderr/退出码等用例，同样要先在验证脚本里增加相应能力并登记。
+- 当前的 `scripts/verify-examples.mjs` 依据自己的 `cases` 表检查单文件示例（程序参数、复制输入文件、`cwd`、stdout 比较）；`scripts/verify-toolchain.mjs` 负责三份自举镜像的一致性，并运行脚本中登记的代表性 fixture 与一个项目模式用例。具体支持的字段与当前覆盖范围以这两个脚本和 npm 命令的实际输出为准。
+- `docs-site/.run/review/` 是本地内部审阅草稿（git ignored），不要提交、不要发布，也不要在站点正文中链接。
+
 ## 写作约定
 
 文档面向读者，而不是面向项目的开发历史。写新内容时请遵循：
@@ -52,7 +88,11 @@ navKey: language         # 可选，指定高亮的顶部导航项
 - **输出必须是真实的。** 示例的输出要来自实际的编译与运行，不能凭推测填写。
 - **边界写进提示块。** 用 `:::note`、`:::tip`、`:::warning`、`:::danger` 承载注意事项，不要在正文里反复声明。
 - **给出可搜索的错误关键词。** 提到编译失败时，写明诊断的代码或信息，方便读者对照。
-- **不写开发过程的叙事。** 阶段编号、内部代号、与其他实现的对比都不属于文档内容。
+- **不写开发过程的叙事。** 阶段编号、内部代号、模型名、日期标题、与其他实现的对比、固定点哈希/字节数等都不属于读者页面。
+- **完整程序要自足，片段要说明。** 带 `main` 的代码块必须是可直接编译运行的完整程序；只展示片段时写明接续关系。
+- **先核对事实再落笔。** 语言行为、标准库签名、命令选项与输出都要按本 README 末尾的“事实来源”核对；不确定就先写最小探针实测或删掉断言。
+- **站内链接用 `/docs/<slug>/`**，锚点写在 `#` 之后；不要链接未发布的内部文档、私有仓库资料或 `.run/` 下的草稿。修改后运行 `npm run build` 与 `npm run check`。
+- 正文从 `##` 开始，标题由站点根据 front matter 生成；front matter 的 `updated` 是唯一的日期元数据，正文与标题不写日期标签。
 
 可用的 Markdown 扩展：
 
@@ -66,7 +106,7 @@ navKey: language         # 可选，指定高亮的顶部导航项
 
 ## 本地预览
 
-需要 Node.js 20+。
+需要 Node.js 20 或更新。在 `docs-site/` 目录执行：
 
 ```powershell
 npm ci
@@ -85,20 +125,31 @@ npm run check          # 检查内部链接、锚点、重复 id 与必需产物
 
 ### 验证示例
 
-文档里的示例必须能在真实的 Jadeer 上运行。验证需要一份本地 Jadeer 仓库及其构建好的原生工具：
+文档里的示例必须能在真实的 Jadeer 上运行。验证需要一份本地 Jadeer 仓库，包含 `compiler/`、`build/selfhost/stage1.jbc` 以及构建好的原生工具。把 `docs-site` 放在 Jadeer 仓库内时，脚本会自动定位仓库；也可以显式设置 `JADEER_ROOT`：
 
 ```powershell
-$env:JADEER_ROOT = 'S:\jadeer'
+$env:JADEER_ROOT = 'C:\path\to\jadeer'
 cmake -S "$env:JADEER_ROOT\runtime-native" -B "$env:JADEER_ROOT\build" -G "Visual Studio 17 2022" -A x64
-cmake --build "$env:JADEER_ROOT\build" --config Release --target jadeer-vm jadeer-jbc
+cmake --build "$env:JADEER_ROOT\build" --config Release --target jadeer jadeer-vm jadeer-jbc
 
-npm run verify            # 编译并运行 examples/ 下的每个示例
-npm run verify:toolchain  # 核对固定点，并运行 compiler/fixtures 中的回归用例
+npm run verify            # 编译并运行 examples/ 下已登记的示例
+npm run verify:toolchain  # 核对三份镜像一致，并运行脚本登记的工具链用例
 ```
 
-`verify` 用 `build/selfhost/stage1.jbc` 编译每个示例，经 `jadeer-jbc validate` 校验后运行，输出必须与期望逐字一致。
+如果 `cmake` 不在 `PATH` 中，请使用 Visual Studio 的 Developer PowerShell，或把随 VS 安装的 CMake 目录加入 `PATH`。脚本不读取 `JADEER_STAGE1`：编译器种子始终是 `$env:JADEER_ROOT\build\selfhost\stage1.jbc`。
 
-`verify:toolchain` 检查三份自举镜像的哈希是否一致，并逐一运行 `compiler/fixtures/` 中的正例与跨模块项目。
+两个验证脚本选择原生工具的顺序相同：先找 `runtime-native/out/build/x64-Debug` 下的对应可执行文件（如果存在），再找 `build/Release`，最后找 `build`。`JADEER_VM` 与 `JADEER_JBC` 可以覆盖这两个选择，且优先于自动查找。验收或记录证据时，请像下面这样显式指向一份新的 Release 构建，并在报告中写明所用工具：
+
+```powershell
+$env:JADEER_VM  = "$env:JADEER_ROOT\build\Release\jadeer-vm.exe"
+$env:JADEER_JBC = "$env:JADEER_ROOT\build\Release\jadeer-jbc.exe"
+npm run verify
+npm run verify:toolchain
+```
+
+- `verify` 用 `stage1.jbc` 经 `jadeer-vm` 编译每个已登记示例，经 `jadeer-jbc validate` 校验镜像，再在隔离的临时目录中运行并比对 stdout。当前脚本对 stdout 做 CRLF→LF、去行尾空白与整段 trim 后比较；stderr 与退出码需要由专门的断言（或扩展后的脚本）检查。
+- `verify:toolchain` 检查 `build/selfhost/stage1.jbc`、`stage2.jbc`、`stage3.jbc` 三份镜像逐字节一致，并运行脚本中登记的 fixture 代表用例（编译、validate、info、运行）与 `containers_project` 项目用例。它**不是**遍历 `compiler/fixtures/` 中的全部文件；新增 fixture 用例需要在脚本中登记。
+- `examples/` 中新增目录或教程示例时，要同步更新 `scripts/verify-examples.mjs` 的用例表（以及必要的验证脚本或 npm script），再更新本 README。未登记的顶层示例目录会让 `verify` 报错。
 
 ### 部署
 
@@ -119,8 +170,12 @@ node server.mjs --host 127.0.0.1 --port 8099
 
 | 内容 | 依据 |
 |---|---|
-| 语言行为 | `compiler/fixtures/` 中的正例与反例，以及实际运行的结果 |
-| 命令行选项 | `jadeer-vm --help`、`jadeer-jbc --help` 与 `compiler` 的 `--help` |
-| 固定点数据 | `build/selfhost/fixpoint.txt` 与镜像的实际哈希 |
-| 运行时细节 | `runtime-native/` 的源码与测试 |
+| 语言行为与示例输出 | `compiler/fixtures/` 中的正例与反例，以及用 `build/selfhost/stage1.jbc` 实际编译、校验、运行的结果 |
+| 内建函数、内建方法与标准库签名 | `compiler/src/sema/sema.jde` 中的内建/标准库签名表，并与 fixtures 和实际运行对照 |
+| 命令行选项与退出码 | `jadeer --help`、`jadeer-vm --help`、`jadeer-jbc --help`、编译器的 `--help`，以及 `runtime-native/tools/*.c` 的实现 |
+| 诊断 JSON 的结构与诊断码 | `jadeer check <入口> --json` 的实际输出、`runtime-native/tools/jadeer.c` 与 `runtime-native/src/` |
+| 固定点数据 | `build/selfhost/fixpoint.txt` 与三份镜像的实际哈希；只用于内部核对，不写进读者页 |
+| 运行时细节 | `runtime-native/src/`、`runtime-native/include/` 与相关测试 |
 | 能力边界 | [路线图与限制](content/docs/roadmap.md)，每一条都应经过实际验证 |
+
+修改后至少运行 `npm run build` 与 `npm run check`；如果改了示例、验证脚本或工具链相关描述，再按上面的方式运行 `npm run verify` 和 `npm run verify:toolchain`。
