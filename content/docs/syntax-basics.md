@@ -313,3 +313,7 @@ func main() -> void:
 
 - [函数与可空安全](/docs/functions-null-safety/)：可空类型与 `null` 的处理。
 - [类型与容器](/docs/types-collections/)：数组、字典、集合与元组。
+
+## 函数值、lambda 与闭包（2026-12-24）
+
+函数也可以作为值传递：`var f: Callable = double`，或用 lambda 表达式 `func(x: int) -> int: x + 1` 定义匿名函数。详见[函数值、lambda 与闭包](/docs/closures/)。

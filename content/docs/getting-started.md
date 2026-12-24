@@ -3,10 +3,22 @@ title: 快速开始
 description: 构建 Jadeer 原生工具链，编译并运行第一个程序，然后了解统一 jadeer 命令、诊断与镜像检查的基本用法。
 section: 入门
 order: 1
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 本页带你从零开始：构建工具链、编译第一个 Jadeer 程序、运行它，并学会检查生成的字节码镜像。整个过程只需要一个 C++ 编译器，大约需要 10 分钟。
+
+## 最快路径：三个文件，不需要构建
+
+如果拿到的是发布产物，把 **`jadeer.exe`、`jadeer-vm.exe`、`stage1.jbc`** 放在同一目录即可。不需要克隆仓库、`compiler/src/`、`unicode_scalars.txt`、Rust 或 Node——Unicode 标量资源由 `jadeer-vm.exe` 内置（真实文件存在时优先；详见[项目命令](/docs/project-commands/)）。
+
+```powershell
+.\jadeer.exe new demo
+cd demo
+..\jadeer.exe run main.jde
+```
+
+输出 `Hello, Jadeer!`。`jadeer new <path>` 创建新目录并写入 90 字节的 `main.jde`（目标可不存在或为已存在空目录；自动补齐缺失父目录；不覆盖、不生成 git/清单、不联网）；`jadeer init [path]` 在已有目录补上同一个 `main.jde`（默认当前目录；绝不创建目录；已有 `main.jde` 仅在字节完全等于模板时幂等成功）。完整规则见[项目命令](/docs/project-commands/)。以下内容是从源码构建与更完整的命令参考。
 
 ## 环境要求
 
@@ -28,7 +40,7 @@ git clone https://github.com/DeerLuuu/jadeer.git
 cd jadeer
 ```
 
-仓库自带一份已经编译好的 Jadeer 编译器镜像 `build/selfhost/stage1.jbc`（固定点镜像，1,235,294 字节）。你不需要先有别的工具就能运行它——它由原生虚拟机直接执行。
+仓库自带一份已经编译好的 Jadeer 编译器镜像 `build/selfhost/stage1.jbc`（固定点镜像，1,279,731 字节）。你不需要先有别的工具就能运行它——它由原生虚拟机直接执行。
 
 ## 构建工具链
 
@@ -43,7 +55,7 @@ cmake --build build --config Release --target jadeer jadeer-vm jadeer-jbc
 
 | 工具 | 作用 |
 |---|---|
-| `build\Release\jadeer.exe` | 统一命令：`build` / `run` / `check`，自动定位工具链并给出明确退出码与诊断 |
+| `build\Release\jadeer.exe` | 统一命令：`new` / `init` / `build` / `run` / `check`，自动定位工具链并给出明确退出码与诊断 |
 | `build\Release\jadeer-vm.exe` | 运行 `.jbc` 镜像（也是 `jadeer` 的底层执行器） |
 | `build\Release\jadeer-jbc.exe` | 检查 `.jbc` 镜像（不执行） |
 
@@ -69,7 +81,7 @@ Jadeer 使用缩进划分代码块，用 `#` 书写注释。程序从 `main` 函
 
 ## 编译并运行（推荐：统一 `jadeer`）
 
-`jadeer` 按可执行文件所在位置自动找到 `stage1.jbc`、`jadeer-vm` 与 Unicode 标量表，因此**可以在任意 cwd 使用**：
+`jadeer` 按可执行文件所在位置自动找到 `stage1.jbc` 与 `jadeer-vm`；Unicode 标量资源由 `jadeer-vm.exe` 内置（真实 `compiler/src/lexer/unicode_scalars.txt` 存在时优先，否则按算法合成），因此**可以在任意 cwd 使用，也不需要源码根**：
 
 ```powershell
 .\build\Release\jadeer.exe run .\hello.jde
@@ -96,7 +108,8 @@ Hello, Jadeer!
 - 编译失败时退出码为 **4**，`.jbc` 目标不会被创建或修改（已有旧文件保持原样）；成功时目标才被原子替换。
 - `check --json` 与 `--diagnostics-json <路径>` 产出 **schemaVersion 1** 的紧凑 JSON 文档：`ok`、`summary`、`diagnostics[]`（`severity`/`phase`/`code`/`message`/`module` 与可选的 `file`/`span`）等；成功时是合法的空诊断文档。完整字段说明见[工具与诊断](/docs/cli-diagnostics/#结构化诊断-jsonschemaversion-1)。
 - 多模块项目加 `--sema-root <目录>`（入口必须位于该目录下）：`jadeer run .\app\main.jde --sema-root .\app`。
-- 工具链可用 `JADEER_STAGE1` / `JADEER_VM` / `JADEER_SOURCE_ROOT` 覆盖（显式覆盖无效即退出 3，不回退）。
+- `JADEER_STAGE1` / `JADEER_VM` 可覆盖工具链定位（显式覆盖无效即退出 3，不回退）。`JADEER_SOURCE_ROOT` 是可选的旧布局覆盖：显式设置且无效仍退出 3；未设置时不会因为没有源码根而失败。
+- 项目创建：`jadeer new <path>` / `jadeer init [path]` 只生成 90 字节的 `main.jde`（无 `.git`、无清单、不覆盖、不联网），只接受 `-h`/`--help`；详见[项目命令](/docs/project-commands/)。
 
 ### 底层等效命令（`jadeer-vm` + `stage1.jbc`）
 
@@ -150,7 +163,7 @@ jadeer-vm  <stage1.jbc>  [VM 选项]  --  <源文件>  [编译器选项]
 编译器本身是一个较大的程序，运行它时需要解除默认限制。运行你自己编译出的小程序时可以省略这些选项。统一 `jadeer` 会自动带上 `unlimited` 参数。
 
 :::note 关于工作目录
-直接用 `jadeer-vm` 运行 stage1 时需要在仓库根目录执行：编译器按相对路径 `compiler/src/lexer/unicode_scalars.txt` 加载 Unicode 标量表，离开仓库根目录后源码中的 `\u` / `\U` 转义将无法解析。统一 `jadeer` 会自动定位源码根并把编译器的 cwd 设为它，因此在任意目录都能编译；`run` 的程序本身仍以调用方 cwd 为工作目录。
+自 2026-12-23 起，直接用 `jadeer-vm` 运行 stage1 **不再要求仓库根目录**：当真实文件 `compiler/src/lexer/unicode_scalars.txt` 不存在时，`jadeer-vm.exe` 会按算法合成 Unicode 标量表（4,382,592 字节，SHA-256 `e0a7693f…6847e`）并返回给编译器的 `read_text`；真实文件存在时优先读取它。统一 `jadeer` 如果能在可执行文件祖先中找到旧源码根，仍会把编译器 cwd 设为该根（兼容旧布局），否则使用调用方 cwd；`run` 的程序本身始终以调用方 cwd 为工作目录。详见[项目命令](/docs/project-commands/)与仓库 `docs/JADEER_UNICODE_RESOURCE_ADR.md`。
 :::
 
 ## 检查镜像
@@ -211,4 +224,5 @@ module: "main" functions=892 globals=5
 - [类与继承](/docs/classes/)：字段、构造器与动态分派。
 - [泛型与抽象类型](/docs/generics-abstractions/)：泛型、抽象类、trait 混入与接口。
 - [项目结构](/docs/project-structure/)：多文件项目与模块导入。
+- [项目命令](/docs/project-commands/)：`jadeer new` / `jadeer init`、三个文件的最小运行集合与内置 Unicode 资源。
 - [工具与诊断](/docs/cli-diagnostics/)：统一 `jadeer`、诊断 JSON 与 `jadeer-vm`/`jadeer-jbc` 的完整参考。

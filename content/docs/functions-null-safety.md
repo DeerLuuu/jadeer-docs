@@ -3,7 +3,7 @@ title: 函数与可空安全
 description: 声明与调用函数，以及用可空类型 T? 表示"可能没有值"。
 section: 语言指南
 order: 3
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 本页介绍如何声明函数，以及如何用可空类型表示一个可能不存在的值。
@@ -160,7 +160,7 @@ if v != null:
 | 局部 `var` 与函数参数 | 字段（`obj.f`、`self.f`）、下标（`a[i]`）、`const` 局部、模块级变量 |
 
 :::note 不支持的写法
-`is null` / `is not null` 不是 Jadeer 的语法（`null` 不是类型名）。`is T` 为真分支的**类型收窄**自 2026-12-23 模式匹配批次起支持：`if a is Dog: a.speak()`（以及 `match` 守卫 `case n if n is Dog:`）的臂体里 `a`/`n` 收窄为 `Dog`，见[模式匹配](/docs/match-case/)（契约 D-08）。三元表达式 `a if cond else b` 不会触发收窄。
+`is null` / `is not null` 不是 Jadeer 的语法（`null` 不是类型名）。`is T` 为真分支的**类型收窄**自 2026-12-23 模式匹配批次起支持：`if a is Dog: a.speak()`（以及 `match` 守卫 `case n if n is Dog:`）的臂体里 `a`/`n` 收窄为 `Dog`，见[模式匹配](/docs/match-case/)。三元表达式 `a if cond else b` 不会触发收窄。
 :::
 
 ## 没有收窄时的规则
@@ -257,3 +257,7 @@ func main() -> void:
 
 - [类型与容器](/docs/types-collections/)：数组、字典、集合与元组。
 - [类与继承](/docs/classes/)：类、字段与继承。
+
+## 与闭包 / Callable 的关系（2026-12-24）
+
+函数值用不透明类型 `Callable` 表示，可空写作 `Callable?`（局部/参数流收窄、`as Callable?` 失败得 `null`）。详情见[函数值、lambda 与闭包](/docs/closures/)。

@@ -3,10 +3,10 @@ title: 模式匹配 match / case
 description: 按模式给值分类：字面量、枚举、容器、类与接口模式，守卫、绑定、穷尽性与不可达诊断。
 section: 语言指南
 order: 9
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
-从 2026-12-23 的「模式匹配 `match` / `case`」批次起，native 自举编译器支持 `match` / `case` 的 v1 子集（语句形式、缩进 `case` 臂、守卫、穷尽性/不可达检查）。完整规则、诊断模板、偏差 D-01..D-15 与验证记录见 [JADEER_MATCH_CASE_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_MATCH_CASE_CONTRACT.md)。`with` 自 2026-12-23 的 with 批次起也已支持，二者可以自由组合（见[上下文管理 with](/docs/with/)）。
+`match` 按模式给一个值分类：把 subject 与依次写出的 `case` 臂比较，执行第一个命中的臂。模式可以是字面量、枚举成员、容器结构、类字段，还能加守卫条件。编译器会检查是否覆盖了所有情况。`match` 可以与[上下文管理 with](/docs/with/)、异常处理等特性自由组合。
 
 ## 基本写法
 
@@ -86,16 +86,25 @@ func main() -> void:
 
 ```jadeer
 const LIMIT: int = 3
+class Point:
+    var x: int = 0
 enum Color { Red, Green }
 
 func main() -> void:
     match 42:
-        case Point:          # 绑定一个名为 Point 的变量，匹配任何值
-            print(Point)     # 42
+        case Point:          # 不是类型测试：声明了一个叫 Point 的变量，接住 42
+            print(Point == LIMIT, Point)     # false 42
     match Color.Red:
         case Red:            # 绑定名为 Red 的变量（不是枚举模式）
-            print(Red)       # 打印枚举值
+            print(Red == Color.Red)  # true：拿到的是整个 subject
 ```
+
+```text
+false 42
+true
+```
+
+第一个例子里，`case Point:` 看起来像“匹配 `Point` 类型的值”，实际上只是声明了一个叫 `Point` 的变量并接住 42——它遮蔽了上面的类名，且任何值都会命中。第二个例子里，`case Red:` 同样只是把 subject 整个绑定给 `Red`。
 
 需要类型测试用 `P()`（含子类；`null` 不匹配）；需要常量判断用守卫 `case n if n == LIMIT:`。`case n if v is P:` 收窄后可在臂体/守卫访问 `P` 的成员。
 
@@ -117,7 +126,7 @@ func f(v: int?) -> int:
 - capture / `as name` / `*rest` / `**rest` 引入的变量只在**该臂的守卫与臂体**内可见；可以遮蔽外层局部/参数/全局，臂结束后恢复。
 - 同一臂的模式里同名绑定只能出现一次（`DuplicatePatternBinding`）；OR 分支必须绑定相同名字与类型（`PatternBindingMismatch`）。
 - `_` 不能作 `as` 名或 rest 名（`ReservedName`），rest 名 `*_`、`**_` 也被拒绝。
-- 绑定是只读的：给绑定赋值会在语义分析阶段被拒绝（`AssignToConst`，见契约 D-05）。
+- 绑定是只读的：给绑定赋值会在语义分析阶段被拒绝（`AssignToConst`）。
 - 绑定类型：capture 常取 subject 的声明类型（可空值仍可空）；类模式 `Point() as p` 的 `p` 是 `Point`；接口模式 `I() as n` 的 `n` 是接口类型。
 
 ## 穷尽性（必须覆盖全部情况）
@@ -140,10 +149,10 @@ func f(v: int?) -> int:
 
 ## 与其它特性
 
-- **nullable**：字面量/枚举模式会解包一层 `T?`（`null` 永不匹配非 nulll 字面量）；类模式允许 `T?` 主体（`null` 不命中）；数组/映射模式不接受可空主体。
-- **枚举**：`Enum.Member` 支持 `from ... import`、别名导入、`from ... import *` 与 `模块别名.Enum.Member`。底层值重复的别名枚举上的成员模式在 native v1 被拒绝（契约 D-04）。
-- **泛型**：类型参数 subject 可捕获/通配；有界类型参数按上界视图匹配类模式（`case Base(a = v)`）；泛型类不能作类模式头（oracle 也拒绝 `Box(...)`）。
-- **abstract / trait / interface**：抽象类可作为类模式头；trait 只能用守卫 `is T`；接口只有零字段 `I()`；接口带属性子模式被拒绝（oracle 同）。
+- **nullable**：字面量与枚举模式会解包一层 `T?`（`null` 永不匹配非 null 的字面量）；类模式允许 `T?` 主体（`null` 不命中）；数组与映射模式不接受可空主体。
+- **枚举**：`Enum.Member` 支持 `from ... import`、别名导入、`from ... import *` 与 `模块别名.Enum.Member`。底层值重复的别名枚举上的成员模式目前被拒绝。
+- **泛型**：类型参数 subject 可捕获/通配；有界类型参数按上界视图匹配类模式（`case Base(a = v)`）；泛型类不能作类模式头。
+- **abstract / trait / interface**：抽象类可作为类模式头；trait 只能用守卫 `is T`；接口只有零字段 `I()`；接口带属性子模式被拒绝。
 - **异常**：`match` 可用于 `try`/`except`/`finally` 内；用户异常类可作类模式头，内建异常类不行；守卫/臂体异常照常传播。
 - **static / const**：`match` 可在静态方法内使用；`const` 不是模式（`case LIMIT:` 是 capture，见上）。
 - **调用语法**：subject/守卫里可正常使用默认参数、关键字实参、varargs 的调用。
@@ -166,9 +175,13 @@ func f(v: int?) -> int:
 ## v1 边界（非目标与已知差异）
 
 - 非目标：`match` 表达式、位置类模式 `P(a, b)`、常量/范围/类型测试模式、字典的非字符串键、泛型类模式头、泛型枚举、trait 作模式头、接口属性子模式、负数字面量模式、单行臂体。`with`×match 已由 2026-12-23 的 with 批次支持（`with` 内 `match`、`match` 臂内 `with`、`match` 绑定作管理器等）。
-- 已知差异（完整见契约 §1.3 / §12）：别名值枚举的成员模式在 native v1 拒绝（D-04）；给绑定赋值拒绝（D-05）；具体类/`any` 主体上 `Interface() as n` 的绑定取接口类型（D-06）；`print(any)` 持枚举值时显示 `<Kind>` 而不是 oracle 的 `Kind.A`（D-09）；`print(any)`/异常类与 `is T` 流收窄已按 oracle 对齐（D-08，旧负例 `gen_t3_neg_print_any` 因此翻转）。
+- 其他边界：底层值重复的别名枚举不能用作成员模式；具体类或 `any` 主体上 `Interface() as n` 的 `n` 取接口类型；`print(any)` 持有枚举值时显示 `<Kind>` 而不是 `Kind.A`。
 
 ## 运行期与字节码
 
 - 不新增值种类；`any` 主体上的容器种类测试使用唯一新增的 append-only opcode `JO_IS_TAG = 0x49`（operand `0=Array`/`1=Tuple`/`2=Dictionary`）；其余复用 `JO_EQ`（tag 严格，不用会做数值跨类型相等的 `JO_VALUE_EQ`）、`JO_IS_KIND`、`JO_LEN`、`JO_ARRAY_GET`/`JO_TUPLE_GET`、`JO_DICT_*`、`JO_GET_FIELD` 等既有 opcode。
 - `.jbc` 格式/版本/旧 opcode 不变；旧正例 `.jbc` 逐字节不变；旧镜像 validate 0。实现要点（subject 一次求值、纯测试阶段→绑定/rest 提交→守卫→臂体→join、绑定/临时槽为 GC 根、异常路径沿用既有异常表）见契约 §6。
+
+## 与闭包 / Callable 的关系（2026-12-24）
+
+`match`/`with` 可以出现在 lambda 体内，也可以包住 lambda；`match` 绑定与 `with` 别名可以被闭包捕获（只读）；`for` 循环变量在闭包捕获下每轮一个新 cell。`case Callable():` 不是合法模式头（`InvalidClassPatternType`）。详见[函数值、lambda 与闭包](/docs/closures/)。

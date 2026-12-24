@@ -3,7 +3,7 @@ title: 语言概览
 description: Jadeer 是一门什么样的语言，它有哪些特点，以及它如何把源码变成可运行的程序。
 section: 语言指南
 order: 1
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 Jadeer 是一门面向本地软件的静态类型编程语言。它的源码编译为字节码，再由原生虚拟机执行。
@@ -150,9 +150,23 @@ func main() -> void:
 - 异常路径上任一 `_exit` 返回 `true` 即抑制当前异常（其余外层 `_exit` 仍执行并收到同一异常）；`_exit` 自身抛出异常会替换当前异常并复位抑制。
 - `return` / `break` / `continue` 穿过 `with` 时同样执行 `_exit(null)`，返回值无效。
 - 进入后续管理器失败时，失败条目自身不调用 `_exit`，已进入的条目逆序以该异常退出。
-- native v1 收窄：`any` 动态管理器被拒绝（D-01，先用 `is` 收窄）；`with` 别名只读（赋值/`+=`/`out` 实参被拒绝，D-02）；接口/nullable 未收窄/无界类型参数等静态类型不是用户类时报告 `InvalidContextManager`。
+- 当前限制：`any` 类型的管理器被拒绝（先用 `is` 收窄到具体类）；`with` 的别名只读（赋值、`+=`、作为 `out` 实参都会被拒绝）；接口、未收窄的可空值、无界类型参数等静态类型不是用户类时报告 `InvalidContextManager`。
 
 完整规则、诊断与 v1 边界见[上下文管理 with](/docs/with/)。
+
+### 函数值、lambda 与闭包
+
+`Callable`、lambda 字面量与闭包捕获已进入自举编译器和原生运行时（oracle 对齐的 `Callable` + native v1 扩展的 lambda/闭包）：
+
+- **函数值**：顶层/导入函数、静态方法、绑定实例方法（**静态解析 + 绑定接收者，不做虚分派**）、trait 复制方法、泛型函数/方法；`is Callable` / `as Callable` / `as Callable?`；`Callable == Callable`（函数身份 / 绑定 (fn, receiver 身份) / 闭包身份）；`print` 格式 `<function f>` / `<static method C.m>` / `<bound method C.m>` / `<closure main$lambda$N>`。
+- **动态调用** `f(args...)`（`f: Callable`）：结果静态 `any`；实参按源码序先求值，再检查个数；个数不符抛可捕获 `TypeError`（不进入目标体）。v1 收窄：只接受纯位置实参；目标只能是普通必填位置形参签名（`UnsupportedCallableSignature`）；运行期只查个数、不做实参类型复查。
+- **lambda**：`func(x: T) -> R: expr`（表达式体，单行）或换行缩进 block 体；返回/参数类型必填；仅普通必填位置参数；静态类型恒 `Callable`。
+- **闭包捕获**：按引用共享 cell、晚绑定；不可捕获 `out` 形参（`CaptureOutParameter`）、捕获点须确定赋值（`CaptureNotInitialized`）；`for` 变量每轮新 cell；with 别名/match 绑定只读捕获；逃逸/嵌套/递归/GC 环。
+- **新诊断码**：`CaptureNotInitialized`、`CaptureOutParameter`、`UnsupportedCallableSignature`（phase=sema）；parity 诊断复用既有码（详见闭包契约 §7）。
+- **字节码/运行期**：不改 `.jbc` 版本/头/记录；append 4 opcode `JO_IS_CALLABLE=0x4B`、`JO_MAKE_CLOSURE=0x4C`、`JO_CALLABLE_ARITY=0x4D`、`JO_BIND_METHOD=0x4E`（首位保留 0x4F）；新 GC 对象 kind `OBJ_CLOSURE=16`（不可序列化）；`JO_IS_TAG` selector 扩到 0..6；`j_lang_value_eq` 的 `OBJ_METHOD` 相等；`print.render` 渲染扩展 + 项目名 `::` 去前缀。
+- **固定点**：stage1=stage2=stage3=**1,279,731 B**，SHA-256 `596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c`（旧种子 with 批次 1,235,294 B / `52d22269…ed1d9`）；fresh Release 重建 71.95 / 73.53 / 70.22 s。
+- **已知限制**：括号内换行表达式体 lambda 拒绝；`x is Callable?` 不支持（既有 `is T?` 缺口）；`import lib` 的模块限定 Callable 变量直接作 callee 走 emit 兜底（先赋局部或 `from lib import ...`）；arity TypeError 文案对调（可捕获性与时机正确）；**GC**：native VM 自 2026-12-24 自动垃圾回收批次起**默认自动回收**（闭包/cell 环与长循环分配的工作集不再线性增长，见[原生运行时](/docs/native-runtime/#垃圾回收)）。
+- 完整页面：[函数值、lambda 与闭包](/docs/closures/)；契约：[JADEER_CLOSURES_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CLOSURES_CONTRACT.md)；探针 `docs/probes/closures/` 202 条（oracle 202/202、native 195/195 + info 7/7）。
 
 ### 调用语法增强
 

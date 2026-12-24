@@ -3,7 +3,7 @@ title: 类与继承
 description: 用类定义自己的类型：字段、方法、构造器，以及单继承与方法覆写。
 section: 语言指南
 order: 6
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 类把数据和操作这些数据的方法组织在一起。Jadeer 的类支持单继承与方法覆写。 类还可以带类型参数（`class Box[T]:`），可以用 `abstract class`、`uses` 混入 trait、用 `implements` 实现接口——见[泛型与抽象类型](/docs/generics-abstractions/)。
@@ -281,7 +281,7 @@ func main() -> void:
         print("body", v)
 ```
 
-协议查找沿继承链进行、运行时按实际类虚分派；trait `uses` 复制来的成员也可作钩子（显式接口实现 `func I._enter` 不算）。多管理器、异常抑制/替换、进入失败清理与 `return`/`break`/`continue` 的完整规则见[上下文管理 with](/docs/with/)；`any` 动态管理器在 native v1 被拒绝。
+协议查找沿继承链进行、运行时按实际类虚分派；trait `uses` 复制来的成员也可作钩子（显式接口实现 `func I._enter` 不算）。多管理器、异常抑制/替换、进入失败清理与 `return`/`break`/`continue` 的完整规则见[上下文管理 with](/docs/with/)；`any` 动态管理器目前被拒绝。
 
 ## 类的限制
 
@@ -306,3 +306,7 @@ func main() -> void:
 
 - [类型与容器](/docs/types-collections/)：字段中常用的容器类型。
 - [标准库](/docs/stdlib/)：文件读写与命令行参数。
+
+## 方法引用（2026-12-24）
+
+实例方法可经实例取为 `Callable` 值（`var f: Callable = p.hit`，绑定接收者），静态方法用 `C.helper`。方法引用是**静态解析 + 绑定接收者**（不做虚分派：`b: Base = Sub.new(); b.m` 绑定 `Base.m`），而直接调用 `b.m()` 仍虚分派。详见[函数值、lambda 与闭包](/docs/closures/)。

@@ -3,10 +3,10 @@ title: 调用语法增强
 description: 给函数更多调用方式：默认参数、关键字实参、varargs、out 与实参展开。
 section: 语言指南
 order: 8
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
-从 2026-12-23 的「调用语法增强」批次起，native 自举编译器支持**默认参数**、**关键字实参**、**可变参数（`*args` / `**kwargs`）**、**`out` 参数**与 **`*` / `**` 实参展开**的 v1 子集。本页给出常用写法和边界；完整规则、诊断码与验证探针见 [JADEER_CALL_SYNTAX_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CALL_SYNTAX_CONTRACT.md)。
+Jadeer 支持几种让函数调用更灵活的写法：**默认参数**、**关键字实参**、**可变参数（`*args` / `**kwargs`）**、**`out` 参数**，以及用 `*` / `**` **展开**容器作为实参。本页介绍它们的用法、规则与当前版本的边界。
 
 ## 默认参数
 
@@ -153,7 +153,7 @@ func main() -> void:
 | `any` 动态调用 | 只支持纯位置实参；关键字、spread、`out` 在编译期拒绝；默认省略也不支持 |
 | 不支持的默认写法 | 类 `const` 作默认、枚举成员作 `int` 默认值在 Sema 拒绝；不支持 `import lib` 模块别名常量作默认 |
 | `out` | 写回越界等故障走 native 运行期错误通道（不保证可捕获）；接口属性不能作 out 目标；`out` 与 spread 不能混用 |
-| 其他 | 解构式展开（如数组/元组字面量里的 `*`）不在本批；`Callable`、`async`/`await`/`signal`、注解/AI 仍为非目标（`match`/`case` 已由 2026-12-23 的[模式匹配](/docs/match-case/)批次支持；`with` 已由[上下文管理 with](/docs/with/)批次支持，管理器表达式与钩子方法体都可使用默认/关键字/varargs/out/spread 调用） |
+| 其他 | 解构式展开（如数组/元组字面量里的 `*`）不在本批；`async`/`await`/`signal`、注解/AI 仍为非目标（`Callable`/函数值/动态调用/闭包已由 2026-12-24 的[函数值、lambda 与闭包](/docs/closures/)批次支持——动态 Callable 调用 v1 仅纯位置实参、普通必填位置形参目标；`match`/`case` 已由 2026-12-23 的[模式匹配](/docs/match-case/)批次支持；`with` 已由[上下文管理 with](/docs/with/)批次支持，管理器表达式与钩子方法体都可使用默认/关键字/varargs/out/spread 调用） |
 
 :::note 旧调用诊断码已对齐
 自本批起，用户函数与方法的调用诊断使用 `CallArgumentCount`、`CallArgumentType`、`UnknownKeywordArgument`（旧名 `CallArity`、`CallArgType`、`UnknownKeywordArg` 仅保留在标准库函数的 legacy 路径上）。
@@ -161,8 +161,7 @@ func main() -> void:
 
 ## 延伸阅读
 
-- [语言指南](/docs/language-overview/)：按主题阅读语言
-- [函数与可空安全](/docs/functions-null-safety/)：函数声明与可空类型
+- [函数与可空安全](/docs/functions-null-safety/)：函数声明的基础与可空类型
+- [类与继承](/docs/classes/)：方法、`super` 与重写
+- [模式匹配](/docs/match-case/)：另一种按值分支的写法
 - [路线图与限制](/docs/roadmap/)：完整能力清单
-- [调用语法增强契约](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CALL_SYNTAX_CONTRACT.md)：完整规则、诊断、探针与偏差
-- [调用语法增强集成报告](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CALL_SYNTAX_INTEGRATION_REPORT_2026-12-23.md)：验收数字与固定点

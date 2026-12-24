@@ -3,7 +3,7 @@ title: 异常处理
 description: 用 try / except / else / finally 与 raise 处理错误；内置异常层级、用户异常类，以及未捕获异常的输出与退出码。
 section: 语言指南
 order: 5
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 Jadeer 支持 **异常处理 v1**：`try` / `except` / `else` / `finally`、
@@ -317,3 +317,7 @@ finally
 - 异常路径上 `_exit` 返回 `true` 会抑制该异常（`with` 之后的语句继续执行）；`_exit` 自己抛出的异常会替换当前异常并复位抑制。多个管理器逆序退出，所有已进入管理器的 `_exit` 仍会执行并收到同一异常。
 - 进入后续管理器失败时，已进入的管理器逆序以该异常退出；失败条目自身的 `_exit` 不调用。
 - 完整规则见[上下文管理 with](/docs/with/)。
+
+## 与闭包 / Callable 的关系（2026-12-24）
+
+被调方（含 lambda 体）抛出的异常穿过动态调用传播到调用方的 `except`；lambda 内也可以 `try`/`raise`/`finally`。动态调用的实参个数不符抛可捕获的 `TypeError`。详见[函数值、lambda 与闭包](/docs/closures/)。

@@ -4,7 +4,7 @@ description: Jadeer 的编译器由 Jadeer 自己写成。本页介绍它的工�
 section: 工程与参考
 order: 4
 navKey: selfhost
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 Jadeer 的编译器是用 Jadeer 自己编写的。这件事本身有一个很有意思的推论：**编译器可以编译它自己**。
@@ -37,19 +37,19 @@ Jadeer 已经达到了固定点。仓库里的三个镜像完全相同：
 
 | 文件 | 大小 | SHA-256 |
 |---|---|---|
-| `stage1.jbc` | 1,235,294 字节 | `52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9` |
-| `stage2.jbc` | 1,235,294 字节 | 同上 |
-| `stage3.jbc` | 1,235,294 字节 | 同上 |
+| `stage1.jbc` | 1,279,731 字节 | `596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c` |
+| `stage2.jbc` | 1,279,731 字节 | 同上 |
+| `stage3.jbc` | 1,279,731 字节 | 同上 |
 
-`build/selfhost/fixpoint.txt` 记录了这一结果（2026-12-23 with 上下文管理批次 t7 重建；此前固定点为模式匹配批次 1,206,895 B / `4fdd979a…ca8a`、调用语法增强批次 1,101,498 B / `cc5973cf…1941`、泛型 / 抽象类型批次 991,862 B / `fe6c7e6b…e686`、异常批次 834,366 B / `27e8dd81…779a`、批次 1 761,509 B / `742a8c21…985f`）：
+`build/selfhost/fixpoint.txt` 记录了这一结果（2026-12-24 闭包 / lambda / 函数值 / Callable 批次 t9 重建；此前固定点为 with 上下文管理批次 1,235,294 B / `52d22269…ed1d9`、模式匹配批次 1,206,895 B / `4fdd979a…ca8a`、调用语法增强批次 1,101,498 B / `cc5973cf…1941`、泛型 / 抽象类型批次 991,862 B / `fe6c7e6b…e686`、异常批次 834,366 B / `27e8dd81…779a`、批次 1 761,509 B / `742a8c21…985f`）：
 
 ```text
-stage1.jbc bytes: 1235294
-stage1.jbc sha256: 52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9
+stage1.jbc bytes: 1279731
+stage1.jbc sha256: 596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
 stage2.jbc bytes: 1235294
-stage2.jbc sha256: 52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9
+stage2.jbc sha256: 596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
 stage3.jbc bytes: 1235294
-stage3.jbc sha256: 52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9
+stage3.jbc sha256: 596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
 fixed_point: True
 validate: stage1=valid stage2=valid stage3=valid (exit 0)
 build_seconds: stage1(old-seed->stage1)=69.10 stage1->stage2=69.37 stage2->stage3=68.98
@@ -61,7 +61,7 @@ build_seconds: stage1(old-seed->stage1)=69.10 stage1->stage2=69.37 stage2->stage
 
 ## 亲自验证固定点
 
-你不需要相信文档，可以自己验证。推荐用统一 `jadeer` 命令（成功退出 0、编译失败退出 4；优化后每一步约 **69 秒**，请用 Release 构建的 `jadeer`/`jadeer-vm`，并在 header/VM 布局变化后清理并重新 configure/build）：
+你不需要相信文档，可以自己验证。推荐用统一 `jadeer` 命令（成功退出 0、编译失败退出 4；当前源码规模下每一步约 **72–78 秒**，请用 Release 构建的 `jadeer`/`jadeer-vm`，并在 header/VM 布局变化后清理并重新 configure/build）：
 
 ```powershell
 # 第一步：用 stage1 编译器编译自己，得到新的 stage2
@@ -78,7 +78,7 @@ Get-FileHash .\build\selfhost\stage1.jbc, .\stage2-check.jbc, .\stage3-check.jbc
 .\build\Release\jadeer-jbc.exe validate .\stage3-check.jbc
 ```
 
-也可以用底层 `jadeer-vm` 命令完成同样的事（在仓库根目录执行）：
+也可以用底层 `jadeer-vm` 命令完成同样的事（无需在仓库根目录执行；`jadeer-vm` 自带 Unicode 标量资源回退，见[项目命令](/docs/project-commands/)）：
 
 ```powershell
 # 第一步：用 stage1 编译器编译器，得到新的 stage2
@@ -94,11 +94,11 @@ Get-FileHash .\build\selfhost\stage1.jbc, .\stage2-check.jbc, .\stage3-check.jbc
 三个哈希应该完全一致。
 
 :::note 需要等待一会儿
-每一步都要让虚拟机完整运行一遍编译器，编译器本身是个不小的程序。2026-12-22 的自举性能优化（`str.at` 码点偏移表）之后，用 Release 构建的 `jadeer-vm` 每一步约 20 秒（旧版约 7 分钟）；Debug 构建约慢 2.24 倍。异常处理批次 t7 重建（834,366 B）曾实测 26.14 / 28.48 / 28.04 s；泛型 / 抽象类型批次 t9 最终固定点重建（991,862 B，fresh Release）实测：旧种子→stage1 35.71 s、stage1→stage2 45.80 s、stage2→stage3 45.76 s；调用语法增强批次 t7 最终固定点重建（1,101,498 B，fresh Release）实测：旧种子→stage1 53.73 s、stage1→stage2 56.54 s、stage2→stage3 57.29 s；模式匹配 match/case 批次 t7 最终固定点重建（1,206,895 B，fresh Release；旧种子为调用语法增强批次 1,101,498 B）实测：旧种子→stage1 66.86 s、stage1→stage2 67.13 s、stage2→stage3 68.09 s；**with 上下文管理批次 t7 最终固定点重建（1,235,294 B，fresh Release；旧种子为模式匹配批次 1,206,895 B）实测：旧种子→stage1 69.10 s、stage1→stage2 69.37 s、stage2→stage3 68.98 s**。命令结束时不会有额外的提示，请耐心等待它返回。
+每一步都要让虚拟机完整运行一遍编译器，编译器本身是个不小的程序。2026-12-22 的自举性能优化（`str.at` 码点偏移表）之后，用 Release 构建的 `jadeer-vm` 每一步约 20 秒（旧版约 7 分钟）；Debug 构建约慢 2.24 倍。异常处理批次 t7 重建（834,366 B）曾实测 26.14 / 28.48 / 28.04 s；泛型 / 抽象类型批次 t9 最终固定点重建（991,862 B，fresh Release）实测：旧种子→stage1 35.71 s、stage1→stage2 45.80 s、stage2→stage3 45.76 s；调用语法增强批次 t7 最终固定点重建（1,101,498 B，fresh Release）实测：旧种子→stage1 53.73 s、stage1→stage2 56.54 s、stage2→stage3 57.29 s；模式匹配 match/case 批次 t7 最终固定点重建（1,206,895 B，fresh Release；旧种子为调用语法增强批次 1,101,498 B）实测：旧种子→stage1 66.86 s、stage1→stage2 67.13 s、stage2→stage3 68.09 s；**with 上下文管理批次 t7 最终固定点重建（1,235,294 B，fresh Release；旧种子为模式匹配批次 1,206,895 B）实测：旧种子→stage1 69.10 s、stage1→stage2 69.37 s、stage2→stage3 68.98 s**；**2026-12-23 项目命令 + Unicode 自包含集成 t8 最终稳定树复测（compiler/src 未变，种子仍 1,235,294 B / `52d22269…ed1d9`；三件套 iso、无源码根 cwd，fresh out-of-tree Release）实测：73.34 / 67.85 / 70.02 s，三级哈希相同、validate 0**；**闭包 / Callable 批次 t9 最终固定点重建（1,279,731 B，fresh Release）实测 71.95 / 73.53 / 70.22 s；2026-12-24 自动垃圾回收批次 t7 在自动 GC 默认开启的 VM 上重建（`compiler/src` 未变，种子同哈希）实测 78.04 / 75.84 / 76.85 s——自动 GC 让编译过程的峰值内存从 11.3 GB 降到 653 MiB，墙钟只慢 6–10%**。命令结束时不会有额外的提示，请耐心等待它返回。
 :::
 
-:::note 必须在仓库根目录执行
-直接经 `jadeer-vm` 运行 stage1 时必须在仓库根目录执行：编译器按相对路径加载 `compiler/src/lexer/unicode_scalars.txt`。统一 `jadeer` 会自动定位源码根并设置编译器的 cwd，因此可在任意 cwd 使用。
+:::note 不需要在仓库根目录执行
+自 2026-12-23 起，直接经 `jadeer-vm` 运行 stage1 **不必在仓库根目录执行**：编译器读取 `compiler/src/lexer/unicode_scalars.txt` 时，若真实文件不存在，`jadeer-vm.exe` 会按 Unicode 标量范围即时合成表（4,382,592 字节，SHA-256 `e0a7693f…6847e`）；真实文件存在时优先读取。`jadeer.exe` 也不再要求源码根：能找到旧源码根（显式 `JADEER_SOURCE_ROOT` 或可执行文件祖先）时仍把编译器 cwd 设为它，否则用调用方 cwd。`stage1.jbc`、`.jbc` 格式与旧种子兼容性均未改变。
 :::
 
 验证完成后可以删除生成的文件：
@@ -181,11 +181,11 @@ var checksum: int = fnv1a64(image)           # 一次计算校验和
 | 批次 1（2026-12-22） | `batch1_t2_*`、`batch1_t3_*`、`batch1_t4_*`（含项目模式目录 `batch1_t*_project*`） | 43 个顶层文件 | 正例/负例/运行期失败；期望见 `compiler/fixtures/batch1_t*_README.md` |
 | 项目模式 | `containers_project`、`batch1_t2_project`、`batch1_t2_project_neg`、`batch1_t3_project`、`batch1_t4_project`、`exc_t2_project`、`exc_t2_project_same_name`、`exc_t3_project`、`exc_t3_project_uncaught`、`gen_t2_project`、`gen_t3_project`、`oop_project_iface`、`oop_project_trait` | 13 个目录 | `jadeer build/check/run --sema-root <dir>` |
 | 异常处理批次（2026-12-22） | `exc_t2_*`（前端 26 项：正例/负例/诊断/流分析）、`exc_t3_*`（运行期 6 项 + 2 个项目目录）、`exc_t10_*`（finally 体内嵌套 try 2 项） | 31 个顶层 `.jde` 文件 + 4 个项目目录 | 正例/负例/运行期输出/未捕获输出/退出码；期望见 `compiler/fixtures/exc_t*_README.md`；runner：`exc_t2_run_frontend_tests.py`、`exc_t3_run_runtime_tests.py` |
-| 泛型前端（2026-12-22） | `gen_t2_*`（正例矩阵/上界视图/擦除运行期/旧下标/遮蔽/负例） | 45 个顶层 `.jde` + `gen_t2_project` | runner `gen_t2_run_tests.py`：46 checks 全过；多处与 oracle 实测对拍（`docs/probes/generics_abstract/`，277 条） |
-| 泛型 emitter / runtime（2026-12-22） | `gen_t3_*`（擦除身份/泛型方法 print/运行期相等/print/负例） | 9 个顶层 `.jde` + `gen_t3_project` | runner `gen_t3_run_tests.py`：42 checks 全过（validate/两次 dump 确定/oracle 对拍/旧种子回归） |
-| abstract / trait / interface（2026-12-22） | `oop_*`（abstract/trait/interface/泛型组合/项目/负例） | 46 个顶层 `.jde` + `oop_project_iface`、`oop_project_trait` | runner `oop_run_tests.py`：192 checks 全过（含 `--oracle` 复核；`reject_ok` 的 D-01/D-02/D-03/D-15 形态见 `oop_README.md`） |
+| 泛型前端 | `gen_t2_*`（正例矩阵/上界视图/擦除运行期/旧下标/遮蔽/负例） | 45 个顶层 `.jde` + `gen_t2_project` | runner `gen_t2_run_tests.py`：46 checks 全过 |
+| 泛型 emitter / runtime（2026-12-22） | `gen_t3_*`（擦除身份/泛型方法 print/运行期相等/print/负例） | 9 个顶层 `.jde` + `gen_t3_project` | runner `gen_t3_run_tests.py`：42 checks 全过（validate 通过、两次 dump 一致、旧种子回归不变） |
+| abstract / trait / interface（2026-12-22） | `oop_*`（abstract/trait/interface/泛型组合/项目/负例） | 46 个顶层 `.jde` + `oop_project_iface`、`oop_project_trait` | runner `oop_run_tests.py`：192 checks 全过 |
 
-旧正例覆盖了语言的各个方面：类与继承、枚举、运算符、字符串、浮点数、模块导入、容器；批次 1 新增 fixtures 覆盖 nullable 收窄、super、static/const、MissingReturn/确定赋值、print(float/容器)、转换、数学与 assert；异常处理批次新增 fixtures 覆盖 try/except/else/finally、raise/raise from/裸重抛、19 个内置异常类与用户异常类、finally 全控制流与覆盖、跨函数/方法/构造器/模块/跨模块、未捕获输出与退出码；**泛型与抽象类型批次**新增 fixtures 覆盖泛型类/函数/方法、上界/上界视图、显式类型实参（不推断）、泛型继承/重写/super、类型擦除、abstract class/抽象方法、块式 trait+uses 复制/冲突/静态/const、interface/implements/显式实现/满足性/动态分派/属性读写、跨模块项目；反例检查编译器能否正确拒绝错误的程序（含 L1 诊断 code/message/span 对齐的探针语料 `docs/probes/exceptions/` 218 条与 `docs/probes/generics_abstract/` 277 条 oracle 实测）。
+旧正例覆盖了语言的各个方面：类与继承、枚举、运算符、字符串、浮点数、模块导入、容器。此后各批次新增的 fixtures 分别覆盖：可空收窄、`super`、静态成员与类常量、缺失返回值与确定赋值、`print` 浮点与容器、类型转换、数学函数与 `assert`；异常处理；泛型与抽象类型；调用语法；模式匹配；`with`。反例则检查编译器能否正确拒绝错误的程序。
 
 可以用下面的方式运行一个用例：
 
@@ -203,3 +203,20 @@ dict ok
 - [项目结构](/docs/project-structure/)：仓库的目录布局与多文件项目。
 - [原生运行时](/docs/native-runtime/)：`.jbc` 镜像的格式与执行方式。
 - [路线图与限制](/docs/roadmap/)：编译器目前还不支持哪些功能。
+
+## 闭包 / lambda / 函数值 / Callable 批次（2026-12-24）
+
+自举编译器（`compiler/src`）新增 lambda 字面量与闭包捕获的前端/发射支持：`Callable` 类型与函数值（函数/静态/绑定方法引用，静态解析目标 + 绑定接收者）、动态调用（`kind="callable"`；编号检查可捕获 `TypeError`）、`is Callable` / `as Callable` / `as Callable?`、Callable 的 `==` 与 print、Callable/`Callable?` 的 `print.render` 门禁；`HirLambdaExpr`/`HirMethodRefExpr`、`HirFunction.is_lambda/capture_count`、`HirLocal.is_boxed`；box-aware local（参数/self 入口、var 初始化、for 每轮、match 绑定、with 别名、except 绑定处新建 cell）；lambda 每次求值新建闭包（`JO_MAKE_CLOSURE`）。
+
+- 编译器代码本身仍是 bootstrap-safe（不使用 lambda 等本批新语法）；旧 seed（with 批次）可编译新 `compiler/src` 得到 stage1。
+- 固定点：stage1 = stage2 = stage3 = **1,279,731 B**，SHA-256 `596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c`；旧种子 1,235,294 B / `52d22269…ed1d9` → stage1 71.95 s → stage2 73.53 s → stage3 70.22 s（fresh Release，三件套 iso）；validate 0。
+- 验证：oracle 探针 202/202、native compare 195/195 + info 7/7、t2 前端 fixtures 202/202、t3 运行期 fixtures 127/127、旧 fixtures 467/467（161 正例 `.jbc` 逐字节相同）、ctest 29/29。
+- 新 fixtures 前缀：`closures_t2_*`（前端，202 项，`compiler/fixtures/closures_t2_tests/`）、`closures_t3_*`（运行期，127 项，`compiler/fixtures/closures_t3_tests/`）。
+
+## 自动垃圾回收批次（2026-12-24）
+
+这一批只改原生运行时（`runtime-native/`），**不改 `compiler/src`**：VM 默认在分配安全点按阈值自动做 mark-sweep。因此重建出来的固定点与之前**逐字节相同**——这本身也是验收的一部分（自动 GC 不能改变编译器的输出）。
+
+- 固定点：stage1 = stage2 = stage3 = **1,279,731 B**，SHA-256 `596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c`（previous_seed 同哈希）；fresh Release 三件套 iso、`JADEER_*` 清空、自动 GC 默认开启：78.04 / 75.84 / 76.85 s；validate 0。
+- 自举过程的内存：峰值工作集从 11.3 GB（不回收）降到 **653 MiB**（76 次自动回收，最长一次暂停 0.69 s），墙钟只慢 6–10%。
+- 验证：ctest 31/31 × {Release, Debug} × {默认, 激进, 禁用}；独立套件 65/65 × 6 配置；ASan 0 报告；CLI 846；diagnostics 25/25；旧 fixtures 796/796 编译相同 + 369/369 运行相同；旧镜像 9 个 validate 0。

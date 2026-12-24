@@ -68,7 +68,7 @@ print(none)                    # null
 - 浮点数按 **最短往返** 十进制输出：`1.0`、`0.0`、`-0.0`、`inf`、`-inf`、`NaN`（`print(1.0e999)` 输出 `inf`）。
 - 容器里的字符串用单引号并转义 `\`、`'`、换行、回车、制表符；其它字符原样输出。元组的单元素写作 `(7,)`，空元组 `()`。
 - 字典与集合保持**插入顺序**；空集合输出 `set()`，空字典 `{}`。
-- 不支持打印的值：enum、类实例、`Callable`、`Range`、`Task`、`any`（会产生编译错误）。
+- 不支持打印的值：enum、类实例、`Range`、`Task`（会产生编译错误）；`any` 与异常值自模式匹配批次起可打印，`Callable` 自 2026-12-24 闭包批次起可打印（`<function f>` / `<static method C.m>` / `<bound method C.m>` / `<closure main$lambda$N>`）。
 - 可空的 `float?`、容器? 也支持：值为 `null` 时输出 `null`。
 
 ### 转换函数
@@ -89,7 +89,7 @@ print(bool(0), bool("x"))                    # false true
 print(String(12), String(1.5))               # 12 1.5
 ```
 
-解析失败（例如 `int("abc")`、`float("1e")`）或 `int(NaN/Inf)` 是**运行期失败**：程序以未捕获的 `HostBadArg` 终止（退出码 1）。这类 Host builtin 失败不属于可捕获的内置异常层级，即使语言已有 `try/except` 也不能用 `except ValueError` 接住（契约 D-01；见[异常处理](/docs/exceptions/)）。`assert(false)` 的 `AssertionError` 则是可捕获的例外。
+解析失败（例如 `int("abc")`、`float("1e")`）或 `int(NaN/Inf)` 是**运行期失败**：程序以未捕获的 `HostBadArg` 终止（退出码 1）。这类内建函数的失败不能用 `except ValueError` 接住，详见[异常处理](/docs/exceptions/#两种运行期失败)。`assert(false)` 抛出的 `AssertionError` 则是可捕获的例外。
 
 ### 数学函数
 

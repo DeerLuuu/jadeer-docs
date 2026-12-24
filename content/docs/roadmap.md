@@ -3,7 +3,7 @@ title: 路线图与限制
 description: Jadeer 当前能做什么、还不能做什么，以及接下来的开发方向。
 section: 工程与参考
 order: 6
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 本页是 Jadeer 当前能力的完整清单。如果你想知道某个功能现在能不能用，在这里能找到答案。
@@ -19,6 +19,10 @@ updated: 2026-12-23
 > 2026-12-23（模式匹配批次）：自举编译器新增 **`match` / `case`** 的 v1 子集（语句形式、守卫、穷尽性/不可达检查、字面量/枚举/容器/类/接口模式）。详见[模式匹配 match / case](/docs/match-case/)。
 >
 > 2026-12-23（with 上下文管理批次）：自举编译器新增 **`with` 语句与资源清理** 的 v1 子集（`_enter` / `_exit` 协议、多管理器逆序退出、异常抑制/替换/进入失败清理、`return`/`break`/`continue` 清理；唯一追加 opcode `JO_GET_PENDING=0x4A` 已实现但本批 emitter 不发射）。详见[上下文管理 with](/docs/with/)。
+>
+> 2026-12-24（闭包 / lambda / 函数值 / Callable 批次）：自举编译器新增 **`Callable` 函数值**、**lambda 字面量**、**闭包捕获**（按引用共享 cell / 晚绑定 / for 每轮新 cell / 逃逸 / 嵌套 / 递归）与**动态调用**；`is Callable` / `as Callable`、`Callable ==`、`print` 新格式；append opcode `JO_IS_CALLABLE=0x4B`、`JO_MAKE_CLOSURE=0x4C`、`JO_CALLABLE_ARITY=0x4D`、`JO_BIND_METHOD=0x4E` + `OBJ_CLOSURE=16`。详见[函数值、lambda 与闭包](/docs/closures/)。
+>
+> 2026-12-24（自动垃圾回收批次）：原生运行时**默认自动回收**不可达对象——按分配计数 / 记账字节双阈值（默认下限 65,536 对象 / 256 MiB）触发完整、精确、非移动的 mark-sweep，程序输出与编译器字节不变；长循环分配的工作集不再线性增长（自举编译峰值内存 11.3 GB → 653 MiB，墙钟 ×1.06–1.10；最长暂停 0.7 s）。配置经环境变量 `JADEER_GC_DISABLE` / `JADEER_GC_THRESHOLD` / `JADEER_GC_BYTES` / `JADEER_GC_DEBUG`。详见[原生运行时](/docs/native-runtime/#垃圾回收)。
 
 ## 支持的语言特性
 
@@ -32,6 +36,7 @@ updated: 2026-12-23
 | 上下文管理 | `with <expr> [as name] (, ...)*:` + 缩进 suite（语句）；`_enter`/`_exit` 协议（继承链/虚分派/trait copies/抽象类/泛型/有界类型参数）；别名类型=`_enter` 返回类型、作用域限 suite、只读；多管理器左进右出、异常抑制/替换/进入失败清理、return/break/continue(null 实参)；与 try/finally、match、nullable、调用语法、static/const/super、跨模块交互；详见[上下文管理 with](/docs/with/) |
 | 异常处理 | `try` / `except` / `else` / `finally`（多 except、`except Type:` / `except Type as e:`、嵌套；**没有裸 `except:`**，catch-all 用 `except BaseException:`）；`raise expr`、`raise expr from expr`、handler 内裸 `raise`；19 个内置异常类及继承匹配；用户异常类 v1（`extends` 异常类 + 可选 `_init(message)` 调 `super._init(message)`）；异常跨函数/方法/构造器/模块；未捕获输出与退出码 1 |
 | 函数 | 顶层函数、递归、显式的参数与返回类型 |
+| 函数值 / 闭包 | `Callable` / `Callable?`；函数/静态/绑定方法引用（静态解析 + 绑定接收者）；动态调用（v1：纯位置实参、普通必填位置形参目标、只查个数）；`is Callable`/`as Callable`/`as Callable?`；`==`/print；lambda 字面量；闭包捕获（共享 cell、晚绑定、for 每轮新 cell、with/match 绑定只读、逃逸/嵌套/递归）；详见[函数值、lambda 与闭包](/docs/closures/) |
 | 调用语法 | 默认参数（默认常量表达式、每次调用新鲜）、关键字实参、`*args`/`**kwargs`、`out` 参数、`*`/`**` 实参展开；详见[调用语法增强](/docs/call-syntax/) |
 | 可空安全 | 局部/参数的流敏感收窄；`null` 字面量、可空类型与 `T?` |
 | 类 | 字段、方法、`_init` 构造器、单继承、方法覆写、动态分派、`super.method(...)`、`super._init(...)`、子类 `_init` |
@@ -56,7 +61,7 @@ updated: 2026-12-23
 | 特性 | 说明 |
 |---|---|
 | 异步 | 没有 `async`、`await`、`Task`、`signal` |
-| 高阶函数 | 没有 `Callable`、lambda、闭包，函数不能作为值传递 |
+| 函数签名类型 | 没有 `func(...) -> ...` 类型语法；`Callable` 不携带签名、不可参数化；lambda 不能有默认/`*args`/`**kwargs`/`out`/类型参数/async |
 
 ## 使用上的限制
 
@@ -85,7 +90,7 @@ updated: 2026-12-23
 | 局部变量与参数 | `if v != null:`、`if v == null: return`、`elif`、`else`、`and`/`or`/`not (...)`、`while v != null:` 条件内，`v` 被收窄为非空类型，可用于运算、下标、成员访问与方法调用 |
 | 何时失效 | 对 `v` 赋值或复合赋值后收窄复位；分支汇合时任一分支没有的事实会丢弃；循环退出后按声明类型 |
 | 不能收窄的对象 | 字段（`obj.f`、`self.f`）、下标（`a[i]`）、`const` 局部、模块级变量 |
-| 不支持的写法 | `is null` / `is not null` 不是合法语法；三元表达式 `a if cond else b` 不产生收窄。`is T` 为真分支的**类型收窄**自 2026-12-23 模式匹配批次起支持（`if a is Dog: a.speak()`，D-08） |
+| 不支持的写法 | `is null` / `is not null` 不是合法语法；三元表达式 `a if cond else b` 不产生收窄。`is T` 为真分支的**类型收窄**自 2026-12-23 起支持（`if a is Dog: a.speak()`） |
 | 仍会报错 | 未收窄的可空值不能参与算术、取下标或调用方法；`== null`/`!= null` 以外的直接使用会被拒绝 |
 
 ### 模式匹配（v1 边界）
@@ -96,10 +101,10 @@ updated: 2026-12-23
 | 名字陷阱 | 单标识符/类型名/枚举名/常量名永远是 capture；类型测试写 `P()`；没有常量模式（用守卫 `n == LIMIT`）与负数字面量模式 |
 | 穷尽性 | 无守卫的 `_`/capture/`_ as name`（或含这些分支的 OR）兜底；否则只有枚举主体能靠枚举成员覆盖（nullable 枚举还要无守卫的 `null`）；`bool` 的 true/false 不算穷尽，需要 `_`；守卫臂不参与 |
 | 不可达 | 只两条：无守卫不可反驳臂之后全部臂；枚举成员被此前无守卫臂的顶层枚举成员覆盖。重复字面量臂**不**报 |
-| 绑定 | 仅在该臂守卫/臂体可见，可遮蔽外层；同名重复报错；OR 分支须同名同型；绑定只读（赋值报错，D-05）；`_` 不能作 `as`/rest 名 |
+| 绑定 | 仅在该臂守卫/臂体可见，可遮蔽外层；同名重复报错；OR 分支须同名同型；绑定只读（赋值报错）；`_` 不能作 `as`/rest 名 |
 | nullable | 字面量/枚举模式解包一层 `T?`；类模式允许 `T?` 主体（`null` 不命中）；数组/映射不接受可空主体 |
-| 枚举/泛型/类/接口 | 别名值枚举的成员模式在 native v1 拒绝（D-04）；有界类型参数按上界 view 匹配类模式；泛型类不能作类模式头；抽象类可作头；trait 只能在守卫 `is T`；接口只有零字段 `I()`；内建异常类不能作类模式头（用户异常类可以） |
-| 已知差异 | `Interface() as n` 在具体类/`any` 主体上绑定接口类型（D-06）；`print(any)` 持枚举值显示 `<Kind>`（D-09）；`print(any)`/异常类与 `is T` 收窄已对齐 oracle（D-08） |
+| 枚举/泛型/类/接口 | 别名值枚举的成员模式目前被拒绝；有界类型参数按上界 view 匹配类模式；泛型类不能作类模式头；抽象类可作头；trait 只能在守卫 `is T`；接口只有零字段 `I()`；内建异常类不能作类模式头（用户异常类可以） |
+| 已知差异 | `Interface() as n` 在具体类/`any` 主体上绑定接口类型；`print(any)` 持枚举值显示 `<Kind>` |
 | 非目标 | `match` 表达式、位置类模式、常量/范围/类型测试模式、非字符串字典键、泛型枚举、单行臂体（`with`×match 已由 with 批次支持） |
 
 ### 上下文管理 `with`（v1 边界）
@@ -112,7 +117,7 @@ updated: 2026-12-23
 | 别名 | 类型 = `_enter` 返回类型；作用域限 suite；可遮蔽外层；只读（赋值/`+=`/`out` 实参报 `AssignToConst`）；`as _` → `ReservedName`；同语句重名 → `DuplicateDeclaration`；后续条目表达式看不到前面别名 |
 | 异常与控制流 | 异常路径 `_exit(error)` 返回 true 抑制（任一 true 即抑制，其余 exit 仍执行并收到同一异常）；`_exit` 抛异常替换当前异常并复位抑制；进入失败：失败条目自身不 exit、已进入前缀逆序 exit(该异常)；正常/`return`/`break`/`continue` 的 `_exit(null)` 返回值无效；`return` 表达式先求值 |
 | 流 | 正常出口 = 代码块正常出口；块内给外层局部的赋值 DA 流出；块内新收窄不流出；可落空的非 void 函数 → `MissingReturn` |
-| 已知差异 / 非目标 | **D-01**：`any` 动态管理器 Sema 拒绝（oracle 支持运行期按名查协议）；**D-02**：别名赋值/`+=`/`out` 实参 Sema 拒绝（oracle 为 check 过/run lower 崩）；非目标：async/await 上下文管理器、生成器/协程 with、任意动态协议发现；D-03/D-04 为 oracle 跨模块 quirk 仅 info |
+| 已知差异 / 非目标 | `any` 动态管理器在语义分析阶段被拒绝；别名赋值/`+=`/`out` 实参被拒绝；非目标：async/await 上下文管理器、生成器/协程 with、任意动态协议 |
 | 运行期 | 唯一追加 append-only opcode `JO_GET_PENDING=0x4A`（读当前帧最内层挂起异常或 `JV_NULL`，1 步、无分配、只读；已实现并有 ctest，本批 emitter 不发射）；每层 with 2 个表项 `[通配 EXCEPT(JV_NULL), FINALLY]`（内层先）；同一条 with 各层共享 `exc/sup/ret` 临时槽；with 程序新增恰 1 个 `JV_NULL` 池常量；`.jbc` 格式/版本不变，旧正例 `.jbc` 逐字节不变 |
 
 ### 类
@@ -134,13 +139,13 @@ updated: 2026-12-23
 | 类型实参 | **必须显式写出，不做推断**；`id(5)`、`Box.new()`、省略或多余的实参报 `TypeArgumentCount`；泛型类/接口名必须写足实参 |
 | 上界 | 每个类型参数至多一个上界（类/接口/抽象类/容器/标量/枚举/异常类）；无多上界、变型、默认类型实参、高阶泛型、`Object` 根类型 |
 | 不允许的用法 | 类型参数不能作 `is`/`as` 目标或值（`T.new()` 报 `InvalidTypeParamUse`）；`main`/`_init`/接口方法不能有自有类型参数；静态成员不能使用类级类型参数 |
-| 泛型异常类 | native v1 的异常类仍是 message-only 规范形状；泛型/抽象/`uses`/`implements` 的异常类组合报 `UnsupportedExceptionClass`（oracle 支持，契约 D-01） |
-| trait 形态 | 仅块式 `trait Name:`（文件级 trait 不在 v1）；trait 不可有类型参数、`extends`、`_init`、抽象方法、`enum` 成员（trait enum 为 D-03）；`uses` 每条一个 trait |
-| trait 冲突 | 自身兼容成员优先；两个 trait 同名/与自身不兼容/与基类不兼容报 `TraitMemberConflict`；trait 字段被基类同型字段遮蔽是 warning（`TraitMemberShadowedByBase`）；同名 `const` 异值按契约报 `TraitMemberConflict`（oracle 接受，D-15）；trait 所在模块未被 import 时该异值检查有已知低风险退化（E-04） |
+| 泛型异常类 | 当前的异常类仍是 message-only 规范形状；泛型/抽象/`uses`/`implements` 的异常类组合报 `UnsupportedExceptionClass` |
+| trait 形态 | 仅块式 `trait Name:`；trait 不可有类型参数、`extends`、`_init`、抽象方法、`enum` 成员；`uses` 每条一个 trait |
+| trait 冲突 | 自身兼容成员优先；两个 trait 同名/与自身不兼容/与基类不兼容报 `TraitMemberConflict`；trait 字段被基类同型字段遮蔽是 warning（`TraitMemberShadowedByBase`）；同名 `const` 异值按契约报 `TraitMemberConflict`；trait 所在模块未被 import 时该异值检查有已知低风险退化 |
 | trait 视图 | trait 方法体里的 `self` 只暴露 trait 成员；访问使用类特有成员被拒；trait 内不能用 `super`；`is TraitName` 只看实际类/基类链直接 `uses`（不传递） |
-| interface 边界 | 无默认方法体、无 `static`/`const`/`enum`/`signal`/`async`/注解成员；接口方法不能有自有类型参数；属性要求名不能以 `_` 开头；接口不可 `.new`；接口值相等不设门禁（D-05） |
-| 擦除与字节码 | `Box[int]`/`Box[String]` 同一运行期类；`is`/`as` 只查原始类（目标带实参时源须为 `any`，否则 `InvalidTypeTest`）；泛型/抽象批次无新 opcode、Host builtin 或 `.jbc` 格式（当前最大 opcode 为模式匹配批次追加的 `JO_IS_TAG=0x49`；之前是 `JO_TUPLE_FROM_ARRAY=0x48`） |
-| 非目标 | 闭包/`Callable`、`async`/`await`/`signal`、注解/AI、包管理/LSP（默认参数、关键字实参、varargs、`out` 与实参展开已由[调用语法增强](/docs/call-syntax/)批次支持；`match`/`case` 已由[模式匹配](/docs/match-case/)批次支持；`with` 已由[上下文管理 with](/docs/with/)批次支持） |
+| interface 边界 | 无默认方法体、无 `static`/`const`/`enum`/`signal`/`async`/注解成员；接口方法不能有自有类型参数；属性要求名不能以 `_` 开头；接口不可 `.new`；接口值相等不设门禁 |
+| 擦除与字节码 | `Box[int]`/`Box[String]` 同一运行期类；`is`/`as` 只查原始类（目标带实参时源须为 `any`，否则 `InvalidTypeTest`）；泛型/抽象批次无新 opcode、Host builtin 或 `.jbc` 格式（闭包批次（2026-12-24）把最大 opcode 推到 `JO_BIND_METHOD=0x4E`（0x4B..0x4E 四个 append-only opcode + `OBJ_CLOSURE=16` + `JO_IS_TAG` selector 扩展 0..6）；更早是 `JO_GET_PENDING=0x4A`、`JO_IS_TAG=0x49`、`JO_TUPLE_FROM_ARRAY=0x48`） |
+| 非目标 | `async`/`await`/`signal`、注解/AI、包管理/LSP（闭包 / lambda / 函数值 / Callable 已由[函数值、lambda 与闭包](/docs/closures/)批次支持；默认参数、关键字实参、varargs、`out` 与实参展开已由[调用语法增强](/docs/call-syntax/)批次支持；`match`/`case` 已由[模式匹配](/docs/match-case/)批次支持；`with` 已由[上下文管理 with](/docs/with/)批次支持） |
 
 
 ### 调用语法（v1 边界）
@@ -149,17 +154,17 @@ updated: 2026-12-23
 |---|---|
 | 默认表达式 | 仅限默认常量表达式：字面量、模块/导入 `const`、枚举成员、常量一元/二元运算、Tuple/Array/Dictionary/Set 字面量；不能调用函数、引用变量/前序参数/`self`，不能写条件表达式 |
 | 默认存在性与重写 | 具体覆写须参数名/默认存在性一致；抽象覆写可不同；接口满足忽略名字/默认存在性；trait 兼容要求一致；接口调用用接口声明的名字/默认；具体虚调用取运行时目标的默认 |
-| `any` 动态调用 | 只支持纯位置调用：关键字/spread/out 在编译期拒绝；默认省略/varargs 形态不支持（D-05） |
-| 不支持 | `import lib` 模块别名常量作默认（D-06）；类 `const` 作默认与枚举成员作 `int` 默认在 Sema 拒绝（D-03/D-04）；接口属性作 `out` 目标（D-11）；`*`/`**` 仅限调用实参位置 |
-| `out` | 实参必须可写左值且类型精确相同；被调每条正常返回路径须赋值；按参数声明顺序写回、callee 异常不写回；写回越界等故障走 native 运行期错误通道（D-07）；builtin/动态调用不支持 |
+| `any` 动态调用 | 只支持纯位置调用：关键字/spread/out 在编译期拒绝；默认省略/varargs 形态不支持 |
+| 不支持 | `import lib` 模块别名常量作默认；类 `const` 作默认与枚举成员作 `int` 默认在 Sema 拒绝；接口属性作 `out` 目标；`*`/`**` 仅限调用实参位置 |
+| `out` | 实参必须可写左值且类型精确相同；被调每条正常返回路径须赋值；按参数声明顺序写回、callee 异常不写回；写回越界等故障走 native 运行期错误通道；builtin/动态调用不支持 |
 | spread 运行期错误 | 未知键/重复键/多值/缺参/多余位置实参抛可捕获 `TypeError`；`*args` 动态长度物化使用新 opcode `JO_TUPLE_FROM_ARRAY=0x48`；旧正例 `.jbc` 字节不变 |
-| 其他 | `for` 遍历 Tuple 仍不支持；`await`×`out`、`Callable`/动态调用扩展等仍为非目标 |
+| 其他 | `for` 遍历 Tuple 仍不支持；`await`×`out`、`any` 动态调用扩展等仍为非目标；`Callable` 动态调用 v1 只接受纯位置实参、目标仅普通必填位置形参、不做运行期实参类型复查（D-01..D-03） |
 
 ### 输出、转换与内建
 
 | 限制 | 说明 |
 |---|---|
-| `print` 不支持的实参 | enum、类实例、`Callable`、`Range`、`Task`、`any`（这些仍会被拒绝）；`Array`/`Tuple`/`Dictionary`/`Set` 与 `float` 已支持 |
+| `print` 不支持的实参 | enum、类实例、`Range`、`Task`（这些仍会被拒绝）；`Array`/`Tuple`/`Dictionary`/`Set`、`float`、`any`、异常值与 `Callable` 已支持（`Callable` 自 2026-12-24 闭包批次起：`<function f>` / `<static method C.m>` / `<bound method C.m>` / `<closure main$lambda$N>`） |
 | 转换的参数 | `int`/`float`/`bool`/`String` 各接受一个位置实参，见[标准库](/docs/stdlib/#转换函数) |
 | `min` / `max` | 至少 2 个参数，且必须同为 `int` 或同为 `float`；不混合类型，也不接受容器 |
 | 运行期失败 | 转换失败（`HostBadArg`）等内建函数的失败**不可**被 `except` 接住（退出码 1）；`assert(false)` 抛出的 `AssertionError` 可以被 `except AssertionError` 捕获；除零、越界、缺键等虚拟机错误不可捕获，也不执行 `finally`（退出码 5） |
@@ -182,7 +187,8 @@ updated: 2026-12-23
 |---|---|
 | 统一 `jadeer` 已提供退出码 | `jadeer build/check/run` 成功 0、编译失败 4、用法 2、环境/工具链/输入 3、运行期 1/5；不再需要靠 `JBC: wrote` 判断 |
 | 直接经 `jadeer-vm` 运行 stage1 时编译失败仍退出 0 | 这是 VM 的既有行为；请使用统一 `jadeer`，或读取 `--diagnostics-json` 文档的 `ok` 字段 |
-| 直接 `jadeer-vm ... stage1.jbc -- ...` 需在仓库根目录运行 | 编译器按相对路径加载 Unicode 标量表；统一 `jadeer` 会自动定位源码根，可在任意 cwd 运行 |
+| 直接 `jadeer-vm ... stage1.jbc -- ...` | 自 2026-12-23 起**不必在仓库根目录运行**：真实 `compiler/src/lexer/unicode_scalars.txt` 不存在时 VM 按算法合成 Unicode 标量表（4,382,592 字节，SHA-256 `e0a7693f…6847e`），真实文件存在时优先；详见[项目命令](/docs/project-commands/) |
+| 源码根 | `jadeer` 不再要求源码根（找不到时编译器用调用方 cwd）；旧源码根/`JADEER_SOURCE_ROOT` 仍受支持并优先（旧布局兼容） |
 | 缺失返回值 | 已检查：非 `void` 函数所有可达路径必须 `return`，否则报 `MissingReturn`；`while true` 等不视为必然返回 |
 | 未初始化局部 | 局部变量可以省略初始化器，但读取前必须确定赋值，否则报 `UnassignedLocal` |
 
@@ -190,13 +196,15 @@ updated: 2026-12-23
 
 | 限制 | 说明 |
 |---|---|
-| 子命令 | 只有 `build` / `run` / `check` 与 `--help` / `--version`；没有 `jadeer new`、`jadeer test`、watch、LSP |
+| 子命令 | `new` / `init` / `build` / `run` / `check` 与 `--help` / `--version`；`jadeer new` / `jadeer init` 自 2026-12-23 起已提供（见[项目命令](/docs/project-commands/)）；仍没有 `jadeer test`、包管理、watch、LSP |
+| 项目命令边界 | `new`/`init` 仅生成固定的 90 字节 `main.jde`，只接受 `-h`/`--help`；不覆盖、不生成 `.git`/README/清单、不联网、不调用编译器或 VM；`init` 对已有 `main.jde` 仅在字节完全等于模板时幂等成功，否则 exit 3 |
 | I/O 错误不是诊断 | 缺失入口/被导入模块、无效 UTF-8、写盘失败等按退出码 3 报告，不产生 schema 诊断文档 |
 | 诊断 v1 边界 | v1 不产生 warning/note；`link` 与 `lower` 是保留 phase，没有已知的源码级合法触发点；emitter/link 字符串型错误不伪造文件位置 |
 | 长路径 | Windows 上不支持超过 260 字符的路径（未启用长路径前缀） |
 | 路径别名 | `entry` 与 `--sema-root` 应按同一拼写前缀给出；经符号链接或大小写不同的别名可能得到 `EntryOutsideSemaRoot`（合法诊断、退出 4） |
 | 中断清理 | 正常退出路径保证清理临时文件；Ctrl+C/强制终止时的清理为 best-effort |
-| 环境变量 | `JADEER_STAGE1` / `JADEER_VM` / `JADEER_SOURCE_ROOT` 可覆盖工具链定位；显式覆盖无效即退出 3，不回退默认 |
+| 环境变量 | `JADEER_STAGE1` / `JADEER_VM` 可覆盖工具链定位；`JADEER_SOURCE_ROOT` 是可选旧布局源码根，显式设置且无效仍退出 3，不回退默认；未设置且找不到源码根不再失败 |
+| Unicode 资源回退范围 | 仅 `std.fs.read_text` 且仅当路径精确为 `compiler/src/lexer/unicode_scalars.txt`、真实读取为 not-found 时回退；真实文件优先；真实路径为目录/非法 UTF-8/无权限等原错误传播。`std.fs.read_bytes`/`write_*` 无回退（`std.fs` 不向用户导出 `exists`/`is_dir`/`list_dir`）；其它缺失路径仍 `HostNotFound` |
 
 ### 运行时
 
@@ -205,11 +213,12 @@ updated: 2026-12-23
 | 单线程 | 没有并发与真正的并行 |
 | 没有网络 | 没有 socket、HTTP 等功能 |
 | 异常捕获边界 | 语言异常与 `assert` 的 `AssertionError` 可被 `try/except` 捕获；虚拟机运行期错误与内建函数的失败不走异常表（见上文“异常处理”） |
+| 垃圾回收 v1 | 自动 GC 默认开启（2026-12-24），但是完整的 stop-the-world mark-sweep：暂停与存活集成正比（自举编译 ≈250 万存活对象最长 ≈0.7 s；小存活集程序 ≤ 几 ms）；不做分代 / 增量 / 并发 / 压缩；`for i in range(n)` 会被物化为 n 元素数组（运行期存活集 ≈ n）；没有弱引用 / 终结器 / 堆上限 |
 | 主要支持 Windows | 其他平台未经系统验证 |
 
 ## 接下来的方向
 
-下面是按优先级排列的开发计划（2026-12-23 更新：已交付的批次 1、异常处理、泛型与抽象类型、调用语法增强、模式匹配、with 上下文管理项已移出）。
+下面是按优先级排列的开发计划（2026-12-24 更新：已交付的批次 1、异常处理、泛型与抽象类型、调用语法增强、模式匹配、with 上下文管理、闭包 / Callable、自动垃圾回收项已移出）。
 
 ### 近期：让语言更好用
 
@@ -218,8 +227,9 @@ updated: 2026-12-23
 | 标准库 | 目录操作、时间、环境变量 |
 | 异常处理后续 | 异常处理已交付；后续可补：支持带额外字段与方法的用户异常类、让运行期故障可以被捕获 |
 | 编译器反馈 | 统一退出码与结构化诊断 v1 已交付；后续补充 warning/note 生产、更丰富的修复提示 |
-| 可空类型 | 类型测试收窄（`is T`）、可空 `Callable`、更细粒度的字段分析（批次 1 已交付流敏感收窄） |
-| 性能 | 自举编译已由 419 s 降到约 19 s；模块级 lex/parse 并行、增量缓存是下一步可选方向 |
+| 可空类型 | 更细粒度的字段分析；`is T?` 的既有缺口（如 `x is Callable?` 不支持）后续补齐（可空 `Callable?` 局部收窄与 `as Callable?` 已支持） |
+| 性能 | 自举编译已由 419 s 降到约 19 s（旧源码规模；当前源码 ≈72–78 s）；自动 GC 已把峰值内存从 11.3 GB 降到 653 MiB，下一步是增量标记压暂停（自举最长 0.7 s）、模块级 lex/parse 并行、增量缓存 |
+| `range` 惰性化 | 当前 `for i in range(n)` 物化为 n 元素数组；改为计数循环可让大范围循环的内存与时间都变成 O(1) |
 
 ### 中期：让项目更容易组织
 
@@ -234,7 +244,7 @@ updated: 2026-12-23
 
 | 方向 | 内容 |
 |---|---|
-| 高阶函数 | `Callable`、闭包、lambda |
+| 函数签名类型 | 参数化 `Callable` / 函数类型 / 变型；lambda 的默认、varargs、`out`、async；动态调用完整签名绑定（v1 已收窄：纯位置实参、普通必填位置形参目标、只查个数） |
 | 异步 | `async`、`await`、`signal` |
 
 ## 如何参与

@@ -3,7 +3,7 @@ title: 类型与容器
 description: Jadeer 的基本类型，以及数组、字典、集合、元组四种容器的用法。
 section: 语言指南
 order: 4
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 Jadeer 提供四种容器：`Array`（数组）、`Dictionary`（字典）、`Set`（集合）和 `Tuple`（元组）。它们都是**类型化**的：声明时必须指明元素类型，编译器会检查放进去的每一个值。
@@ -417,3 +417,7 @@ func main() -> void:
 
 - [函数与可空安全](/docs/functions-null-safety/)：`T?`、`null` 与类型测试。
 - [类与继承](/docs/classes/)：用类组织数据与行为。
+
+## 函数值类型 Callable（2026-12-24）
+
+`Callable` 是不透明类型，可用于变量、参数、返回、字段、`Array[Callable]` 等容器元素、泛型实参（`Box[Callable]`）、上界 `[T: Callable]` 与 `Callable?`。它没有类型参数、没有成员、不可哈希。详见[函数值、lambda 与闭包](/docs/closures/)。

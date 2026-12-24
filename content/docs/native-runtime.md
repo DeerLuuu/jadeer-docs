@@ -3,7 +3,7 @@ title: 原生运行时
 description: runtime-native 的内部结构：垃圾回收、字节码虚拟机、内建函数、.jbc 文件格式，以及如何构建和测试。
 section: 工程与参考
 order: 3
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 `runtime-native/` 是 Jadeer 的执行引擎。它是一个用 C11 编写的库 `jadeer_rt`，没有第三方依赖，提供垃圾回收、容器、对象模型、字节码虚拟机与 `.jbc` 文件的加载和保存。
@@ -19,7 +19,7 @@ updated: 2026-12-22
 
 ## 垃圾回收
 
-运行时使用**保守式标记-清除**回收内存。所有对象都由运行时持有，不需要手动释放。
+运行时使用**精确、非移动的标记-清除**回收内存，并且**自 2026-12-24 起默认自动触发**：不需要在程序里调用任何函数，也不需要打开 stress 模式。所有对象都由运行时持有，不需要手动释放。
 
 ```jadeer
 func main() -> void:
@@ -30,11 +30,33 @@ func main() -> void:
     print(i)                            # 100000
 ```
 
-上面这段程序会创建十万个数组，它们在不再被使用后被回收，内存不会持续增长。
+上面这段程序会创建十万个数组，它们在不再被使用后被自动回收，内存不会持续增长。
 
-- 回收是单线程的，会暂停程序直到完成。
-- 循环引用的对象也能被正确回收。
+### 触发策略
+
+- 唯一的触发点是**分配安全点**：每当运行时要分配一个新的 GC 对象（数组、字符串、BigInt、字典、对象、闭包……），先检查自上次回收以来累计的**对象数**或**记账字节数**是否达到阈值，达到就先做一次完整回收再分配。这是唯一被全部 19 个分配点验证过根完整的安全点。
+- **双阈值 OR 触发**：默认下限 **65,536 个对象** / **256 MiB**；每次回收后阈值 = max(下限, **2 × 存活集**)——存活集大的程序回收费用高、次数就少，存活集小的程序内存峰值低。
+- **完整、精确、非移动的 stop-the-world mark-sweep**：从根集合（根栈、VM 栈/帧/挂起激活、任务队列、Host 注册表、任务快照与 waiter 列表这类条件根）出发标记，未被标记的对象被释放；对象地址不变；循环引用（闭包 ↔ cell ↔ 容器、任务等待图）能被正确回收。
+- 回收是单线程的，会暂停程序直到完成；**暂停时长与存活集成正比**：小存活集的循环程序每次几毫秒；自举编译器（约 250 万存活对象）最长约 0.7 秒。
+- 标记用显式工作栈（一百万层深的链表也能回收）；被清扫的节点会在一个有界的全局预算内被复用，使"分配 + 自动回收"比"只分配不回收"还便宜（全垃圾微基准 27.5 ns/对象 vs 78 ns）。
 - 内存不足或违反 API 前置条件会直接终止程序，而不是可恢复的错误。
+
+### 配置与观测
+
+| 环境变量 | 取值 | 作用 |
+|---|---|---|
+| `JADEER_GC_DISABLE` | `1` / `true` / `on` / `yes` | 关闭自动策略（回到旧行为：正常运行时不回收；`j_gc_collect` 与 stress 仍可用） |
+| `JADEER_GC_THRESHOLD` | 十进制整数，可带 `K` / `M` / `G` 后缀 | 对象数下限（默认 65,536；`1` 等价于每次分配都回收，用于测试） |
+| `JADEER_GC_BYTES` | 同上 | 记账字节下限（默认 256 MiB） |
+| `JADEER_GC_DEBUG` | `1` 或 `stats` | 运行时销毁时向 stderr 打印一行统计（收集次数、存活集、最长/累计暂停…），仅用于诊断 |
+
+无效取值静默回退默认，程序输出不受影响。随仓库发布的脚本与 CI 不会设置这些变量。C 层 API：`j_gc_set_auto`、`j_gc_set_threshold`、`j_gc_set_byte_threshold`、`j_gc_stats`（`JGcStats` 结构）；既有的 `j_gc_collect` / `j_gc_set_stress` / `j_gc_object_count` 语义不变（stress 优先于自动策略）。
+
+### 已知限制（v1）
+
+- 暂停与存活集成正比，没有增量 / 并发 / 分代 / 压缩；没有弱引用与终结器；没有堆上限。
+- `for i in range(n)` 会被编译为 n 个元素的数组，运行期存活集约 n 个对象；大范围循环请用 `while`。
+- `JGcStats.max_pause_ms` 以系统节拍（约 15.6 ms）计量，读数 16 表示真实值小于约 31 ms。
 
 ## 虚拟机
 
@@ -42,7 +64,7 @@ func main() -> void:
 
 ### 指令集
 
-虚拟机共有 72 条指令（opcode 0x00–0x47），覆盖以下几类操作：
+虚拟机共有 79 条指令（opcode `0x00`–`0x4E`；0x4F 起保留；闭包批次 2026-12-24 追加 0x4B–0x4E），覆盖以下几类操作：
 
 | 类别 | 示例指令 |
 |---|---|
@@ -57,7 +79,8 @@ func main() -> void:
 | 通用容器 | `LEN`、`SEQ_CONTAINS`、`VALUE_EQ` |
 | 对象与类 | `NEW_OBJECT`、`GET_FIELD`、`SET_FIELD`、`IS_KIND`、`LOAD_METHOD` |
 | 全局变量 | `GET_GLOBAL`、`SET_GLOBAL` |
-| 异常与任务 | `THROW`、`END_FINALLY`、`CLEAR_PENDING`、`AWAIT`、`YIELD` |
+| 异常与任务 | `THROW`、`END_FINALLY`、`CLEAR_PENDING`、`GET_PENDING`、`AWAIT`、`YIELD` |
+| 调用与匹配 | `CALL_TUPLE`、`TUPLE_FROM_ARRAY`、`IS_TAG` |
 
 可以用 `jadeer-jbc dump` 查看某个函数实际使用的指令。
 
@@ -178,11 +201,13 @@ ctest --test-dir build -C Release --output-on-failure
 
 ### 主测试集
 
-`ctest` 运行 20 个测试程序，全部通过：
+`ctest` 运行 23 个测试程序，全部通过：
 
 | 测试 | 验证内容 |
 |---|---|
-| `test_gc` | 垃圾回收 |
+| `test_gc` | 垃圾回收（显式/stress） |
+| `test_gc_auto` | 自动 GC 策略：触发/间隔/字节阈值/epoch 回绕/深链/复用/统计/环境变量 |
+| `test_gc_vm_integration` | 分配路径字节记账、VM 栈增长、挂起 finally 跨收集、深链默认策略 |
 | `test_values` | 值与类型 |
 | `test_bigint` | 大整数 |
 | `test_bigint_arithmetic` | 大整数运算 |
@@ -192,6 +217,9 @@ ctest --test-dir build -C Release --output-on-failure
 | `test_vm` | 虚拟机 |
 | `test_exceptions` | 异常 |
 | `test_exceptions_v1` | 语言级 `try` / `except` / `else` / `finally` / `raise` |
+| `test_tuple_from_array` | `*args` 的动态元组物化（`JO_TUPLE_FROM_ARRAY`） |
+| `test_is_tag` | `any` 主体的容器种类测试（`JO_IS_TAG`） |
+| `test_get_pending` | 读取当前帧挂起的异常（`JO_GET_PENDING`） |
 | `test_tasks` | 任务 |
 | `test_suspend` | 挂起与恢复 |
 | `test_platform` | 平台层（文件、输出、时钟） |
@@ -222,7 +250,7 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 
 其他三个目录的用法相同，只需替换路径。
 
-## 泛型、trait 与接口的运行期表示（2026-12-22）
+## 泛型、trait 与接口的运行期表示
 
 泛型/抽象类型批次**没有修改 `runtime-native/src`**，也没有新增 opcode、Host builtin 或 `.jbc` 格式字段（该批最大 opcode 仍 `JO_CLEAR_PENDING=0x47`；其后调用语法增强批次追加了 `JO_TUPLE_FROM_ARRAY=0x48`，见下节）。运行期直接复用既有能力：
 
@@ -231,9 +259,9 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 - **类型擦除**：泛型实例不携带类型实参；`Box[int]` 与 `Box[String]` 共用一个类记录和同一份方法/静态存储；`is`/`as` 只检查原始类。
 - **旧镜像**：旧类记录字段值/方法表/static 表与字节码不变；旧镜像在 VM 上照常运行（旧回归 124/124、72 正例 `.jbc` 逐字节相同）。
 
-详见仓库 `docs/JADEER_GENERICS_ABSTRACT_CONTRACT.md` §6 与 `docs/RUNTIME_NATIVE_VM_LANGUAGE_CONTRACT.md` 的批次后记。
 
-## 调用语法增强的运行期表示（2026-12-23）
+
+## 调用语法增强的运行期表示
 
 调用语法增强批次只追加一个 opcode **`JO_TUPLE_FROM_ARRAY = 0x48`**（append-only：弹 Array、压入同序 Tuple，仅用于 `*args` 的动态长度物化），不新增 Host builtin、不改 `.jbc` 格式版本/记录布局：
 
@@ -243,7 +271,7 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 - **spread**：含 spread 的调用由 emitter 生成专用运行期绑定代码（扁平化位置/关键字 → 绑定/默认 → argv → `JO_CALL_TUPLE`），绑定失败抛可捕获的内置 `TypeError`。
 - **兼容性**：旧镜像 validate 0 且运行一致；旧正例 `.jbc` 逐字节不变。
 
-详见 `docs/JADEER_CALL_SYNTAX_CONTRACT.md` §9 与 `docs/JADEER_CALL_SYNTAX_INTEGRATION_REPORT_2026-12-23.md`。
+
 
 ## 当前边界
 
@@ -256,19 +284,48 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 | 镜像 | 单模块；没有惰性加载、压缩或加密 |
 | 平台 | 主要在 Windows x64 上验证 |
 
+## 近期新增的指令
+
+指令集只追加、不修改已有的编号，因此旧镜像仍然有效。`0x47` 之后新增的四条：
+
+| opcode | 编号 | 栈效果 | 用途 |
+|---|---|---|---|
+| `JO_CLEAR_PENDING` | `0x47` | — | 清除当前帧挂起的 finally 激活 |
+| `JO_TUPLE_FROM_ARRAY` | `0x48` | `[Array] → [Tuple]` | 把数组转成同序元组，用于 `*args` 的动态长度物化 |
+| `JO_IS_TAG` | `0x49` | `[v] → [bool]` | 判断 `any` 值是不是某种容器：operand `0` = Array、`1` = Tuple、`2` = Dictionary |
+| `JO_GET_PENDING` | `0x4A` | `[] → [v]` | 取出当前帧最内层挂起的异常；没有则为 `null` |
+
+几点说明：
+
+- `JO_IS_TAG` 对任何值都不会报错；operand 大于 2 的镜像会在校验阶段被拒绝。
+- `JO_GET_PENDING` 已经完整实现并有测试覆盖，但编译器目前**不发射**它。`with` 语句用通配的 `EXCEPT` + `FINALLY` 表项实现：每个管理器两层，主体异常被捕获后交给 `_exit(error)`；`_exit` 抛出的新异常由更外层再捕获，从而替换当前异常。
+- `match` 大量复用已有指令，例如 `JO_LEN`、`JO_ARRAY_GET`、`JO_DICT_CONTAINS`、`JO_GET_FIELD`。字面量比较用的是 `JO_EQ` 而不是 `JO_VALUE_EQ`，因为前者按值的标签严格比较（`1` 不匹配 `1.0`）。
+
+:::note 固定点随之增长
+每加入一批语言特性，编译器镜像都会变大。当前固定点为 **1,279,731 字节**，SHA-256 `596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c`（2026-12-24 闭包批次；旧种子 with 批次 1,235,294 B / `52d22269…ed1d9`）。历史数值见[自举编译器](/docs/selfhost-compiler/)。
+:::
+
 ## 延伸阅读
 
 - [自举编译器](/docs/selfhost-compiler/)：编译器如何把自己编译成 `.jbc`。
 - [工具与诊断](/docs/cli-diagnostics/)：统一 `jadeer`、`jadeer-vm` 与 `jadeer-jbc` 的完整参考。
 
-## 模式匹配批次（2026-12-23）
 
-模式匹配 v1 只追加一个 opcode **`JO_IS_TAG = 0x49`**（append-only）：`[v] → [bool]`，operand `0 = Array`、`1 = Tuple`、`2 = Dictionary`（用于 `any` 主体的容器种类测试；对任何值都不报错，`operand > 2` 被 validate 拒绝）。其余匹配全部复用既有 opcode：`JO_EQ`（tag 严格；**不用**会做数值跨类型相等的 `JO_VALUE_EQ`）、`JO_IS_KIND`、`JO_LEN`、`JO_ARRAY_GET`/`JO_TUPLE_GET`、`JO_DICT_CONTAINS`/`JO_DICT_GET`/`JO_DICT_KEYS`、`JO_GET_FIELD`、`JO_NEW_ARRAY`/`JO_NEW_DICT` 等。`.jbc` 格式/版本/记录布局不变，旧镜像 validate 0、旧正例 `.jbc` 字节不变。`JO_IS_KIND` 对 throwable 只在目标是异常类时命中；`print.render` 扩展了异常值（`Class: message` / `Class`）与实例（`<ClassName>`）的渲染，`print` 静态门禁允许 `any` 与异常类。详见 [JADEER_MATCH_CASE_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_MATCH_CASE_CONTRACT.md) §6。
+## 闭包 / lambda / 函数值 / Callable 的运行时表示（2026-12-24 批次）
 
-## with 上下文管理批次（2026-12-23）
+- **Callable 的三种运行期表示**：顶层/静态函数引用 = `JV_BYTECODE_FN`（该函数的常量，不新分配）；绑定实例方法 = 既有 `OBJ_METHOD{fn, receiver}`（新 opcode `JO_BIND_METHOD` 用**静态解析出的函数**创建，不查类表）；闭包 = 新 GC 对象 **`OBJ_CLOSURE=16`**（`JClosure{header, fn, captures}`，每个 lambda 字面量每次求值新建一个）。不新增 JTag/JResult，闭包走 `JV_OBJECT` 句柄族。
+- **捕获 cell**：复用单元素 `Array` 盒（与 out 形参盒同构）；lambda 帧布局 = `[参数 0..arity)][捕获槽 arity..arity+capture_count)][其余局部][临时]`；调用闭包时把 captures 数组的 cell 复制到参数槽之后的捕获槽（`JO_CALL` dispatch 的 `OBJ_CLOSURE` 分支；先 root 闭包跨建帧）。捕获的 cell 共享同一对象 → 按引用、晚绑定；`for` 每轮/每次绑定事件新建 cell。
+- **新 opcode**（append-only，operand 必须 0）：
 
-with 批次追加唯一 opcode **`JO_GET_PENDING = 0x4A`**（append-only、无操作数、operand 必须 0）：`[] → [v]`，`v` 是当前帧最内层挂起异常对象（激活 `kind == EXCEPTION`）否则 `JV_NULL`；只读（不清挂起）、不分配、不抛语言异常、恰 1 步。`vm.c` 校验/执行、`bc_format.c`、`jbc_tool.c` 名称与助记符、ctest `test_get_pending` 已同步；0x4B 成为第一个保留 opcode。`.jbc` 格式/版本/记录布局不变，旧镜像 validate 0、旧正例 `.jbc` 逐字节不变。
+| opcode | 值 | 栈效应 | 说明 |
+|---|---|---|---|
+| `JO_IS_CALLABLE` | `0x4B` | `[v] → [bool]` | `JV_BYTECODE_FN` / `OBJ_METHOD` / `OBJ_CLOSURE` → true，其它 false（不分配） |
+| `JO_MAKE_CLOSURE` | `0x4C` | `[fn][captures_array] → [JClosure]` | fn=JV_BYTECODE_FN、caps=JV_ARRAY（cell 盒） |
+| `JO_CALLABLE_ARITY` | `0x4D` | `[v] → [int]` | 期望实参个数：bytecode fn `arity`；绑定方法 `fn.arity-1`；闭包 `fn.arity` |
+| `JO_BIND_METHOD` | `0x4E` | `[receiver][fn] → [OBJ_METHOD]` | 静态目标 + receiver，不查类表（区别于 `JO_LOAD_METHOD` 的动态虚分派） |
 
-**本批 emitter 不发射 `JO_GET_PENDING`**（该 opcode 仍完整实现并有原生测试；含 0x4A 的补丁镜像经验证可被 validate/dump/info/VM 接受）。实际 with 发射：按条目嵌套展开，同一条 with 的所有层共享 `exc/sup/ret` 临时槽；每层恰 2 个异常表项 `[通配 EXCEPT(JV_NULL), FINALLY]`（同区段、内层先 append、`handler == region end`）；主体异常由通配 EXCEPT 捕获并把异常对象压栈交给 `_exit(error)`；`_exit` 抛异常由外层 with 的通配 EXCEPT 再捕获（替换当前异常并复位抑制）；`return` 由 FINALLY 表项续扫；`break`/`continue` 复用既有 finally 帧/action dispatch；with 路径不使用 `JO_CLEAR_PENDING`。with 程序新增恰 1 个 `JV_NULL` 池常量（tag 0x00，仅含 with 程序创建、程序级去重）作通配 EXCEPT 的 `cls_const`。
-
-固定点：**1,235,294 B / `52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9`**（旧种子 1,206,895 B / `4fdd979a…ca8a`）；oracle 探针 229/229；native 对拍 with 214/214 + reject_ok 4/4；`ctest` 23/23。详见 [JADEER_WITH_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_WITH_CONTRACT.md) 与 [JADEER_WITH_INTEGRATION_REPORT_2026-12-23.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_WITH_INTEGRATION_REPORT_2026-12-23.md)。
+- 既有 `JO_IS_TAG=0x49` 的 selector 从 0..2 扩到 0..6（3=int/4=float/5=bool/6=String；标量 `as` 的运行期严格 tag 复查，失败可捕获 `TypeError` / 可空目标 null）。
+- 相等：`j_lang_value_eq` 对两个 `OBJ_METHOD` 比较 `(fn, receiver 身份)`；闭包/函数按指针身份。`==`/`!=` 对 Callable 操作数发 `JO_VALUE_EQ`。容器 `==`/`in` 递归使用。
+- `print.render`（host builtin，仍是 38 builtin + 9 Host 异常类 = 47 slots）新增 `JV_BYTECODE_FN` → `<function NAME>` / `<static method NAME>`、`OBJ_METHOD` → `<bound method NAME>`、`OBJ_CLOSURE` → `<closure NAME>`；项目模式名 `module::Name` 去 `::` 前缀。
+- GC：`gc_mark_object` 标记 `OBJ_CLOSURE` 的 `fn` 与 `captures`（cell 是 Array → 既有标记路径）。闭包↔cell↔容器环由 mark-sweep 回收（ctest），并自 2026-12-24 自动 GC 批次起**默认自动回收**（见上文"垃圾回收"）：闭包 churn 的峰值内存不再随分配线性增长。
+- `OBJ_CLOSURE` 不进 `.jbc`：`j_bc_save` 遇之 → `JR_ERR_UNSERIALIZABLE`。旧镜像/旧正例 `.jbc` 字节不变；ctest 29/29（含 `test_is_callable`、`test_make_closure`、`test_callable_arity`、`test_bind_method`、`test_closure_call`）。

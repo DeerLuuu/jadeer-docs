@@ -3,9 +3,8 @@ title: 编译器内部
 description: 跟随一个真实程序走完编译的每个阶段，看源码如何一步步变成字节码。
 section: 工程与参考
 order: 2
-updated: 2026-12-21
+updated: 2026-12-24
 ---
-
 本页用一个具体的程序，展示 Jadeer 编译器在六个阶段中分别做了什么。读完之后，你会知道如何查看每个阶段的输出，并在程序表现不符合预期时找到问题所在。
 
 ## 示例程序
@@ -52,8 +51,8 @@ AST: imports 0 decls 2 parse_errors 0
 compiler/src/lexer/unicode_scalars.txt
 ```
 
-:::note 为什么要在仓库根目录运行
-这张表是按相对路径加载的。如果换到别的目录运行编译器，含 `\u` 或 `\U` 转义的源码就无法编译。
+:::note 不再要求在仓库根目录运行（2026-12-23 起）
+编译器仍按这个相对路径调用 `std.fs.read_text`，但 `jadeer-vm.exe` 在真实文件不存在（not found）时会按 Unicode 标量范围即时合成这张表（4,382,592 字节，1,112,064 个标量，SHA-256 `e0a7693f…6847e`）作为普通 GC String 返回；真实文件存在时优先读取真实文件。因此直接从任意 cwd 运行 `jadeer-vm`（使用同一发行的新 VM）即可编译含 `\u` / `\U` / `\x` 转义的源码，不再需要 `compiler/src`。统一 `jadeer` 也不再要求源码根；只有 `std.fs.read_text` 有该回退，详见[项目命令](/docs/project-commands/)。
 :::
 
 ## 阶段二：语法分析
@@ -111,7 +110,7 @@ var p: Point = Point.new("三", 4)
 SEMA ERROR: CallArgumentType argument 1 has type String but the parameter expects int 13 30
 ```
 
-诊断给出了出错的模块、代码、说明与位置。所有语义错误的说明见[工具与诊断](/docs/cli-diagnostics/#常见诊断速查)。
+诊断给出了出错的模块、代码、说明与位置。所有语义错误的说明见[工具与诊断](/docs/cli-diagnostics/#%E5%B8%B8%E8%A7%81%E8%AF%8A%E6%96%AD%E9%80%9F%E6%9F%A5)。
 
 ### 这一步决定了什么
 
@@ -143,7 +142,7 @@ Function[1](name="Point.sum", is_method=true, owner="Point", method="sum", self_
 
 如果程序由多个文件组成，编译器需要把它们合并成一个整体。这一步解析所有 `import`，把被导入的函数、类与常量并入同一个程序，并重新编号。
 
-单文件程序没有导入，这一步几乎不做任何事情。项目模式下的链接过程见[项目结构](/docs/project-structure/#多文件项目)。
+单文件程序没有导入，这一步几乎不做任何事情。项目模式下的链接过程见[项目结构](/docs/project-structure/#%E5%A4%9A%E6%96%87%E4%BB%B6%E9%A1%B9%E7%9B%AE)。
 
 ## 阶段六：字节码发射
 
@@ -274,7 +273,24 @@ fn #2 "main" arity=0 locals=1 consts=10 code=25
 ## 泛型与抽象类型在编译器中的处理（2026-12-22 批次）
 
 - **Parser/AST**：类型参数列表与上界、类型应用（`Box[int]`）、泛型类头子句（`uses`/`implements`）、`abstract class` 的无体方法、块式 `trait`、接口的 `extends` 与成员、显式实现 `func I.m` 都进入 AST（`compiler/src/ast/`）。
-- **Sema**：类型参数作用域/重名/上界循环、类型应用/实参数量/上界/不变量、不推断的显式实参、上界视图、继承与重写替换；abstract 具体化检查、trait 成员复制/冲突/视图、interface 闭包/满足性/显式实现；诊断 26 个新码（`docs/JADEER_GENERICS_ABSTRACT_CONTRACT.md` §7）。
+- **Sema**：类型参数作用域、重名与上界循环，类型应用与实参数量、上界与不变量，显式实参（不做推断），上界视图，继承与重写替换；abstract 的具体化检查、trait 的成员复制与冲突、interface 的闭包、满足性与显式实现。新增的诊断码见[泛型与抽象类型](/docs/generics-abstractions/#%E5%B8%B8%E8%A7%81%E8%AF%8A%E6%96%AD%E9%80%9F%E6%9F%A5)。
 - **HIR/lowering**：类型实参擦除后写入 HIR；trait 复制成员成为使用类成员；接口方法/属性访问带槽信息；显式实现不在公开方法表。
 - **Emitter**：填充既有 class record 的 `flags`(abstract/interface)/`traits`/`interfaces` 字段与增强的方法表（接口槽 + 属性访问器合成）；**不新增 opcode/格式**；旧程序字节码不变。
-- **探针语料**：`docs/probes/generics_abstract/`（277 条 oracle 实测）；**回归 fixtures**：`gen_t2_*`、`gen_t3_*`、`oop_*`。详见[泛型与抽象类型](/docs/generics-abstractions/)。
+- **回归 fixtures**：`gen_t2_*`、`gen_t3_*`、`oop_*`。详见[泛型与抽象类型](/docs/generics-abstractions/)。
+
+## 闭包 / lambda / 函数值 / Callable 在编译器中的处理（2026-12-24 批次）
+
+- **Parser/AST**：`LambdaExpr` 表达式（`func (params) -> T : expr` 单行表达式体 / `:` 换行缩进 block 体；block 仅括号深度 0）；`ordinal` 按模块内 lambda 字面量词法顺序 0-based（合成名 `<module>$lambda$<ordinal>`）。旧程序 AST dump 不变。
+- **Sema**：`Callable` 不透明类型（不参数化、无成员、可空/容器/字段/泛型实参/上界）；函数值/静态/绑定方法引用的静态解析（目标函数 = 接收者**静态类型**上解析出的方法，非虚分派）；动态调用（结果 `any`；仅纯位置实参；目标仅普通必填位置形参 → `UnsupportedCallableSignature`）；`is Callable` / `as Callable` / `as Callable?`；`==`/`!=` 仅 Callable↔Callable；lambda 体按函数检查（返回/DA/控制流边界）；捕获分析（自由变量传递闭包、捕获点 DA → `CaptureNotInitialized`、`out` 形参 → `CaptureOutParameter`）。
+- **HIR/lowering**：`HirLambdaExpr{function_index, capture_slots}`、`HirFunction.is_lambda/capture_count`、`HirLocal.is_boxed`；lambda 帧布局 = `[参数 0..arity)][捕获槽 arity..arity+capture_count)][其余局部]`；`HirMethodRefExpr`（静态解析目标 + receiver）；Callable 动态调用 `kind="callable"`；合成函数 append 到 `program.functions` 并由 link 合并/重定位。
+- **Emitter**：box-aware 局部读写（`is_out_param || is_boxed`：`LOAD_LOCAL i; LOAD 0; ARRAY_GET` / 反向 `ARRAY_SET`）；建盒 `NEW_ARRAY; DUP; <value>; ARRAY_PUSH; STORE_LOCAL`（参数/self 入口、var 初始化、for 每轮、match 绑定、with 别名、except 绑定）；lambda 求值 = `LOAD_CONST fn; NEW_ARRAY; 每个捕获 DUP; LOAD_LOCAL slot(raw); ARRAY_PUSH; JO_MAKE_CLOSURE`；动态调用 = callee/实参先入临时槽 → `JO_CALLABLE_ARITY` 比较 → 不匹配抛 `TypeError` → `JO_CALL`；方法引用 = `<receiver>; LOAD_CONST fn; JO_BIND_METHOD`；`is/as Callable` 用 `JO_IS_CALLABLE`；Callable `==` 用 `JO_VALUE_EQ`；print Callable → `print.render`。
+- **字节码**：不改 `.jbc` 版本/头/记录；append 4 opcode（0x4B..0x4E）；`JO_IS_TAG` selector 0..6；`OBJ_CLOSURE=16`（运行期对象，不序列化）。
+- **回归 fixtures**：`closures_t2_*`（前端 202）、`closures_t3_*`（运行期 127）；探针 `docs/probes/closures/` 202 条。详见[函数值、lambda 与闭包](/docs/closures/)与 [JADEER_CLOSURES_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CLOSURES_CONTRACT.md)。
+
+## 运行时的内存与垃圾回收（2026-12-24 批次）
+
+编译器本身也是一个在 native VM 上运行的 Jadeer 程序，它分配大量短命对象（源码字符串、token、AST/HIR 节点、诊断）。2026-12-24 之前 VM 只在显式调用或 stress 模式下回收，一次编译的峰值工作集随源码规模增长到 11.3 GB；现在 VM **默认自动回收**（分配安全点上按对象数 / 记账字节双阈值触发的精确 mark-sweep，见[原生运行时](/docs/native-runtime/#垃圾回收)）：
+
+- 自举编译（旧种子编译当前 `compiler/src`）：峰值工作集 **653 MiB**（原 11,308 MiB），76 次自动回收，存活集峰值约 250 万对象，最长一次暂停 0.69 s，墙钟 78.3 s vs 关闭自动 GC 的 73.8 s（×1.06–1.10）。
+- 编译器输出不受影响：三级固定点仍逐字节等于 1,279,731 B / `596a433d…7073c`。
+- 配置经环境变量 `JADEER_GC_DISABLE` / `JADEER_GC_THRESHOLD` / `JADEER_GC_BYTES` / `JADEER_GC_DEBUG=stats`（`jadeer` 启动的编译器子进程与程序子进程都会读到）；契约与实测见仓库 `docs/JADEER_AUTO_GC_CONTRACT.md` 与 `docs/JADEER_AUTO_GC_INTEGRATION_REPORT_2026-12-24.md`。

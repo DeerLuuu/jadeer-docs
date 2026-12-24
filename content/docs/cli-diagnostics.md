@@ -3,12 +3,12 @@ title: 工具与诊断
 description: 统一 jadeer 命令、结构化诊断 JSON、jadeer-vm 与 jadeer-jbc 的命令行参考，以及常见诊断信息速查。
 section: 工程与参考
 order: 1
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 Jadeer 提供三个命令行工具：
 
-- **`jadeer`**：统一入口，`build` / `run` / `check`；负责定位工具链、编译、报告退出码与结构化诊断；
+- **`jadeer`**：统一入口，`new` / `init` / `build` / `run` / `check`；负责创建项目、定位工具链、编译、报告退出码与结构化诊断；
 - **`jadeer-vm`**：加载并运行 `.jbc` 镜像（编译器本身也是一个 `.jbc` 镜像）；
 - **`jadeer-jbc`**：只读地检查字节码镜像。
 
@@ -17,6 +17,8 @@ Jadeer 提供三个命令行工具：
 ## 统一 `jadeer` 命令
 
 ```text
+jadeer new <path>            # 新建项目目录 + main.jde（仅 -h/--help）
+jadeer init [path]           # 初始化已有目录（默认当前目录；仅 -h/--help）
 jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]
 jadeer check <entry.jde> [--sema-root <dir>] [--json] [--diagnostics-json <path>]
 jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>] [-- <program args>...]
@@ -25,11 +27,20 @@ jadeer --help | -h
 jadeer --version            # jadeer 1.0.0
 ```
 
-`jadeer` 是用 C11 编写的原生可执行文件（`runtime-native/tools/jadeer.c`，构建产物 `build\Release\jadeer.exe`），不依赖 Rust、Node 或任何第三方库。它会在**任意 cwd** 下工作：默认从可执行文件目录及其祖先目录定位 `stage1.jbc`、`jadeer-vm` 与编译器源码根（Unicode 标量表）；也可用环境变量显式覆盖。
+`jadeer` 是用 C11 编写的原生可执行文件（`runtime-native/tools/jadeer.c`，构建产物 `build\Release\jadeer.exe`），不依赖 Rust、Node 或任何第三方库。它会在**任意 cwd** 下工作：默认从可执行文件目录及其祖先目录定位 `stage1.jbc` 与 `jadeer-vm`；Unicode 标量资源由 `jadeer-vm.exe` 内置（真实 `compiler/src/lexer/unicode_scalars.txt` 存在时优先，否则按算法合成），**不再需要源码根**。`JADEER_STAGE1` / `JADEER_VM` 可显式覆盖；`JADEER_SOURCE_ROOT` 仅作旧布局覆盖。
+
+`new` / `init` 是最小、非交互的项目创建命令：只生成 90 字节的 `main.jde` 模板，不生成 `.git`/清单、不联网、不启动编译器或 VM，只接受 `-h`/`--help`。参数解析见[项目命令](/docs/project-commands/)。
 
 ### 常用示例
 
 ```powershell
+# 创建并运行一个新项目（只需要 jadeer.exe）
+.\build\Release\jadeer.exe new .\demo
+cd .\demo; ..\build\Release\jadeer.exe run main.jde; cd ..
+
+# 在已有目录初始化（默认当前目录；已有内容不会被改动）
+.\build\Release\jadeer.exe init .\existing-dir
+
 # 编译并运行
 .\build\Release\jadeer.exe run .\hello.jde
 
@@ -59,6 +70,8 @@ jadeer --version            # jadeer 1.0.0
 
 选项可出现在入口之前或之后（GNU 风格可交错），但不支持 `--opt=value`；同一选项重复出现是用法错误。选项值可以是 `-`（它就是普通文件名，不是标准流）。
 
+`new` / `init` 没有其它选项：`--name`、`--template`、`--force`、`--no-git`、`--quiet`、`--json` 等均不识别（用法错误，退出码 2）；`--` 也不是它们的选项终止符。具体诊断、退出码与 stdout/stderr 断言见[项目命令](/docs/project-commands/)。
+
 ### 退出码
 
 | 退出码 | 含义 |
@@ -80,9 +93,29 @@ jadeer --version            # jadeer 1.0.0
 |---|---|
 | `JADEER_STAGE1` | `stage1.jbc` 路径 |
 | `JADEER_VM` | `jadeer-vm` 可执行文件路径 |
-| `JADEER_SOURCE_ROOT` | 源码根（含 `compiler/src/lexer/unicode_scalars.txt`） |
+| `JADEER_SOURCE_ROOT` | 可选：旧布局源码根（含 `compiler/src/lexer/unicode_scalars.txt`） |
 
-未设置时默认按可执行文件所在目录（`build\Release`）及其祖先目录搜索（如 `build\Release\jadeer.exe` → `build\selfhost\stage1.jbc`、同目录 `jadeer-vm.exe`、仓库根的源码根）。显式覆盖一旦设置即必须有效，无效会退出 3，**不会**静默回退。空字符串视为未设置。`jadeer` 会把传给编译器的路径转为绝对路径，并让编译器子进程以源码根为 cwd；`run` 的程序子进程保持调用方 cwd。
+未设置时默认按可执行文件所在目录（`build\Release`）及其祖先目录搜索（如 `build\Release\jadeer.exe` → `build\selfhost\stage1.jbc`、同目录 `jadeer-vm.exe`）。显式覆盖一旦设置即必须有效，无效会退出 3，**不会**静默回退；空字符串视为未设置。
+
+**运行时垃圾回收变量（2026-12-24 起，由 `jadeer_rt` 在创建运行时实例时读取；与上面的工具链定位变量不同，无效取值静默回退默认）**：
+
+| 环境变量 | 取值 | 作用 |
+|---|---|---|
+| `JADEER_GC_DISABLE` | `1` / `true` / `on` / `yes` | 关闭自动 GC（回到旧行为：正常运行不回收；`j_gc_collect`/stress 仍可用） |
+| `JADEER_GC_THRESHOLD` | 十进制整数，可带 `K` / `M` / `G` 后缀 | 自动回收的对象数下限（默认 65,536） |
+| `JADEER_GC_BYTES` | 同上 | 自动回收的记账字节下限（默认 256 MiB） |
+| `JADEER_GC_DEBUG` | `1` 或 `stats` | 运行时销毁时向 stderr 打印一行 GC 统计（仅诊断） |
+
+这些变量会同时作用于 `jadeer build/run` 启动的编译器子进程与程序子进程；随仓库发布的脚本与 CI 不设置它们。详见仓库 `docs/JADEER_AUTO_GC_CONTRACT.md`。
+
+**Unicode 标量资源与源码根（2026-12-23 起）**：`jadeer-vm.exe` 在 `std.fs.read_text` 读取 `compiler/src/lexer/unicode_scalars.txt` 且真实文件不存在时，按算法合成 4,382,592 字节的标量表（SHA-256 `e0a7693f…6847e`）；真实文件存在时优先读取真实文件；真实路径为目录/非法 UTF-8/不可读等错误照旧传播，只有 not-found 才回退。只有 `std.fs.read_text` 有此回退（`std.fs.read_bytes` / `write_text` / `write_bytes` 没有；`std.fs` 不向用户源码导出 `exists`/`is_dir`/`list_dir`，它们只是宿主内建）。因此：
+
+- `jadeer` 找不到源码根时**不再报错**：以调用方 cwd 作为编译器子进程 cwd（`run` 的程序子进程仍为调用方 cwd）。
+- 若 `JADEER_SOURCE_ROOT` 显式有效，或可执行文件祖先中存在旧源码根，则仍像以前一样把编译器 cwd 设为该根并优先读真实文件（旧布局/旧种子兼容）。
+- `jadeer-vm.exe` 可在任意 cwd 直接运行 stage1 编译含 `\x`/`\u`/`\U` 转义的源码，不需要 `compiler/src`。
+- 新 `jadeer.exe` 配旧 `jadeer-vm.exe` 且没有源码根时：编译失败、退出码 3、`jadeer: error:`（并给出更新 `jadeer-vm.exe` 或设置 `JADEER_SOURCE_ROOT` 的提示）；不会静默成功。
+
+完整 ADR 见仓库 `docs/JADEER_UNICODE_RESOURCE_ADR.md`。
 
 ### 结构化诊断 JSON（schemaVersion 1）
 
@@ -158,7 +191,8 @@ stdout 为空。`check --json` 时则不输出这些人类文本；编译失败�
 
 ### 已知边界（统一命令）
 
-- 只有 `build` / `run` / `check`；`jadeer new`、`jadeer test`、watch、LSP 不在 v1 范围。
+- 子命令为 `new` / `init` / `build` / `run` / `check`（`--help`/`--version`）；`jadeer new` / `jadeer init` 自 2026-12-23 起提供（见[项目命令](/docs/project-commands/)），`jadeer test`、包管理、watch、LSP 仍不在范围内。
+- `new` / `init` 只生成固定的 `main.jde`，不覆盖已有文件（`init` 仅在字节完全等于模板时幂等成功），不生成 git/清单，不联网，且不需要编译器/VM/源码根。
 - 缺失/不可读的入口、缺失的被导入模块、无效 UTF-8 源码、写盘失败等 I/O 异常**不产生 schema 诊断**，由 `jadeer` 以退出码 3 报告（`jadeer: error: …`）。
 - v1 不产生 warning/note；`link` 与 `lower` 是保留 phase，没有已知源码级合法触发点。
 - Windows 上不支持超过 260 字符的路径；`entry` 与 `--sema-root` 应按同一拼写前缀给出（符号链接/大小写别名可能得到 `EntryOutsideSemaRoot`）；Ctrl+C 的临时文件清理为 best-effort（正常退出保证清理）。
@@ -197,7 +231,7 @@ jadeer-vm <module.jbc> [选项] [-- <参数>...]
 .\build\Release\jadeer-vm.exe .\build\selfhost\stage1.jbc --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- .\hello.jde --emit-jbc .\hello.jbc
 ```
 
-`--` 之前是 `jadeer-vm` 自己的选项，之后的内容会原样交给被运行的程序。编译器读取这些参数来完成工作。直接这样运行 stage1 时请在**仓库根目录**执行（编译器按相对路径加载 Unicode 标量表）。
+`--` 之前是 `jadeer-vm` 自己的选项，之后的内容会原样交给被运行的程序。编译器读取这些参数来完成工作。直接这样运行 stage1 **不必在仓库根目录执行**：自 2026-12-23 起 `jadeer-vm.exe` 内置 Unicode 标量资源回退——真实 `compiler/src/lexer/unicode_scalars.txt` 缺失（not found）时由 VM 按算法合成标量表，真实文件存在时优先读取（详见[项目命令](/docs/project-commands/)与仓库 ADR）。
 
 ### 传给程序的参数
 
@@ -445,7 +479,7 @@ func sign(n: int) -> String:
 
 1. **先看第一条诊断。** 后面的错误常常是第一条引起的。
 2. **用 `jadeer check <entry.jde> --json` 看结构化诊断。** `phase`、`code`、`file`、`span` 可直接被脚本/编辑器消费。
-3. **需要分阶段查看时用编译器的 `--parse` / `--sema` / `--hir`。** 它们只运行到指定阶段；直接经 `jadeer-vm` 运行 stage1（在仓库根目录）并把这些选项放在 `--` 之后。
+3. **需要分阶段查看时用编译器的 `--parse` / `--sema` / `--hir`。** 它们只运行到指定阶段；直接经 `jadeer-vm` 运行 stage1（任意 cwd 均可，VM 自带 Unicode 标量资源回退）并把这些选项放在 `--` 之后。
 4. **运行时错误时，缩小输入。** 用最小的数据复现问题。
 
 ## 模式匹配诊断（2026-12-23 批次）
@@ -454,7 +488,7 @@ func sign(n: int) -> String:
 
 `MatchNotExhaustive`（match 不穷尽）、`UnreachableMatchArm`（不可达臂）、`PatternTypeMismatch`（模式/子模式与静态类型不符，含字面量、枚举成员、数组/Tuple、映射键、类/接口头、void 主体等固定文案）、`PatternBindingMismatch`（OR 分支绑定不同名/型）、`DuplicatePatternBinding`（同臂重复绑定）、`GuardMustBeBool`（守卫不是非可空 bool）、`InvalidClassPatternType`（类模式头非法）、`InvalidClassPatternField`（字段不是实例字段）。
 
-复用既有码（L2）：`UndefinedName`（未解析枚举名或绑定越界）、`UnknownMember`（未知枚举成员/静态字段路径）、`UnknownType`（未知类模式头）、`ReservedName`（`_` 作 `as`/rest 名）、`TypeArgumentCount`（泛型类模式头未带实参）、`InvalidOperator`、`MissingReturn`、`UnassignedLocal`、`BreakOutsideLoop`。L1 诊断的 code/message/span 与 oracle 实测对齐（含多行臂 span 的 caret 投影）；完整模板与 L1/L2/L3 分级见契约 §7。探针语料 `docs/probes/match_case/`（270 条；`match` 260 / `reject_ok` 2 / `info` 8）。
+其余情况复用既有的诊断码：`UndefinedName`（未解析的枚举名或绑定越界）、`UnknownMember`（未知的枚举成员或静态字段）、`UnknownType`（未知的类模式头）、`ReservedName`（`_` 作 `as` 名或 rest 名）、`TypeArgumentCount`（泛型类模式头未带实参）、`InvalidOperator`、`MissingReturn`、`UnassignedLocal`、`BreakOutsideLoop`。
 
 ## 泛型与抽象类型诊断（2026-12-22 批次）
 
@@ -464,8 +498,30 @@ func sign(n: int) -> String:
 - 抽象/trait/interface：`InstantiateAbstractClass`、`UnimplementedAbstractMethod`、`AbstractMethodNotAllowed`、`InvalidAbstractMethod`、`TraitMemberConflict`、`TraitUseCycle`、`DuplicateTraitUse`、`UnknownTrait`、`InvalidTraitUse`、`InterfaceNotSatisfied`、`InterfaceImplementationMismatch`、`InvalidExplicitInterfaceImplementation`、`InstantiateInterface`、`DuplicateInterface`、`InterfaceMemberConflict`、`InvalidInterfaceParent`、`InvalidImplementedType`、`InvalidInterfaceMember`；
 - 唯一新增 warning 码 `TraitMemberShadowedByBase`（可选；不会让 `ok` 变 false）。
 
-L1 诊断的 `code`/`message`/`span` 与 oracle 实测对齐；完整 26 码模板表、L1/L2/L3 分级与探针 id 见 [泛型与抽象类型](/docs/generics-abstractions/) 及仓库 `docs/JADEER_GENERICS_ABSTRACT_CONTRACT.md`、`docs/probes/generics_abstract/`（277 条）。
+每个诊断码的含义见[泛型与抽象类型](/docs/generics-abstractions/#常见诊断速查)与[模式匹配](/docs/match-case/#诊断)。要确认某段代码会产生哪个诊断，直接运行 `jadeer check <文件> --json`，然后查看 `diagnostics[].code`。
 
 ## with 上下文管理批次（2026-12-23）
 
-with 批次不改变统一 `jadeer` 的 `build`/`run`/`check` 用法、退出码与 `schemaVersion 1` 诊断文档格式。新增 3 个 `phase="sema"` 诊断码：`InvalidContextManager`、`InvalidEnterHook`、`InvalidExitHook`（`check --json` 的 `diagnostics[].code`；message/span 见 [JADEER_WITH_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_WITH_CONTRACT.md) §7）。复用既有码如 `ReservedName`、`DuplicateDeclaration`、`TypeMismatch`、`UndefinedName`、`MissingReturn`；`any` 管理器与 with 别名赋值/`+=`/`out` 实参是登记在契约里的 v1 收窄（`reject_ok`：`InvalidContextManager` / `AssignToConst`）。oracle 探针语料 229 条（`docs/probes/with/`）。
+`with` 不改变统一 `jadeer` 的 `build` / `run` / `check` 用法、退出码与 `schemaVersion 1` 诊断文档格式。它新增 3 个 `phase="sema"` 的诊断码，出现在 `check --json` 的 `diagnostics[].code` 中：
+
+| 诊断码 | 触发条件 |
+|---|---|
+| `InvalidContextManager` | 管理器表达式的静态类型不是带 `_enter` / `_exit` 的用户类（如标量、容器、接口、未收窄的可空值、`any`） |
+| `InvalidEnterHook` | `_enter` 不是零显式参数的实例方法 |
+| `InvalidExitHook` | `_exit` 不是恰好接受一个 `BaseException?` 参数、返回 `bool` 的实例方法 |
+
+其余情况复用既有诊断码：`ReservedName`（别名叫 `_`）、`DuplicateDeclaration`（同名别名）、`TypeMismatch`、`UndefinedName`、`MissingReturn`；给 `with` 的别名赋值、做 `+=` 或把它作为 `out` 实参，会报 `AssignToConst`。规则详见[上下文管理 with](/docs/with/)。
+
+## 闭包 / lambda / 函数值 / Callable 批次（2026-12-24）
+
+闭包批次不改变统一 `jadeer` 的 `build` / `run` / `check` 用法、退出码与 `schemaVersion 1` 诊断文档格式。新增 3 个 `phase="sema"` 的诊断码（均为 Error）：
+
+| 诊断码 | 触发条件 |
+|---|---|
+| `CaptureNotInitialized` | lambda 捕获的局部/参数在 lambda 字面量求值点不是确定赋值 |
+| `CaptureOutParameter` | lambda 捕获了外层 `out` 形参 |
+| `UnsupportedCallableSignature` | 被引用的函数/方法带默认值、`*args`、`**kwargs` 或 `out` 形参（v1 只允许普通必填位置形参目标，D-02） |
+
+其余情况复用既有诊断码（`InvalidCallableTarget`、`NullableAccess`、`InvalidOutArgument`、`TypeArgumentCount`、`NotConstantExpression`、`InvalidClassPatternType`、`InvalidOperator`、`ConditionMustBeBool`、`UnhashableDictionaryKey`、`UnhashableSetElement`、`TypeMismatch`、`NullLiteralNotAllowed`、`PatternTypeMismatch`、`InvalidTypeTest`、`UndefinedName`、`ReturnTypeMismatch`、`InvalidRaiseOperand` 等）；L1 逐字模板 6 条（ce01–ce06）、L2 29、L3 1。规则与模板见 [JADEER_CLOSURES_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CLOSURES_CONTRACT.md) §7。
+
+探针语料 `docs/probes/closures/` 202 条（parity 92 / ext 94 / reject_ok 9 / info 7；oracle 无 lambda 语法，ext 以 `native_expect` 门禁）。`jadeer check --json` 对 `Callable`/`lambda` 程序的诊断与旧程序字段一致；`compare_native.py` 支持 `--level`/`--native-class`/`--group`/`--stage1`。固定点 1,279,731 B / `596a433d…073c`；CLI 脚本 844 assertions、diagnostics JSON 25/25（vm）。
