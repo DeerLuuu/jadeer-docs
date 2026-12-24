@@ -94,7 +94,11 @@ Get-FileHash .\build\selfhost\stage1.jbc, .\stage2-check.jbc, .\stage3-check.jbc
 三个哈希应该完全一致。
 
 :::note 需要等待一会儿
-每一步都要让虚拟机完整运行一遍编译器，编译器本身是个不小的程序。2026-12-22 的自举性能优化（`str.at` 码点偏移表）之后，用 Release 构建的 `jadeer-vm` 每一步约 20 秒（旧版约 7 分钟）；Debug 构建约慢 2.24 倍。异常处理批次 t7 重建（834,366 B）曾实测 26.14 / 28.48 / 28.04 s；泛型 / 抽象类型批次 t9 最终固定点重建（991,862 B，fresh Release）实测：旧种子→stage1 35.71 s、stage1→stage2 45.80 s、stage2→stage3 45.76 s；调用语法增强批次 t7 最终固定点重建（1,101,498 B，fresh Release）实测：旧种子→stage1 53.73 s、stage1→stage2 56.54 s、stage2→stage3 57.29 s；模式匹配 match/case 批次 t7 最终固定点重建（1,206,895 B，fresh Release；旧种子为调用语法增强批次 1,101,498 B）实测：旧种子→stage1 66.86 s、stage1→stage2 67.13 s、stage2→stage3 68.09 s；**with 上下文管理批次 t7 最终固定点重建（1,235,294 B，fresh Release；旧种子为模式匹配批次 1,206,895 B）实测：旧种子→stage1 69.10 s、stage1→stage2 69.37 s、stage2→stage3 68.98 s**；**2026-12-23 项目命令 + Unicode 自包含集成 t8 最终稳定树复测（compiler/src 未变，种子仍 1,235,294 B / `52d22269…ed1d9`；三件套 iso、无源码根 cwd，fresh out-of-tree Release）实测：73.34 / 67.85 / 70.02 s，三级哈希相同、validate 0**；**闭包 / Callable 批次 t9 最终固定点重建（1,279,731 B，fresh Release）实测 71.95 / 73.53 / 70.22 s；2026-12-24 自动垃圾回收批次 t7 在自动 GC 默认开启的 VM 上重建（`compiler/src` 未变，种子同哈希）实测 78.04 / 75.84 / 76.85 s——自动 GC 让编译过程的峰值内存从 11.3 GB 降到 653 MiB，墙钟只慢 6–10%**。命令结束时不会有额外的提示，请耐心等待它返回。
+每一步都要让虚拟机完整运行一遍编译器，编译器本身是个不小的程序。用 Release 构建的工具链，当前每一步约需 **72–78 秒**（2026-12-24 实测 78.04 / 75.84 / 76.85 秒，自动 GC 默认开启）；Debug 构建会慢一个数量级。命令结束时不会有额外的提示，请耐心等待它返回。
+
+:::note 内存占用
+自举编译的存活对象很多。开启自动垃圾回收时峰值工作集约 **653 MiB**，关闭则约为 **11.3 GB**——代价是墙钟慢 6–10%。回收默认开启，不需要手动设置。
+:::
 :::
 
 :::note 不需要在仓库根目录执行
@@ -210,7 +214,7 @@ dict ok
 
 - 编译器代码本身仍是 bootstrap-safe（不使用 lambda 等本批新语法）；旧 seed（with 批次）可编译新 `compiler/src` 得到 stage1。
 - 固定点：stage1 = stage2 = stage3 = **1,279,731 B**，SHA-256 `596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c`；旧种子 1,235,294 B / `52d22269…ed1d9` → stage1 71.95 s → stage2 73.53 s → stage3 70.22 s（fresh Release，三件套 iso）；validate 0。
-- 验证：oracle 探针 202/202、native compare 195/195 + info 7/7、t2 前端 fixtures 202/202、t3 运行期 fixtures 127/127、旧 fixtures 467/467（161 正例 `.jbc` 逐字节相同）、ctest 29/29。
+- 验证：回归 fixtures 202/202（前端）与 127/127（运行期），旧 fixtures 467/467（161 正例 `.jbc` 逐字节相同），`ctest` 31/31，CLI 脚本 846 项断言，诊断 JSON 25/25。
 - 新 fixtures 前缀：`closures_t2_*`（前端，202 项，`compiler/fixtures/closures_t2_tests/`）、`closures_t3_*`（运行期，127 项，`compiler/fixtures/closures_t3_tests/`）。
 
 ## 自动垃圾回收批次（2026-12-24）

@@ -40,7 +40,7 @@ cd demo
 - `jadeer.exe` 不再要求源码根：优先使用显式/祖先发现的旧源码根（旧行为），找不到时编译器子进程使用调用方 cwd。`JADEER_SOURCE_ROOT` 显式设置且无效时仍退出 3。
 - `stage1.jbc` 的字节、`.jbc` 格式、旧镜像与旧种子兼容性都不变；旧的“仓库根/源码根 + 外部 `unicode_scalars.txt`”布局继续可用。
 
-完整决策、对比与兼容矩阵见仓库的 `docs/JADEER_UNICODE_RESOURCE_ADR.md`。
+
 
 ## `jadeer new <path>`
 
@@ -123,7 +123,7 @@ func main() -> void:
 
 ## 已知边界与测试
 
-- 已在 Windows x64 上完成独立验证与 GLM 5.4 审核；Linux/WSL 上已有矩阵和权限用例的交叉验证。macOS 未验证。
+- 已在 Windows x64 上验证；Linux/WSL 上有交叉验证；macOS 未验证。
 - 契约允许的一处人工审查项：`F-05`（独占新建 / 不覆盖已有文件的并发不变量）由代码审查与白盒测试覆盖，不属于黑盒并发注入用例。
 - 新增 CLI 测试：`scripts/test-jadeer-project-commands.ps1`（690 项断言通过，1 项代码审查 SKIP）、`scripts/test-jadeer-unicode-resource.ps1`（144 项通过）、`scripts/test-jadeer-t5-independent.ps1`（独立验证 285 项通过，1 项 SKIP），以及 `tests/test_jadeer_project_commands.c` 白盒回归。全部测试的原始证据见仓库 `scripts/` 与集成报告。
 - 仍不做：`jadeer test`、包管理/依赖解析、模板市场、自动 git、网络下载、`--force` 覆盖、项目清单。

@@ -8,7 +8,7 @@ updated: 2026-12-24
 
 `Callable` 是可以被当作值存放和传递的函数句柄。Jadeer 的函数值来自具名函数、静态方法、绑定实例方法，也可以来自 **lambda 字面量**——一个没有名字、可以捕获外层局部变量的匿名函数。调用一个静态类型为 `Callable` 的值叫**动态调用**：结果类型是 `any`，参数在编译期不检查类型，运行期检查个数。
 
-> 本页对应 2026-12-24 的**闭包 / lambda / 函数值 / Callable** 批次。`Callable`/函数值/动态调用的行为与 Rust 参考实现（oracle）对齐；**lambda 与闭包捕获**是 native v1 扩展（oracle 没有 lambda 语法）。完整规则、偏差与 errata 见仓库内 [JADEER_CLOSURES_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CLOSURES_CONTRACT.md)。
+
 
 ## 把函数当作值
 
@@ -100,7 +100,7 @@ func main() -> void:
     print(f(3))                       # 3
 ```
 
-v1 的收窄（与 Rust oracle 的完整动态绑定相比）：
+当前版本的限制：
 
 - 动态调用只接受**纯位置实参**。关键字实参、`*expr`、`**expr` 在编译期报告诊断；显式 `out x` 报 `InvalidOutArgument`。
 - Callable 引用的目标必须只有**普通必填位置参数**。带默认值、`*args`、`**kwargs` 或 `out` 形参的函数/方法在引用点报 `UnsupportedCallableSignature`。
@@ -243,6 +243,6 @@ func main() -> void:
 
 ## v1 边界与已知限制
 
-- 非目标：函数签名类型 / 参数化 `Callable` / 变型；lambda 的默认参数、`*args`/`**kwargs`、`out`、类型参数、`async`/generator；动态 Callable 调用的关键字实参、spread、默认值补全、varargs/kwargs/out 目标、运行期实参类型复查；通过 `any` 调用 Callable（oracle 同样拒绝）；反射、动态代码生成、弱引用、终结器。
-- 已知限制（errata）：括号内换行开头的表达式体 lambda 被拒绝；`x is Callable?` 不支持（既有 `is T?` 缺口）；`import lib` 的 Callable 变量直接作被调者（`lib.cb(1)`）会走 emitter 兜底——先赋给局部（`var f: Callable = lib.cb; f(1)`）或 `from lib import cb`；动态调用实参个数不符时两条 `TypeError` 文案与 oracle 对调（可捕获性与时机正确）；`return f(1)` 把 `any` 返回给具体类型报 `TypeMismatch`。
+- 非目标：函数签名类型、带类型参数的 `Callable`、变型；lambda 的默认参数、`*args`/`**kwargs`、`out`、类型参数、`async`/generator；动态 Callable 调用的关键字实参、展开、默认值补全、varargs/kwargs/out 目标、运行期实参类型复查；通过 `any` 调用 Callable；反射、动态代码生成、弱引用、终结器。
+- 已知限制：括号内换行开头的表达式体 lambda 被拒绝；`x is Callable?` 不支持；`import lib` 的 Callable 变量直接作被调者（`lib.cb(1)`）会走 emitter 兜底——先赋给局部（`var f: Callable = lib.cb; f(1)`）或用 `from lib import cb`；动态调用实参个数不符时的 `TypeError` 文案可能与预期对调，但可捕获性与时机正确；`return f(1)` 把 `any` 返回给具体类型会报 `TypeMismatch`。
 - **GC**：自 2026-12-24 自动垃圾回收批次起，native VM **默认自动回收**不可达的闭包、cell 与它们构成的环（阈值触发的精确 mark-sweep，见[原生运行时](/docs/native-runtime/#垃圾回收)）；长循环持续创建闭包时工作集不再线性增长（1M 轮闭包 churn 的峰值内存从 817 MiB 降到约 10 MiB）。注意 `for i in range(n)` 会物化为 n 元素数组，大范围循环请用 `while`。

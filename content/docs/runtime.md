@@ -285,7 +285,7 @@ fn #2 "main" arity=0 locals=1 consts=10 code=25
 - **HIR/lowering**：`HirLambdaExpr{function_index, capture_slots}`、`HirFunction.is_lambda/capture_count`、`HirLocal.is_boxed`；lambda 帧布局 = `[参数 0..arity)][捕获槽 arity..arity+capture_count)][其余局部]`；`HirMethodRefExpr`（静态解析目标 + receiver）；Callable 动态调用 `kind="callable"`；合成函数 append 到 `program.functions` 并由 link 合并/重定位。
 - **Emitter**：box-aware 局部读写（`is_out_param || is_boxed`：`LOAD_LOCAL i; LOAD 0; ARRAY_GET` / 反向 `ARRAY_SET`）；建盒 `NEW_ARRAY; DUP; <value>; ARRAY_PUSH; STORE_LOCAL`（参数/self 入口、var 初始化、for 每轮、match 绑定、with 别名、except 绑定）；lambda 求值 = `LOAD_CONST fn; NEW_ARRAY; 每个捕获 DUP; LOAD_LOCAL slot(raw); ARRAY_PUSH; JO_MAKE_CLOSURE`；动态调用 = callee/实参先入临时槽 → `JO_CALLABLE_ARITY` 比较 → 不匹配抛 `TypeError` → `JO_CALL`；方法引用 = `<receiver>; LOAD_CONST fn; JO_BIND_METHOD`；`is/as Callable` 用 `JO_IS_CALLABLE`；Callable `==` 用 `JO_VALUE_EQ`；print Callable → `print.render`。
 - **字节码**：不改 `.jbc` 版本/头/记录；append 4 opcode（0x4B..0x4E）；`JO_IS_TAG` selector 0..6；`OBJ_CLOSURE=16`（运行期对象，不序列化）。
-- **回归 fixtures**：`closures_t2_*`（前端 202）、`closures_t3_*`（运行期 127）；探针 `docs/probes/closures/` 202 条。详见[函数值、lambda 与闭包](/docs/closures/)与 [JADEER_CLOSURES_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CLOSURES_CONTRACT.md)。
+- **回归 fixtures**：`closures_t2_*`（前端 202）、`closures_t3_*`（运行期 127）。详见[函数值、lambda 与闭包](/docs/closures/)。
 
 ## 运行时的内存与垃圾回收（2026-12-24 批次）
 
@@ -293,4 +293,4 @@ fn #2 "main" arity=0 locals=1 consts=10 code=25
 
 - 自举编译（旧种子编译当前 `compiler/src`）：峰值工作集 **653 MiB**（原 11,308 MiB），76 次自动回收，存活集峰值约 250 万对象，最长一次暂停 0.69 s，墙钟 78.3 s vs 关闭自动 GC 的 73.8 s（×1.06–1.10）。
 - 编译器输出不受影响：三级固定点仍逐字节等于 1,279,731 B / `596a433d…7073c`。
-- 配置经环境变量 `JADEER_GC_DISABLE` / `JADEER_GC_THRESHOLD` / `JADEER_GC_BYTES` / `JADEER_GC_DEBUG=stats`（`jadeer` 启动的编译器子进程与程序子进程都会读到）；契约与实测见仓库 `docs/JADEER_AUTO_GC_CONTRACT.md` 与 `docs/JADEER_AUTO_GC_INTEGRATION_REPORT_2026-12-24.md`。
+- 配置经环境变量 `JADEER_GC_DISABLE` / `JADEER_GC_THRESHOLD` / `JADEER_GC_BYTES` / `JADEER_GC_DEBUG=stats`（`jadeer` 启动的编译器子进程与程序子进程都会读到）。详见[原生运行时](/docs/native-runtime/#垃圾回收)。

@@ -201,7 +201,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 ### 主测试集
 
-`ctest` 运行 23 个测试程序，全部通过：
+`ctest` 运行 31 个测试程序，全部通过：
 
 | 测试 | 验证内容 |
 |---|---|
@@ -220,6 +220,11 @@ ctest --test-dir build -C Release --output-on-failure
 | `test_tuple_from_array` | `*args` 的动态元组物化（`JO_TUPLE_FROM_ARRAY`） |
 | `test_is_tag` | `any` 主体的容器种类测试（`JO_IS_TAG`） |
 | `test_get_pending` | 读取当前帧挂起的异常（`JO_GET_PENDING`） |
+| `test_is_callable` | 判断值是否为函数值（`JO_IS_CALLABLE`） |
+| `test_make_closure` | 从函数与捕获的 cell 创建闭包（`JO_MAKE_CLOSURE`） |
+| `test_callable_arity` | 读取函数值的参数个数（`JO_CALLABLE_ARITY`） |
+| `test_bind_method` | 把实例方法与接收者绑定（`JO_BIND_METHOD`） |
+| `test_closure_call` | 闭包调用、捕获与动态调用 |
 | `test_tasks` | 任务 |
 | `test_suspend` | 挂起与恢复 |
 | `test_platform` | 平台层（文件、输出、时钟） |
@@ -230,6 +235,7 @@ ctest --test-dir build -C Release --output-on-failure
 | `test_host_builtins` | 内建函数 |
 | `test_jadeer_cli` | 统一 `jadeer` 的参数解析、诊断渲染、JSON 校验与退出码映射（白盒） |
 | `test_jadeer_cli_integration` | 统一 `jadeer` 的子进程协议、原子发布、工具链发现与退出码（用 fake VM） |
+| `test_jadeer_project_commands` | `jadeer new` / `jadeer init` 的目录状态、模板与退出码（白盒） |
 
 ### 独立测试集
 
