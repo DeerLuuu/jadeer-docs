@@ -525,3 +525,16 @@ func sign(n: int) -> String:
 其余情况复用既有诊断码（`InvalidCallableTarget`、`NullableAccess`、`InvalidOutArgument`、`TypeArgumentCount`、`NotConstantExpression`、`InvalidClassPatternType`、`InvalidOperator`、`ConditionMustBeBool`、`UnhashableDictionaryKey`、`UnhashableSetElement`、`TypeMismatch`、`NullLiteralNotAllowed`、`PatternTypeMismatch`、`InvalidTypeTest`、`UndefinedName`、`ReturnTypeMismatch`、`InvalidRaiseOperand` 等）。
 
 `jadeer check --json` 对 `Callable` / lambda 程序的诊断与旧程序字段一致。
+
+## signal 系统批次（2026-12-25）
+
+signal 批次不改变统一 `jadeer` 的 `build` / `run` / `check` 用法、退出码与 `schemaVersion 1` 诊断文档格式。新增 2 个 `phase="sema"` 的诊断码（均为 Error）：
+
+| 诊断码 | 触发条件 | span |
+|---|---|---|
+| `SignalHandlerMismatch` | 静态可解析 handler 的签名与 signal 参数不符（参数个数 / 逐位类型 / 含 `out` / 返回非 `void` / 非普通参数） | handler 实参表达式 |
+| `InvalidSignalUse` | signal 成员用于值位置，或四操作名出现在非直接调用位置 | signal 名 |
+
+其余情况复用既有诊断码：`InvalidParameterList`（signal 形参带默认值/`out`/`*args`/`**kwargs`）、`MissingType`（signal 形参缺显式类型）、`DuplicateMember`（同名/继承重声明/interface 同体重复 signal）、`TraitMemberConflict`、`InterfaceMemberConflict`、`InterfaceNotSatisfied`、`InterfaceImplementationMismatch`、`CallArgumentCount`、`CallArgumentType`、`InvalidSpreadArgument`、`UnknownKeywordArgument`、`InvalidOutArgument`、`NullableAccess`、`UnknownMember`、`UnknownType`、`UnsupportedCallableSignature`、`InvalidCallableTarget` 等。
+
+同一 interface 体内重复 `signal` 报 `DuplicateMember`（oracle 实测同）；`extends` 闭包重复报 `InterfaceMemberConflict`。编译失败仍是 exit 4 且不写 `.jbc`；`--diagnostics-json` 行为不变。旧诊断/文案/顺序不变；旧 fixtures 899 个诊断一致、diagnostics JSON 25/25（vm）、CLI 844/844。详见 [signal 信号（同步 v1）](/docs/signal/) 与仓库 `docs/JADEER_SIGNAL_CONTRACT.md` §9。

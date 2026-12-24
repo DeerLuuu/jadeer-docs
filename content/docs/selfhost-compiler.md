@@ -37,22 +37,23 @@ Jadeer 已经达到了固定点。仓库里的三个镜像完全相同：
 
 | 文件 | 大小 | SHA-256 |
 |---|---|---|
-| `stage1.jbc` | 1,310,181 字节 | `510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3` |
-| `stage2.jbc` | 1,310,181 字节 | 同上 |
-| `stage3.jbc` | 1,310,181 字节 | 同上 |
+| `stage1.jbc` | 1,378,183 字节 | `225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301` |
+| `stage2.jbc` | 1,378,183 字节 | 同上 |
+| `stage3.jbc` | 1,378,183 字节 | 同上 |
 
-`build/selfhost/fixpoint.txt` 记录了这一结果（2026-12-24 性能/标准库批次 t10 重建（此前：闭包 / lambda / 函数值 / Callable 批次 t9 重建 1,279,731 B / `596a433d…7073c`）；此前固定点为 with 上下文管理批次 1,235,294 B / `52d22269…ed1d9`、模式匹配批次 1,206,895 B / `4fdd979a…ca8a`、调用语法增强批次 1,101,498 B / `cc5973cf…1941`、泛型 / 抽象类型批次 991,862 B / `fe6c7e6b…e686`、异常批次 834,366 B / `27e8dd81…779a`、批次 1 761,509 B / `742a8c21…985f`）：
+`build/selfhost/fixpoint.txt` 记录了这一结果（**2026-12-25 signal 系统批次 t7 重建**；previous seed = 上一固定点 1,310,181 B / `510117eb…44ec3`（2026-12-24 性能/标准库批次 t10）；此前：闭包 / lambda / 函数值 / Callable 批次 1,279,731 B / `596a433d…7073c`、with 上下文管理批次 1,235,294 B / `52d22269…ed1d9`、模式匹配批次 1,206,895 B / `4fdd979a…ca8a`、调用语法增强批次 1,101,498 B / `cc5973cf…1941`、泛型 / 抽象类型批次 991,862 B / `fe6c7e6b…e686`、异常批次 834,366 B / `27e8dd81…779a`、批次 1 761,509 B / `742a8c21…985f`）：
 
 ```text
-stage1.jbc bytes: 1310181
-stage1.jbc sha256: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
-stage2.jbc bytes: 1310181
-stage2.jbc sha256: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
-stage3.jbc bytes: 1310181
-stage3.jbc sha256: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
+stage1.jbc bytes: 1378183
+stage1.jbc sha256: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301
+stage2.jbc bytes: 1378183
+stage2.jbc sha256: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301
+stage3.jbc bytes: 1378183
+stage3.jbc sha256: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301
 fixed_point: True
 validate: stage1=valid stage2=valid stage3=valid (exit 0)
-build_seconds: stage1(previous-seed->stage1)=45.58 stage1->stage2=44.41 stage2->stage3=42.61
+build_seconds: stage1(previous-seed->stage1)=47.1 stage1->stage2=47.07 stage2->stage3=47.20
+previous_seed: 1310181 B / 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
 ```
 
 :::tip 固定点意味着什么
@@ -61,7 +62,7 @@ build_seconds: stage1(previous-seed->stage1)=45.58 stage1->stage2=44.41 stage2->
 
 ## 亲自验证固定点
 
-你不需要相信文档，可以自己验证。推荐用统一 `jadeer` 命令（成功退出 0、编译失败退出 4；当前源码规模下每一步约 **72–78 秒**，请用 Release 构建的 `jadeer`/`jadeer-vm`，并在 header/VM 布局变化后清理并重新 configure/build）：
+你不需要相信文档，可以自己验证。推荐用统一 `jadeer` 命令（成功退出 0、编译失败退出 4；当前源码规模下每一步约 **43–46 秒**，请用 Release 构建的 `jadeer`/`jadeer-vm`，并在 header/VM 布局变化后清理并重新 configure/build）：
 
 ```powershell
 # 第一步：用 stage1 编译器编译自己，得到新的 stage2
@@ -94,7 +95,7 @@ Get-FileHash .\build\selfhost\stage1.jbc, .\stage2-check.jbc, .\stage3-check.jbc
 三个哈希应该完全一致。
 
 :::note 需要等待一会儿
-每一步都要让虚拟机完整运行一遍编译器，编译器本身是个不小的程序。用 Release 构建的工具链，当前每一步约需 **72–78 秒**（2026-12-24 实测 78.04 / 75.84 / 76.85 秒，自动 GC 默认开启）；Debug 构建会慢一个数量级。命令结束时不会有额外的提示，请耐心等待它返回。
+每一步都要让虚拟机完整运行一遍编译器，编译器本身是个不小的程序。用 Release 构建的工具链，当前每一步约需 **43–46 秒**（2026-12-24 实测 45.58 / 44.41 / 42.61 秒，自动 GC 默认开启）；Debug 构建会慢一个数量级。命令结束时不会有额外的提示，请耐心等待它返回。
 
 :::note 内存占用
 自举编译的存活对象很多。开启自动垃圾回收时峰值工作集约 **653 MiB**，关闭则约为 **11.3 GB**——代价是墙钟慢 6–10%。回收默认开启，不需要手动设置。
@@ -208,6 +209,17 @@ dict ok
 - [原生运行时](/docs/native-runtime/)：`.jbc` 镜像的格式与执行方式。
 - [路线图与限制](/docs/roadmap/)：编译器目前还不支持哪些功能。
 
+## signal 系统批次（2026-12-25）
+
+自举编译器（`compiler/src`）与 native 运行时新增**同步 signal v1**：AST `SignalDecl`/`SignalMember`/`InterfaceSignalMember`；parser 类/抽象类/trait/interface 成员；sema 的 Signal 符号/泛型替换/`DuplicateMember`/`TraitMemberConflict`/`InterfaceMemberConflict`/`InterfaceNotSatisfied`/`InterfaceImplementationMismatch`、四操作解析、emit 实参检查、静态 handler 签名检查（`SignalHandlerMismatch`）、值位置拒绝（`InvalidSignalUse`）；HIR `HirSignalOpExpr`（接收者只求值一次）；emitter 以既有 opcode 内联展开（`signal.snapshot` → `JO_LEN` → 循环 `JO_IS_CALLABLE` / `JO_CALLABLE_ARITY` 编号检查 → `JO_CALL n` → `JO_POP`，全部临时值在 `alloc_temp_local` 帧槽）。handler 支持顶层/静态函数、绑定方法、闭包/lambda、不透明 `Callable`；继承、trait 复制、interface 要求、泛型替换、跨模块。运行期：每对象惰性连接表（`JObject` 尾部内部 `signals` 字段）+ `OBJ_OBJECT` 精确追踪（无全局根、环可回收）；host 表 append 97..100（`signal.connect/disconnect/is_connected/snapshot`，`J_HOST_CAP_SIGNAL=1u<<8`，`J_HOST_BUILTIN_COUNT=100`/`J_HOST_CLASS_COUNT=9`/`J_HOST_REGISTRY_SLOTS=109`/`J_HOST_ABI_VERSION=1`）；**无新 opcode/JTag/JObjKind/`.jbc` 记录 tag**。
+
+- 编译器代码仍是 bootstrap-safe（不使用 signal 语法写编译器自身）；旧固定点（1,310,181 B / `510117eb…44ec3`）可编译新 `compiler/src` 得到新 stage1。
+- 固定点：stage1 = stage2 = stage3 = **1,378,183 B**，SHA-256 `225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301`；previous seed 1,310,181 B / `510117eb…44ec3` → stage1 47.1 s → stage2 47.07 s → stage3 47.20 s（fresh out-of-tree Release，CMake/Ninja/VS 2022 x64）；validate 0。
+- 验证：fresh Release/Debug/ASan Debug ctest **38/38**；signal fixtures **38/38**；t4 runtime gate **11/11**；旧 fixtures **899 个 / 1,798 次编译**（旧固定点 vs 新固定点）0 差异；CLI **844/844**；project-commands PASS；diagnostics JSON 25/25；旧 `.jbc` 7/7 SHA 不变；t5 独立验证 PASS（attempt 2）、t6 GLM 5.4 审核 PASS（无阻塞）。契约 [JADEER_SIGNAL_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_SIGNAL_CONTRACT.md)；集成报告 [JADEER_SIGNAL_INTEGRATION_REPORT_2026-12-25.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_SIGNAL_INTEGRATION_REPORT_2026-12-25.md)。
+- 新 fixtures 前缀：`signal_*`（38 个语言 fixture，含 `signal_a06_project/`、`signal_a07_cross_module_handlers/` 两个多文件项目）+ `runtime-native/tests/test_signal.c`（ctest 37→38）。
+- t1 同批清理了 `compiler/src/bytecode/emitter.jde` 的 3 处过期 host-table 注释与 `host_builtin_arity` 末尾重复的 `proc.args` 死分支（+6/−8）；旧 fixtures/旧 `.jbc` 字节不变；selfhost 镜像因删死行变化属已接受 erratum（旧候选 `D865…20C2`）。
+- 非目标（v1）：`await sig`/协程 handler/多等待者/事件循环/`Task`/`spawn`/一次性连接/跨线程/优先级/反射/`Signal[T]`/序列化；不透明 handler 运行期只查个数（不做类型复查，closures D-03）。
+
 ## 闭包 / lambda / 函数值 / Callable 批次（2026-12-24）
 
 自举编译器（`compiler/src`）新增 lambda 字面量与闭包捕获的前端/发射支持：`Callable` 类型与函数值（函数/静态/绑定方法引用，静态解析目标 + 绑定接收者）、动态调用（`kind="callable"`；编号检查可捕获 `TypeError`）、`is Callable` / `as Callable` / `as Callable?`、Callable 的 `==` 与 print、Callable/`Callable?` 的 `print.render` 门禁；`HirLambdaExpr`/`HirMethodRefExpr`、`HirFunction.is_lambda/capture_count`、`HirLocal.is_boxed`；box-aware local（参数/self 入口、var 初始化、for 每轮、match 绑定、with 别名、except 绑定处新建 cell）；lambda 每次求值新建闭包（`JO_MAKE_CLOSURE`）。
@@ -225,12 +237,17 @@ dict ok
 - 自举过程的内存：峰值工作集从 11.3 GB（不回收）降到 **653 MiB**（76 次自动回收，最长一次暂停 0.69 s），墙钟只慢 6–10%。
 - 验证：ctest 31/31 × {Release, Debug} × {默认, 激进, 禁用}；独立套件 65/65 × 6 配置；ASan 0 报告；CLI 846；diagnostics 25/25；旧 fixtures 796/796 编译相同 + 369/369 运行相同；旧镜像 9 个 validate 0。
 
-## 性能/标准库批次（2026-12-24 t10 集成）
+## 小整数快速路径与标准库扩展
 
-这一批同时改 compiler/src 与 untime-native：小整数 unboxed i64 immediate（JV_INT，溢出提升 BigInt；cpu_loop 对象 2,500,020→13、collections 38→0）；Range 值类型 + for String/for Range（懒、不物化）；String v1 19 方法；std.fs 目录/变更 API、std.env.get/has/get_or、新 std.io、新 std.time；Array 12 + Dictionary 7 新方法。**Host builtin 表最终 96 行**（1..38 不变 + 39..96 appendix A 顺序；J_HOST_BUILTIN_COUNT=96、Host class 9、slots 105、J_HOST_ABI_VERSION=1）；无新 opcode、.jbc 格式/版本不变、既有 opcode 语义不变。GC 默认对象阈值 65,536→53,000（t8 性能修复），Array 初始 cap 4→1、Dictionary 初始 index bucket 8→4。
+这一批改动同时涉及编译器与运行时，重点是让整数运算更快、让标准库更完整：
 
-- 固定点：stage1 = stage2 = stage3 = **1,310,181 B**，SHA-256 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3；previous seed 1,279,731 B / 596a433d…7073c → stage1 45.58 s → stage2 44.41 s → stage3 42.61 s（fresh out-of-tree Release build/t10-integration/release，JADEER_* 清空、repo root cwd）；jadeer-jbc validate previous seed 与 stage1/2/3 均 valid（exit 0）。
-- fresh Release ctest **37/37**、fresh Debug ctest **37/37**、fresh ASan ctest **37/37（0 ASan 报告）**；t4/t5/t6/t7 fixture 脚本全 PASS；scripts/test-jadeer-cli.ps1 **846 assertions**；	est-jadeer-project-commands.ps1 **690/0/1**。
-- 独立验证 t8 PASS（attempt 2；73/73 性能硬门、功能 123/123、host ABI 96/96、旧镜像/诊断/CLI/ctest/独立/bootstrap 全过）；t9/t14 GLM 5.4 审核/复审 PASS（t13 修复 F-1..F-5 后无阻塞项；非阻塞 F-6/F-7 及 t14 的 emitter 注释残留已登记）。
-- benchmark benchmark_20261224-221744（n=500000/live=30000/repeats=5）：Jadeer 默认 GC wall 降至基线 0.20×–0.58×；cpu_loop 629.6→126.0 ms、objects 2,500,020→13、collections 38→0；default peak WS 4.6–14.1 MiB、disabled 为基线 2.4%–48.6%；全 BigInt/溢出混合不回归。详见 benchmark/REPORT.md §5、docs/JADEER_PERF_STDLIB_INTEGRATION_REPORT_2026-12-24.md。
-- 契约/非目标见仓库 `docs/JADEER_SMALL_INT_FASTPATH_CONTRACT.md` 与 `docs/JADEER_RANGE_STDLIB_CONTRACT.md`；残余：旧 ange() 仍物化 Array（与 oracle ange()->Range 分歧保留；懒用 Range(...)）、String 大小写仅 ASCII/trim 仅 ASCII 空白、Host* 异常不可被 except 捕获（仅 Range step ValueError 可捕获）、无 close()/find(from)/slice(step)/duplicate(deep)/sort_custom、POSIX 新 std 分支本机未实跑。
+- **小整数不再分配堆对象**：能用 64 位表示的整数直接存在值本身里，溢出时才升级为大整数。一个纯计数的循环里，存活对象从 250 万个降到 13 个。
+- **`Range` 值类型**：`for` 可以遍历 `Range` 与 `String`，不再生成临时数组。详见[类型与容器](/docs/types-collections/#范围-range)。
+- **String 新增 19 个方法**，**Array 新增 12 个**、**Dictionary 新增 7 个**。详见[类型与容器](/docs/types-collections/)。
+- **标准库**：`std.fs` 增加目录操作，`std.env` 增加环境变量读取，新增 `std.io` 与 `std.time`。详见[标准库](/docs/stdlib/)。
+
+（2026-12-24 时点）固定点变为 **1,310,181 字节**，SHA-256 `510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3`；每一步约需 43–46 秒。此后 2026-12-25 signal 系统批次把固定点更新为 **1,378,183 字节 / `225E678E…C215E301`**（见上一节）。
+
+:::note 仍然存在的边界
+小写 `range()` 仍会生成数组（需要惰性请用 `Range`）；String 的大小写转换与空白去除只处理 ASCII；标准库抛出的异常不能用 `except` 捕获；`std.fs` 与 `std.io` 的 POSIX 分支已实现，但只在 Windows x64 上实测过。
+:::

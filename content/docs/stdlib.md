@@ -148,6 +148,10 @@ for i in range(3):
     print(i)            # 0、1、2
 ```
 
+:::tip 大范围请用 Range
+`range` 会**立即生成整个数组**。范围很大或需要步长时，请改用惰性的 `Range` 类型：`for i in Range(0, 1000000, 2):`。两者的区别见[类型与容器](/docs/types-collections/#范围-range)。
+:::
+
 > **2026-12-24 更新**：`range(stop)` / `range(start, stop)` 是兼容旧程序的**物化数组**内置（`range(start, stop, step)` 仍编译错误）。要**懒遍历**（不物化 N 个元素）请用新值类型 `Range(...)`：
 
 ```jadeer
@@ -202,7 +206,7 @@ func main() -> void:
 - 文件不存在时，`write_text` 与 `write_bytes` 会创建它。
 - 写入会覆盖原有内容，但**不会自动创建父目录**。
 - `read_text` 要求文件内容是合法的 UTF-8 文本。
-- 新增函数均为 position-only；错误经 **Host* 异常**（`HostNotFound`/`HostIO`/`HostBadArg`/`HostInvalidUtf8`/`HostRange`，未捕获 exit 1；语言 `except` 不能捕获 Host*）。路径规则/错误映射/Windows 与 POSIX 差异见 `docs/JADEER_RANGE_STDLIB_CONTRACT.md` §6。
+- 新增函数均为仅位置参数；错误经宿主异常报告（`HostNotFound` / `HostIO` / `HostBadArg` / `HostInvalidUtf8` / `HostRange`），未捕获时退出码为 1，且不能用 `except` 接住（详见[异常处理](/docs/exceptions/#两种运行期失败)）。
 
 ```jadeer
 from std.fs import read_bytes, write_bytes
@@ -281,17 +285,16 @@ world
 | 函数 | 返回 | 说明 |
 |---|---|---|
 | `unix_ms()` | `int` | Wall clock 自 Unix epoch（1970-01-01T00:00:00Z）起的毫秒数；i64 → `JV_INT`；会受系统时钟调整影响，**不可用于测持续时间** |
-| `monotonic_ms()` | `int` | 单调时钟毫秒（Win `GetTickCount64`、POSIX `CLOCK_MONOTONIC`）；同一进程内不递减；原点任意（不是 epoch）；u64 → `JV_INT`（≤INT64_MAX） |
-
-无参数/无错误；不提供 sleep、定时器、格式化、时区。
 
 ## String / Array / Dictionary 常用方法（2026-12-24 新增）
 
-String（receiver 静态类型非 nullable；全 position-only；索引单位是 Unicode 标量；无 `from/count/deep` 参数）：`split(delimiter)`（空分隔符→逐标量；保留空段/尾空段；`""` 空分隔符→`[]`、非空分隔符→`[""]`）、`trim()`/`trim_start()`/`trim_end()`（ASCII 空白 `' ' \t \n \r \v \f`）、`strip_edges(left=true, right=true)`、`trim_chars(chars)`/`trim_start_chars`/`trim_end_chars`（标量集合）、`begins_with`（=`starts_with`）、`ends_with`、`contains`、`find`/`rfind`（返回标量索引，未找到 −1；空 needle：find→0、rfind→len）、`replace(what, with)`、`to_upper()`/`to_lower()`（**仅 ASCII**）、`substr(from, len=-1)`、`left(n)`/`right(n)`（≤0→""）、`repeat(count)`、`join(parts: Array[String])`。`repeat/join/replace` 结果 >16 MiB → HostRange；String 不可变。
+这三个类型新增了一批方法。完整签名、示例与边界情况见[类型与容器](/docs/types-collections/)，这里只列出名字：
 
-Array（新增）：`size()`, `is_empty()`, `insert(pos, v)`, `erase(v)`, `pop_at(pos) -> T`, `clear()`, `has(v)`, `find(v) -> int`, `slice(begin, end)`, `reverse()`, `sort()`（仅 int/float/String/bool；NaN 末尾；不稳定）, `duplicate()`（浅拷贝）。`insert/pop_at` 非法位置 → HostRange 且不修改。
-
-Dictionary（新增）：`size()`, `is_empty()`, `has(k)`, `erase(k) -> bool`, `clear()`, `merge(other, overwrite=false)`, `duplicate()`（浅拷贝）。merge：键不存在则追加（按 other 插入序）、存在且 overwrite=false 保留旧值、overwrite=true 改值不改位置；不递归；self-merge 合法。完整签名/错误/边界见 `docs/JADEER_RANGE_STDLIB_CONTRACT.md` §5/§10。
+| 类型 | 新增方法 |
+|---|---|
+| [String](/docs/types-collections/#布尔值与字符串) | `split`、`trim` / `trim_start` / `trim_end`、`strip_edges`、`trim_chars` 系列、`contains`、`find` / `rfind`、`replace`、`to_upper` / `to_lower`、`substr`、`left` / `right`、`repeat`、`join` |
+| [Array](/docs/types-collections/#数组) | `size`、`is_empty`、`insert`、`erase`、`pop_at`、`clear`、`has`、`find`、`slice`、`reverse`、`sort`、`duplicate` |
+| [Dictionary](/docs/types-collections/#字典) | `size`、`is_empty`、`has`、`erase`、`clear`、`merge`、`duplicate` |
 
 ## std.text
 

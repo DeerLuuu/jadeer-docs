@@ -310,3 +310,7 @@ func main() -> void:
 ## 方法引用（2026-12-24）
 
 实例方法可经实例取为 `Callable` 值（`var f: Callable = p.hit`，绑定接收者），静态方法用 `C.helper`。方法引用是**静态解析 + 绑定接收者**（不做虚分派：`b: Base = Sub.new(); b.m` 绑定 `Base.m`），而直接调用 `b.m()` 仍虚分派。详见[函数值、lambda 与闭包](/docs/closures/)。
+
+## signal 成员（2026-12-25）
+
+类/抽象类可以声明 `signal name(params)`（参数显式类型、仅普通必填位置参数：无默认/`out`/varargs；无返回类型）；trait 可声明 signal（随 `uses` 复制到使用类）；interface 可声明 signal 要求。子类继承父类的 signal（可 `emit`/`connect`），不得重声明同名 signal；signal 与字段/方法/`const`/enum 共享成员命名空间。同一对象经基类/子类/接口引用操作的是同一张连接表（每实例、每信号名独立；trait 复制的 signal 每使用类独立）。四操作 `sig.emit(args)`、`sig.connect(h)`、`sig.disconnect(h)`、`sig.is_connected(h)` 均为同步语义，handler 可为函数/绑定方法/lambda/不透明 `Callable`。详见 [signal 信号（同步 v1）](/docs/signal/) 与 `docs/JADEER_SIGNAL_CONTRACT.md`。

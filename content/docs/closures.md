@@ -3,7 +3,7 @@ title: 函数值、lambda 与闭包
 description: 用 Callable 把函数当作值传递，用 lambda 写匿名函数，用闭包捕获局部变量：语法、动态调用、捕获语义、v1 边界与残留限制。
 section: 语言指南
 order: 12
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 `Callable` 是可以被当作值存放和传递的函数句柄。Jadeer 的函数值来自具名函数、静态方法、绑定实例方法，也可以来自 **lambda 字面量**——一个没有名字、可以捕获外层局部变量的匿名函数。调用一个静态类型为 `Callable` 的值叫**动态调用**：结果类型是 `any`，参数在编译期不检查类型，运行期检查个数。
@@ -246,3 +246,7 @@ func main() -> void:
 - 非目标：函数签名类型、带类型参数的 `Callable`、变型；lambda 的默认参数、`*args`/`**kwargs`、`out`、类型参数、`async`/generator；动态 Callable 调用的关键字实参、展开、默认值补全、varargs/kwargs/out 目标、运行期实参类型复查；通过 `any` 调用 Callable；反射、动态代码生成、弱引用、终结器。
 - 已知限制：括号内换行开头的表达式体 lambda 被拒绝；`x is Callable?` 不支持；`import lib` 的 Callable 变量直接作被调者（`lib.cb(1)`）会走 emitter 兜底——先赋给局部（`var f: Callable = lib.cb; f(1)`）或用 `from lib import cb`；动态调用实参个数不符时的 `TypeError` 文案可能与预期对调，但可捕获性与时机正确；`return f(1)` 把 `any` 返回给具体类型会报 `TypeMismatch`。
 - **GC**：自 2026-12-24 自动垃圾回收批次起，native VM **默认自动回收**不可达的闭包、cell 与它们构成的环（阈值触发的精确 mark-sweep，见[原生运行时](/docs/native-runtime/#垃圾回收)）；长循环持续创建闭包时工作集不再线性增长（1M 轮闭包 churn 的峰值内存从 817 MiB 降到约 10 MiB）。注意 `for i in range(n)` 会物化为 n 元素数组，大范围循环请用 `while`。
+
+## 与 signal 的配合（2026-12-25）
+
+同步 signal v1 的 handler 可直接是函数、静态方法、绑定实例方法、lambda/闭包或不透明 `Callable`（`a.sig.connect(b.m)` 跨实例合法）。绑定方法的 receiver 在**求值 handler 表达式时**确定；闭包捕获按引用共享 cell，闭包/handler 被连接表强引用保活、对象不可达时表/闭包/环可回收。静态可解析 handler 的签名按 signal 参数逐位检查（`SignalHandlerMismatch`）；不透明 handler 运行期只查参数个数，不符抛可捕获 `TypeError`（不做类型复查，D-03）。详见 [signal 信号（同步 v1）](/docs/signal/)。

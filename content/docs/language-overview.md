@@ -164,9 +164,22 @@ func main() -> void:
 - **闭包捕获**：按引用共享 cell、晚绑定；不可捕获 `out` 形参（`CaptureOutParameter`）、捕获点须确定赋值（`CaptureNotInitialized`）；`for` 变量每轮新 cell；with 别名/match 绑定只读捕获；逃逸/嵌套/递归/GC 环。
 - **新诊断码**：`CaptureNotInitialized`、`CaptureOutParameter`、`UnsupportedCallableSignature`（phase=sema）；其余诊断复用既有码。
 - **字节码/运行期**：不改 `.jbc` 版本/头/记录；append 4 opcode `JO_IS_CALLABLE=0x4B`、`JO_MAKE_CLOSURE=0x4C`、`JO_CALLABLE_ARITY=0x4D`、`JO_BIND_METHOD=0x4E`（首位保留 0x4F）；新 GC 对象 kind `OBJ_CLOSURE=16`（不可序列化）；`JO_IS_TAG` selector 扩到 0..6；`j_lang_value_eq` 的 `OBJ_METHOD` 相等；`print.render` 渲染扩展 + 项目名 `::` 去前缀。
-- **固定点**：stage1=stage2=stage3=**1,310,181 B**，SHA-256 `510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3`（2026-12-24 性能/标准库批次 t10；前一固定点 1,279,731 B / `596a433d…7073c`，旧种子 with 批次 1,235,294 B / `52d22269…ed1d9`）；fresh Release 重建 45.58 / 44.41 / 42.61 s。
+- **固定点**：stage1=stage2=stage3=**1,378,183 B**，SHA-256 `225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301`（2026-12-25 signal 系统批次 t7）；previous seed = 上一固定点 1,310,181 B / `510117eb…44ec3`（2026-12-24 性能/标准库批次 t10）；更早：1,279,731 B / `596a433d…7073c`（闭包/自动 GC 批次）、1,235,294 B / `52d22269…ed1d9`（with 批次）；fresh Release 重建 47.1 / 47.07 / 47.20 s。
 - **已知限制**：括号内换行表达式体 lambda 拒绝；`x is Callable?` 不支持（既有 `is T?` 缺口）；`import lib` 的模块限定 Callable 变量直接作 callee 走 emit 兜底（先赋局部或 `from lib import ...`）；arity TypeError 文案对调（可捕获性与时机正确）；**GC**：native VM 自 2026-12-24 自动垃圾回收批次起**默认自动回收**（闭包/cell 环与长循环分配的工作集不再线性增长，见[原生运行时](/docs/native-runtime/#垃圾回收)）。
 - 完整页面：[函数值、lambda 与闭包](/docs/closures/)。
+
+### signal 信号（同步 v1，2026-12-25）
+
+`signal` 让对象声明事件，并在 `emit` 时**同步**调用连接的 `Callable` 处理器：
+
+- **声明**：class / abstract class / trait / interface 内 `signal name(params)`；参数显式类型、无默认/`out`/varargs；signal 不是类型、不是值。
+- **四操作**：`sig.emit(args) -> void`、`sig.connect(h: Callable) -> void`、`sig.disconnect(h) -> void`、`sig.is_connected(h) -> bool`；`self.sig`、裸 `sig`、类/抽象类/接口类型接收者。
+- **同步发射**：receiver → args 左到右 → 取连接快照 → 按 connect 顺序调用；emit 中 connect 不进本次快照、disconnect 不阻止已快照条目；重复 connect 允许；disconnect 移最先相等条目；handler 异常立即中止剩余并传播（可 `try/except`）；递归 emit 合法。
+- **handler**：顶层/静态函数、绑定实例方法、闭包/lambda、不透明 `Callable`；静态可解析签名不符 → `SignalHandlerMismatch`；不透明 handler 运行期只查 Callable 表示+个数，不符抛可捕获 `TypeError`（不做类型复查）；值位置用 signal → `InvalidSignalUse`。
+- **组合**：继承、trait 复制（每使用类/每实例独立）、interface 要求（同名+参数逐位相同）、泛型替换、跨模块；每对象惰性连接表 + GC 精确追踪（无全局根、环可回收）。
+- **ABI**：host 表 append 97..100（`signal.connect/disconnect/is_connected/snapshot`、`J_HOST_CAP_SIGNAL=1u<<8`、计数 100/9/109、`J_HOST_ABI_VERSION=1`）；**无新 opcode/JTag/JObjKind/`.jbc` tag**；旧 `.jbc`/旧 fixtures 字节不变。固定点 **1,378,183 B / `225E678E81FE6BA4A57AAD63A0A34AAB6ABDE37E8CEB16062CB2A0E8C215E301`**（previous seed 1,310,181 B / `510117…44ec3`）。
+- **仅同步**：无 `await sig`、协程 handler、`Task`、事件循环；不透明 handler 只查个数（closures D-03 收窄）；`Signal[T]`/反射/序列化/一次性连接/跨线程非目标。
+- 完整页面：[signal 信号（同步 v1）](/docs/signal/)；契约与集成报告见仓库 `docs/JADEER_SIGNAL_CONTRACT.md`、`docs/JADEER_SIGNAL_INTEGRATION_REPORT_2026-12-25.md`。
 
 ### 调用语法增强
 

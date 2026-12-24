@@ -1,0 +1,13 @@
+func main() -> void:
+    var r: Range = Range(5)
+    print(len(r), r)
+
+    var odd: Range = Range(1, 10, 2)
+    for i in odd:
+        print(i)
+
+    var down: Range = Range(10, 0, -4)
+    print(down)
+
+    var huge: Range = Range(1000000000000)
+    print(len(huge))

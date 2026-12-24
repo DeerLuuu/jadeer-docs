@@ -65,6 +65,14 @@ const cases = [
   { name: "home-counts", expect: "小明 2\n小红 1" },
   { name: "home-bytes", expect: "3 18027876433081418475" },
   {
+    name: "range-demo",
+    expect: "5 range(0, 5)\n1\n3\n5\n7\n9\nrange(10, 0, -4)\n1000000000000"
+  },
+  {
+    name: "collections-demo",
+    expect: "[1, 2, 3]\n[1, 2, 3] [1, 2, 99]\n{'x': 1, 'y': 2, 'z': 30}\n{'x': 1, 'y': 20, 'z': 30}\nHello, Jadeer HELLO, JADEER 7\n['a', 'b', 'c']"
+  },
+  {
     name: "closures-demo",
     expect: "11 12\n5\n0\n10\n20"
   },

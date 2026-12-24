@@ -43,15 +43,107 @@ print(len(s))      # 10
 print(s[0])        # 你
 ```
 
-常用方法：
+字符串是**不可变**的：所有方法都返回新字符串，不会修改原字符串。下标与方法参数都按 Unicode 标量计，不是字节。
+
+```jadeer
+var s: String = "Hello, Jadeer"
+print(s[0])                      # H
+print(s + "!")                   # Hello, Jadeer!
+print(s.starts_with("Hello"))    # true
+print(s.ends_with("Jadeer"))     # true
+print("Jade" in s)               # true
+```
+
+### 查找与判断
 
 | 方法 | 说明 |
 |---|---|
-| `s[i]` | 取第 `i` 个字符 |
-| `s + t` | 拼接字符串 |
-| `s.starts_with(prefix)` | 是否以 `prefix` 开头 |
-| `s.ends_with(suffix)` | 是否以 `suffix` 结尾 |
-| `x in s` | 是否包含子串 `x` |
+| `s.contains(x)` | 是否包含子串 `x` |
+| `s.find(x)` | `x` 第一次出现的下标；未找到返回 `-1` |
+| `s.rfind(x)` | `x` 最后一次出现的下标；未找到返回 `-1` |
+| `s.starts_with(prefix)` / `s.ends_with(suffix)` | 前缀 / 后缀判断 |
+
+`begins_with` 是 `starts_with` 的别名，两者行为完全相同。
+
+```jadeer
+var s: String = "hello world"
+print(s.contains("wor"), s.contains("xyz"))    # true false
+print(s.find("o"), s.rfind("o"), s.find("xyz")) # 4 7 -1
+```
+
+### 修改与转换
+
+| 方法 | 说明 |
+|---|---|
+| `s.replace(what, with)` | 把所有 `what` 替换为 `with` |
+| `s.to_upper()` / `s.to_lower()` | 转大写 / 小写（**仅 ASCII**） |
+| `s.substr(from, len=-1)` | 从 `from` 开始取 `len` 个字符；`-1` 表示到末尾 |
+| `s.left(n)` / `s.right(n)` | 左 / 右起 `n` 个字符；`n <= 0` 返回空串 |
+| `s.repeat(count)` | 重复 `count` 次 |
+| `"-".join(parts)` | 用 `-` 连接字符串数组 |
+| `s.split(delimiter)` | 按分隔符切分成数组 |
+
+```jadeer
+var s: String = "Hello"
+print(s.replace("l", "L"))         # HeLLo
+print(s.to_upper(), s.to_lower())  # HELLO hello
+print(s.substr(1, 3))              # ell
+print(s.left(2), s.right(2))       # He lo
+print(s.repeat(2))                 # HelloHello
+print("-".join(["a", "b", "c"]))   # a-b-c
+print("a,b,c".split(","))          # ['a', 'b', 'c']
+```
+
+:::note 大小写转换只处理 ASCII
+`"été".to_upper()` 得到 `"éTé"`，重音字符保持不变。同理，`trim` 系列只去除 ASCII 空白。
+:::
+
+`split` 的几种边界情况：
+
+| 调用 | 结果 | 说明 |
+|---|---|---|
+| `"a,b,c".split(",")` | `['a', 'b', 'c']` | 正常切分 |
+| `"a,,b,".split(",")` | `['a', '', 'b', '']` | 保留空段与尾空段 |
+| `"".split(",")` | `['']` | 空串产生一个空段 |
+| `"abc".split("")` | `['a', 'b', 'c']` | 空分隔符按字符拆分 |
+
+### 去除首尾
+
+| 方法 | 说明 |
+|---|---|
+| `s.trim()` | 去除两侧的 ASCII 空白 |
+| `s.trim_start()` / `s.trim_end()` | 只去除左侧 / 右侧 |
+| `s.strip_edges(left=true, right=true)` | 按开关去除两侧 ASCII 空白 |
+| `s.trim_chars(chars)` | 去除两侧出现在 `chars` 中的字符 |
+| `s.trim_start_chars(chars)` / `s.trim_end_chars(chars)` | 只去除左侧 / 右侧 |
+
+```jadeer
+print("  hi  ".trim(), "|")          # hi |
+print("  hi  ".trim_start(), "|")    # hi   |
+print("xxhixx".trim_chars("x"), "|") # hi |
+print("xxhixx".strip_edges(false), "|")  # xxhixx |
+```
+
+这里的“空白”指 ASCII 的空格、`\t`、`\n`、`\r`、`\v`、`\f` 六种。
+
+### 遍历字符串
+
+`for` 按字符遍历，每轮得到一个单字符的 `String`：
+
+```jadeer
+for c in "héllo":
+    print(c)
+```
+
+```text
+h
+é
+l
+l
+o
+```
+
+中文与 emoji 同样按字符处理，不会被拆成字节。
 
 ## 数组
 
@@ -85,12 +177,66 @@ xs[0] += 10         # xs 现在是 [13, 9, 2]
 var xs: Array[int] = [1, 2]
 xs.append(3)            # xs 现在是 [1, 2, 3]
 var last: int = xs.pop()    # last 为 3，xs 现在是 [1, 2]
+xs.insert(0, 9)         # xs 现在是 [9, 1, 2]
+var first: int = xs.pop_at(0)    # first 为 9，xs 现在是 [1, 2]
+xs.erase(1)             # xs 现在是 [2]
+xs.clear()              # xs 现在是 []
 ```
 
 | 方法 | 说明 |
 |---|---|
 | `xs.append(value)` | 在末尾添加一个元素 |
 | `xs.pop()` | 删除并返回末尾元素 |
+| `xs.insert(pos, value)` | 在 `pos` 处插入 `value`，之后的元素后移 |
+| `xs.pop_at(pos)` | 删除并返回 `pos` 处的元素 |
+| `xs.erase(value)` | 删除第一个等于 `value` 的元素；不存在时不做任何事 |
+| `xs.clear()` | 删除全部元素 |
+
+### 查找与判断
+
+```jadeer
+var xs: Array[String] = ["a", "b", "a"]
+print(xs.size(), xs.is_empty())     # 3 false
+print(xs.has("b"), xs.has("z"))     # true false
+print(xs.find("a"), xs.find("z"))   # 0 -1
+```
+
+| 方法 | 说明 |
+|---|---|
+| `xs.size()` | 元素个数，与 `len(xs)` 相同 |
+| `xs.is_empty()` | 是否为空数组 |
+| `xs.has(value)` | 是否包含 `value`，与 `value in xs` 相同 |
+| `xs.find(value)` | 第一个匹配元素的下标；未找到返回 `-1` |
+
+### 复制、切片与排序
+
+```jadeer
+var xs: Array[int] = [3, 1, 2]
+var copy: Array[int] = xs.duplicate()
+copy.append(4)
+print(xs, copy)              # [3, 1, 2] [3, 1, 2, 4]
+
+var part: Array[int] = xs.slice(0, 2)
+print(part)                  # [3, 1]
+part[0] = 99
+print(xs[0])                 # 3（切片是新数组）
+
+xs.reverse()
+print(xs)                    # [2, 1, 3]
+xs.sort()
+print(xs)                    # [1, 2, 3]
+```
+
+| 方法 | 说明 |
+|---|---|
+| `xs.duplicate()` | 返回一个新数组，与原数组互不影响 |
+| `xs.slice(begin, end)` | 返回下标 `[begin, end)` 范围内元素组成的新数组 |
+| `xs.reverse()` | 就地反转元素顺序 |
+| `xs.sort()` | 就地升序排序；元素须同为 `int`、`float`、`String` 或 `bool` |
+
+:::note sort 不稳定
+相等的元素排序后顺序不保证与原来一致。`float` 的 `NaN` 会被排到末尾。
+:::
 
 ### 遍历
 
@@ -164,6 +310,13 @@ var dave: int = scores.get("dave", 0)     # 键不存在时返回默认值
 | `d.get(key, default)` | 键存在时返回对应的值，否则返回 `default` |
 | `d.keys()` | 返回包含所有键的新数组 |
 | `d.values()` | 返回包含所有值的新数组 |
+| `d.size()` | 键值对个数，与 `len(d)` 相同 |
+| `d.is_empty()` | 是否为空字典 |
+| `d.has(key)` | 是否包含 `key`，与 `key in d` 相同 |
+| `d.erase(key)` | 删除 `key` 并返回 `true`；`key` 不存在时返回 `false` |
+| `d.clear()` | 删除全部键值对 |
+| `d.duplicate()` | 返回一个新字典，与原字典互不影响 |
+| `d.merge(other, overwrite=false)` | 并入 `other` 的键值对，见下文 |
 
 ```jadeer
 var scores: Dictionary[String, int] = {"alice": 90, "bob": 80}
@@ -171,7 +324,30 @@ var ks: Array[String] = scores.keys()
 var vs: Array[int] = scores.values()
 print(ks[0], vs[0])       # alice 90
 print(scores.get("carol", 0))     # 0
+print(scores.size(), scores.is_empty(), scores.has("bob"))    # 2 false true
+print(scores.erase("carol"))       # false
 ```
+
+### 合并两个字典
+
+`merge` 把另一个字典的键值对并入当前字典。是否覆盖已有键由第二个参数决定：
+
+```jadeer
+var a: Dictionary[String, int] = {"x": 1, "y": 2}
+var b: Dictionary[String, int] = {"y": 20, "z": 30}
+
+var c: Dictionary[String, int] = a.duplicate()
+c.merge(b)
+print(c)                  # {'x': 1, 'y': 2, 'z': 30}
+
+c.merge(b, true)
+print(c)                  # {'x': 1, 'y': 20, 'z': 30}
+```
+
+- 默认 `overwrite=false`：已有的键**保留原值**，只有新键被加入。
+- `overwrite=true`：已有的键**改成新值**，但位置不变。
+- 新键按 `other` 中的顺序追加到末尾。
+- 只合并一层，不递归；值如果是容器，两个字典会共享同一个容器。
 
 ### 遍历
 
@@ -271,6 +447,59 @@ for x in seen:
 
 :::note 集合没有下标
 集合不能通过下标访问，`s[0]` 会产生 `NotIndexable` 诊断。需要按位置访问时请改用数组。
+:::
+
+## 范围 Range
+
+`Range` 表示一段连续的整数。它是**惰性**的：不存储每个数，只记录起点、终点与步长，所以 `Range(1000000000000)` 不会占用与范围成正比的内存。
+
+```jadeer
+var r: Range = Range(5)              # 0, 1, 2, 3, 4
+var s: Range = Range(1, 10, 2)       # 1, 3, 5, 7, 9
+var d: Range = Range(10, 0, -3)      # 10, 7, 4, 1
+
+print(len(r), s, d)                  # 5 range(1, 10, 2) range(10, 0, -3)
+print(r.start, r.stop, r.step)       # 0 5 1
+for i in s:
+    print(i)                         # 1 3 5 7 9
+```
+
+| 操作 | 说明 |
+|---|---|
+| `Range(stop)` | 从 `0` 到 `stop`（不含），步长 1 |
+| `Range(start, stop)` | 从 `start` 到 `stop`（不含），步长 1 |
+| `Range(start, stop, step)` | 按指定步长 |
+| `len(r)` / `r.size()` | 元素个数 |
+| `r.is_empty()` | 是否为空 |
+| `r.has(x)` | 是否包含 `x` |
+| `r.start` / `r.stop` / `r.step` | 只读的起点、终点、步长 |
+| `r[i]` | 第 `i` 个元素 |
+| `r == s` / `r != s` | 比较起点、终点与步长 |
+
+:::warning Range 与 range 是两个东西
+小写的 **`range(...)`** 是早期提供的内建函数，**立即生成一个 `Array[int]`**；大写的 **`Range(...)`** 才是惰性类型。
+
+```jadeer
+var a: Array[int] = range(3)         # 立即生成 [0, 1, 2]
+var b: Range = Range(3)              # 惰性，只记录 0..3
+
+print(a)                             # [0, 1, 2]
+print(b)                             # range(0, 3)
+```
+
+`range` 只接受 1–2 个参数，写 3 个会编译失败；需要步长时请用 `Range`。新写的循环建议一律使用 `Range`，尤其是范围很大的时候。
+:::
+
+:::danger 步长不能为零
+`Range(0, 5, 0)` 会在**运行时**抛出可捕获的 `ValueError`：
+
+```jadeer
+try:
+    var r: Range = Range(0, 5, 0)
+    print(len(r))
+except ValueError as e:
+    print("caught:", e.message)      # caught: range step must not be zero
+```
 :::
 
 ## 元组

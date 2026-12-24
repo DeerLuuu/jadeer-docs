@@ -4,7 +4,7 @@ navTitle: 文档总览
 description: 从哪里开始阅读 Jadeer 文档。
 section: 入门
 order: 0
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 这里是 Jadeer 的官方文档。Jadeer 是一门静态类型编程语言：源码编译为字节码，再由原生虚拟机执行。
@@ -22,6 +22,7 @@ updated: 2026-12-24
 | 用模式给值分类：match / case、守卫、穷尽性 | [模式匹配 match / case](/docs/match-case/) |
 | 学 `with` 语句与资源清理 | [上下文管理 with](/docs/with/) |
 | 学函数值、lambda 与闭包 | [函数值、lambda 与闭包](/docs/closures/) |
+| 学 signal 声明、连接与同步发射 | [signal 信号（同步 v1）](/docs/signal/) |
 | 知道某个功能能不能用 | [路线图与限制](/docs/roadmap/) |
 | 理解编译器是怎么工作的 | [编译器内部](/docs/runtime/) |
 | 查命令行选项 | [工具与诊断](/docs/cli-diagnostics/) |
@@ -60,6 +61,7 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [模式匹配 match / case](/docs/match-case/)——`match`/`case` 语句、模式、守卫、穷尽性与绑定
 - [上下文管理 with](/docs/with/)——`_enter` / `_exit` 协议、多管理器、异常抑制与替换、控制流清理
 - [函数值、lambda 与闭包](/docs/closures/)——`Callable`、方法引用、动态调用、lambda 与捕获
+- [signal 信号（同步 v1）](/docs/signal/)——`signal` 声明、`emit`/`connect`/`disconnect`/`is_connected`、快照与重入、trait/interface/继承/泛型、GC 与非目标
 - [标准库](/docs/stdlib/)——文件、参数、字符串与字节工具
 
 ### 工程与参考

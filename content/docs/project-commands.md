@@ -16,7 +16,7 @@ updated: 2026-12-23
 |---|---|
 | `jadeer.exe` | 统一命令：`new` / `init` / `build` / `run` / `check` |
 | `jadeer-vm.exe` | 运行 `.jbc` 镜像（也是 `jadeer` 的底层执行器）；**内置 Unicode 标量资源** |
-| `stage1.jbc` | 自举编译器镜像（当前 1,310,181 字节） |
+| `stage1.jbc` | 自举编译器镜像（当前 1,378,183 字节，2026-12-25 signal 系统批次） |
 
 把这三个文件放在同一目录即可，**不需要** `compiler/src/`、`unicode_scalars.txt`、Rust 或 Node。在任意工作目录下都可以：
 

@@ -133,8 +133,14 @@ func main() -> void:
 | 转换与数学（批次 1） | `conv.int`、`conv.float`、`conv.bool`、`conv.string`、`num.abs`、`num.min`、`num.max` |
 | 输出与断言（批次 1） | `print.render`、`assert.fail` |
 | 异常（异常处理批次） | `exception.new`、`exception.message`、`exception.with_cause` |
+| 文件与目录 | `fs.is_file`、`fs.mkdir`、`fs.remove`、`fs.rename` |
+| 环境变量 | `proc.env_has`、`proc.env_or` |
+| 字符串方法 | `str.split`、`str.trim`、`str.find`、`str.replace`、`str.to_upper`、`str.substr`、`str.join` 等 |
+| 范围 | `range.new`、`range.has`、`range.start`、`range.stop`、`range.step` |
+| 集合方法 | `arr.*`（`size`/`insert`/`erase`/`slice`/`sort`/`duplicate` 等）、`dict.*`（`size`/`has`/`erase`/`merge`/`duplicate` 等） |
+| 标准流 | `io.read_line`、`io.read_all`、`io.write`、`io.write_line`、`io.write_err`、`io.flush` |
 
-共 **38 项** builtin，id 0–38 固定不变；另有 9 个 Host 异常类（`HostError` 及 7 个子类 + `AssertionError`），共 47 个 Host 槽位。其中一部分通过[标准库](/docs/stdlib/)暴露给 Jadeer 程序，其余供编译器与运行时内部使用。`exception.new` / `exception.message` / `exception.with_cause` 供编译器发射异常构造与 `.message` 读取，不是语言表面可直接调用的普通函数。
+共 **100 项** builtin，id 0–99 固定（0–95 为既有；**2026-12-25 signal 批次 append 97..100**：`signal.connect`(3)、`signal.disconnect`(3)、`signal.is_connected`(3)、`signal.snapshot`(2)，新 `J_HOST_CAP_SIGNAL=1u<<8`）；另有 9 个 Host 异常类（`HostError` 及 7 个子类 + `AssertionError`），共 **109** 个 Host 槽位。其中一部分通过[标准库](/docs/stdlib/)暴露给 Jadeer 程序，其余供编译器与运行时内部使用。`exception.new` / `exception.message` / `exception.with_cause` 供编译器发射异常构造与 `.message` 读取，不是语言表面可直接调用的普通函数。`signal.*` 4 个名字没有用户语法，只由 emitter 对 `sig.emit/connect/disconnect/is_connected` 的内联展开调用。
 
 用 `--no-builtins` 可以关闭内建函数。依赖它们的镜像在加载时会失败（退出码 3）。
 
@@ -201,7 +207,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 ### 主测试集
 
-`ctest` 运行 31 个测试程序，全部通过：
+`ctest` 运行 37 个测试程序，全部通过：
 
 | 测试 | 验证内容 |
 |---|---|
@@ -225,6 +231,8 @@ ctest --test-dir build -C Release --output-on-failure
 | `test_callable_arity` | 读取函数值的参数个数（`JO_CALLABLE_ARITY`） |
 | `test_bind_method` | 把实例方法与接收者绑定（`JO_BIND_METHOD`） |
 | `test_closure_call` | 闭包调用、捕获与动态调用 |
+| `test_small_int` | 小整数 unboxed i64 表示与提升 |
+| `test_small_int_ops` | 小整数的算术、比较与位运算 |
 | `test_tasks` | 任务 |
 | `test_suspend` | 挂起与恢复 |
 | `test_platform` | 平台层（文件、输出、时钟） |
@@ -236,6 +244,10 @@ ctest --test-dir build -C Release --output-on-failure
 | `test_jadeer_cli` | 统一 `jadeer` 的参数解析、诊断渲染、JSON 校验与退出码映射（白盒） |
 | `test_jadeer_cli_integration` | 统一 `jadeer` 的子进程协议、原子发布、工具链发现与退出码（用 fake VM） |
 | `test_jadeer_project_commands` | `jadeer new` / `jadeer init` 的目录状态、模板与退出码（白盒） |
+| `test_range` | `Range` 的构造、索引、步长与迭代 |
+| `test_string_methods` | String 的 19 个方法 |
+| `test_std_fs_io` | `std.fs` 目录操作与 `std.io` 标准流 |
+| `test_collection_methods` | Array 与 Dictionary 的新增方法 |
 
 ### 独立测试集
 
@@ -308,7 +320,7 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 - `match` 大量复用已有指令，例如 `JO_LEN`、`JO_ARRAY_GET`、`JO_DICT_CONTAINS`、`JO_GET_FIELD`。字面量比较用的是 `JO_EQ` 而不是 `JO_VALUE_EQ`，因为前者按值的标签严格比较（`1` 不匹配 `1.0`）。
 
 :::note 固定点随之增长
-每加入一批语言特性，编译器镜像都会变大。当前固定点为 **1,310,181 字节**，SHA-256 `510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3`（2026-12-24 性能/标准库批次 t10；前一固定点 1,279,731 B / `596a433d…7073c` 是闭包/自动 GC 批次；旧种子 with 批次 1,235,294 B / `52d22269…ed1d9`）。历史数值见[自举编译器](/docs/selfhost-compiler/)。
+每加入一批语言特性，编译器镜像都会变大。当前固定点为 **1,378,183 字节**，SHA-256 `225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301`（2026-12-25 signal 系统批次 t7；previous seed = 上一固定点 1,310,181 B / `510117eb…44ec3`，2026-12-24 性能/标准库批次 t10；更早：1,279,731 B / `596a433d…7073c` 闭包/自动 GC 批次、1,235,294 B / `52d22269…ed1d9` with 批次）。历史数值见[自举编译器](/docs/selfhost-compiler/)。
 :::
 
 ## 延伸阅读
@@ -335,3 +347,12 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 - `print.render`（host builtin，仍是 38 builtin + 9 Host 异常类 = 47 slots）新增 `JV_BYTECODE_FN` → `<function NAME>` / `<static method NAME>`、`OBJ_METHOD` → `<bound method NAME>`、`OBJ_CLOSURE` → `<closure NAME>`；项目模式名 `module::Name` 去 `::` 前缀。
 - GC：`gc_mark_object` 标记 `OBJ_CLOSURE` 的 `fn` 与 `captures`（cell 是 Array → 既有标记路径）。闭包↔cell↔容器环由 mark-sweep 回收（ctest），并自 2026-12-24 自动 GC 批次起**默认自动回收**（见上文"垃圾回收"）：闭包 churn 的峰值内存不再随分配线性增长。
 - `OBJ_CLOSURE` 不进 `.jbc`：`j_bc_save` 遇之 → `JR_ERR_UNSERIALIZABLE`。旧镜像/旧正例 `.jbc` 字节不变；ctest 29/29（含 `test_is_callable`、`test_make_closure`、`test_callable_arity`、`test_bind_method`、`test_closure_call`）。
+
+## signal（同步 v1）的运行时表示（2026-12-25 批次）
+
+- **不新增 opcode / JTag / JObjKind / `.jbc` 记录 tag**（合法 opcode 仍 `0x00..0x4E`，`J_GC_KIND_MAX=18`，最大 `JObjKind=17`）；`emit` 由 emitter 用既有 opcode 内联展开（`signal.snapshot` → `JO_LEN` → 循环 `JO_IS_CALLABLE` 守卫 → `JO_CALLABLE_ARITY` 编号检查 → `JO_CALL n` → `JO_POP`），全部临时值为帧局部 GC 根。
+- **连接表**：`JObject` 尾部追加内部字段 `signals`（`NULL` 表示无连接，惰性创建）；每条目 `(signal_name: JString, handler: JValue)`，按 connect 顺序。信号身份 =（对象身份, 信号名内容）；trait 复制/interface 要求/继承/泛型按对象+名字自动一致，无需运行期 signal id。
+- **host builtin（append 4 行，id 97..100）**：`signal.connect`(3)→void、`signal.disconnect`(3)→void（移最先相等条目，无匹配 no-op）、`signal.is_connected`(3)→bool、`signal.snapshot`(2)→新 Array（连接顺序副本，emitter 内部原语）。`J_HOST_BUILTIN_COUNT` 96→**100**、`J_HOST_CLASS_COUNT=9`、`J_HOST_REGISTRY_SLOTS` 105→**109**、`J_HOST_ABI_VERSION=1` 不变；既有 96 行不变。
+- **GC**：`gc.c` 的 `OBJ_OBJECT` 精确追踪表内 name 与 handler（`JV_BYTECODE_FN`/`OBJ_METHOD`/`OBJ_CLOSURE` → `fn`、`receiver`、`captures`/cells 随之保活）；sweep/`j_rt_free` 恰一次销毁表、free-list 复用清零；**无全局根**——对象不可达时表/回调/环一并回收（表不保活 owner）。stress GC 安全；`emit` 每次分配 1 个 snapshot Array（实现观察）。
+- **错误**：无新增异常类/错误类别；不透明 handler 个数不符由 emitter 抛可捕获 `TypeError`；host builtin 对非对象/非字符串/非语言 Callable 返回 `JR_ERR_BAD_ARG`/`JR_ERR_BAD_TAG`（既有 host bridge 防御通道，干净程序不可达）。旧 runtime/`--no-builtins` 加载 signal 镜像 → 既有 `JR_ERR_MISSING_BUILTIN`（exit 3）。
+- 旧 `.jbc`/旧 fixtures 字节不变；899 个旧 fixtures 用旧固定点与新固定点编译 0 差异；ctest **38/38**（含新 `test_signal`）；固定点 1,378,183 B / `225E678E81FE6BA4A57AAD63A0A34AAB6ABDE37E8CEB16062CB2A0E8C215E301`。详见 [signal 信号（同步 v1）](/docs/signal/) 与仓库 `docs/JADEER_SIGNAL_CONTRACT.md` §6/§8。

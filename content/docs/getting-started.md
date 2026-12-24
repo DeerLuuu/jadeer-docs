@@ -44,7 +44,7 @@ git clone https://github.com/DeerLuuu/jadeer.git
 cd jadeer
 ```
 
-仓库自带一份已经编译好的 Jadeer 编译器镜像 `build/selfhost/stage1.jbc`（固定点镜像，1,310,181 字节）。你不需要先有别的工具就能运行它——它由原生虚拟机直接执行。
+仓库自带一份已经编译好的 Jadeer 编译器镜像 `build/selfhost/stage1.jbc`（固定点镜像，1,378,183 字节；2026-12-25 signal 系统批次）。你不需要先有别的工具就能运行它——它由原生虚拟机直接执行。
 
 ## 构建工具链
 

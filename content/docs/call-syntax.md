@@ -153,7 +153,7 @@ func main() -> void:
 | `any` 动态调用 | 只支持纯位置实参；关键字、spread、`out` 在编译期拒绝；默认省略也不支持 |
 | 不支持的默认写法 | 类 `const` 作默认、枚举成员作 `int` 默认值在 Sema 拒绝；不支持 `import lib` 模块别名常量作默认 |
 | `out` | 写回越界等故障走 native 运行期错误通道（不保证可捕获）；接口属性不能作 out 目标；`out` 与 spread 不能混用 |
-| 其他 | 解构式展开（如数组/元组字面量里的 `*`）不在本批；`async`/`await`/`signal`、注解/AI 仍为非目标（`Callable`/函数值/动态调用/闭包已由 2026-12-24 的[函数值、lambda 与闭包](/docs/closures/)批次支持——动态 Callable 调用 v1 仅纯位置实参、普通必填位置形参目标；`match`/`case` 已由 2026-12-23 的[模式匹配](/docs/match-case/)批次支持；`with` 已由[上下文管理 with](/docs/with/)批次支持，管理器表达式与钩子方法体都可使用默认/关键字/varargs/out/spread 调用） |
+| 其他 | 解构式展开（如数组/元组字面量里的 `*`）不在本批；`async`/`await`、注解/AI 仍为非目标（**同步 signal v1 已由 2026-12-25 的 [signal 信号（同步 v1）](/docs/signal/) 批次支持**；`Callable`/函数值/动态调用/闭包已由 2026-12-24 的[函数值、lambda 与闭包](/docs/closures/)批次支持——动态 Callable 调用 v1 仅纯位置实参、普通必填位置形参目标；`match`/`case` 已由 2026-12-23 的[模式匹配](/docs/match-case/)批次支持；`with` 已由[上下文管理 with](/docs/with/)批次支持，管理器表达式与钩子方法体都可使用默认/关键字/varargs/out/spread 调用） |
 
 :::note 旧调用诊断码已对齐
 自本批起，用户函数与方法的调用诊断使用 `CallArgumentCount`、`CallArgumentType`、`UnknownKeywordArgument`（旧名 `CallArity`、`CallArgType`、`UnknownKeywordArg` 仅保留在标准库函数的 legacy 路径上）。

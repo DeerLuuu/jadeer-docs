@@ -1,0 +1,20 @@
+func main() -> void:
+    var xs: Array[int] = [3, 1, 2]
+    xs.sort()
+    print(xs)
+
+    var part: Array[int] = xs.slice(0, 2)
+    part.append(99)
+    print(xs, part)
+
+    var a: Dictionary[String, int] = {"x": 1, "y": 2}
+    var b: Dictionary[String, int] = {"y": 20, "z": 30}
+    a.merge(b)
+    print(a)
+    a.merge(b, true)
+    print(a)
+
+    var s: String = "  Hello, Jadeer  "
+    var t: String = s.trim()
+    print(t, t.to_upper(), t.find("Jadeer"))
+    print("a,b,c".split(","))

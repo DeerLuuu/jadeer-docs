@@ -162,7 +162,7 @@ func main() -> void:
 - 只有**块式** trait；文件级 trait、类级/trait 级 `enum` 成员不在 v1（解析错误）。
 - 接口**没有**默认方法体、`static`/`const`/`enum` 成员；接口方法不能声明自有类型参数。
 - trait 中的同名 `const` 只有类型与值都相同才兼容，否则报 `TraitMemberConflict`。
-- 以下仍是**非目标**：`async` / `await` / `signal`、注解与 AI 相关能力、`Object` 根类型。（`Callable` 与 lambda/闭包已由 2026-12-24 的[函数值、lambda 与闭包](/docs/closures/)批次支持；`Callable` 可作泛型实参、`[T: Callable]` 上界可动态调用。）（默认参数、关键字实参、可变参数、`out` 与实参展开见[调用语法增强](/docs/call-syntax/)；`match` / `case` 见[模式匹配](/docs/match-case/)；`with` 见[上下文管理](/docs/with/)。）
+- 以下仍是**非目标**：`async` / `await` / `Task` / 事件循环、注解与 AI 相关能力、`Object` 根类型。（**同步 signal v1 已由 2026-12-25 的 [signal 信号（同步 v1）](/docs/signal/) 批次支持**：interface 可声明 `signal` 要求，实现类闭包存在同名且参数逐位相同的 signal 即满足；trait 的 signal 随 `uses` 复制到使用类；泛型类/接口的 signal 参数按类型实参替换，运行期擦除。）；`Callable` 与 lambda/闭包已由 2026-12-24 的[函数值、lambda 与闭包](/docs/closures/)批次支持；`Callable` 可作泛型实参、`[T: Callable]` 上界可动态调用。）（默认参数、关键字实参、可变参数、`out` 与实参展开见[调用语法增强](/docs/call-syntax/)；`match` / `case` 见[模式匹配](/docs/match-case/)；`with` 见[上下文管理](/docs/with/)。）
 - **字节码/运行期**：不新增 opcode、Host builtin 或 `.jbc` 格式字段；复用 class record 既有的 `flags`（abstract/interface）、`traits`/`interfaces` 表、方法表与 `JO_IS_KIND`/`JO_HAS_TRAIT`/`JO_LOAD_METHOD` 等既有指令。接口方法槽与属性访问器由 emitter 合成。旧程序 `.jbc` 字节不变。
 
 ## 常见诊断速查

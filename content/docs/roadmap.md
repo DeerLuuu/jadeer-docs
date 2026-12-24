@@ -3,7 +3,7 @@ title: 路线图与限制
 description: Jadeer 当前能做什么、还不能做什么，以及接下来的开发方向。
 section: 工程与参考
 order: 6
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 本页是 Jadeer 当前能力的完整清单。如果你想知道某个功能现在能不能用，在这里能找到答案。
@@ -19,6 +19,8 @@ updated: 2026-12-24
 > 2026-12-23（模式匹配批次）：自举编译器新增 **`match` / `case`** 的 v1 子集（语句形式、守卫、穷尽性/不可达检查、字面量/枚举/容器/类/接口模式）。详见[模式匹配 match / case](/docs/match-case/)。
 >
 > 2026-12-23（with 上下文管理批次）：自举编译器新增 **`with` 语句与资源清理** 的 v1 子集（`_enter` / `_exit` 协议、多管理器逆序退出、异常抑制/替换/进入失败清理、`return`/`break`/`continue` 清理；唯一追加 opcode `JO_GET_PENDING=0x4A` 已实现但本批 emitter 不发射）。详见[上下文管理 with](/docs/with/)。
+>
+> 2026-12-25（signal 系统批次）：自举编译器与 native VM 新增**同步 signal v1**——class/abstract/trait/interface 内 `signal name(params)`（显式类型、无默认/out/varargs；signal 非类型/非值）；四操作 `sig.emit(args)->void`、`sig.connect(h: Callable)->void`、`sig.disconnect(h)->void`、`sig.is_connected(h)->bool`；同步发射（连接快照、重入/递归、handler 异常中止剩余并传播、重复 connect、首匹配 disconnect、is_connected 任一匹配）；handler = 顶层/静态函数、绑定方法、闭包/lambda、不透明 Callable（静态签名不符 `SignalHandlerMismatch`；不透明仅运行期查个数，不符抛可捕获 `TypeError`；值位置 `InvalidSignalUse`）；继承、trait 复制、interface 要求、泛型替换、跨模块；对象附属连接表 + GC 精确追踪（无全局根、环可回收）；host 表 append 97..100（`signal.connect/disconnect/is_connected/snapshot`，`J_HOST_CAP_SIGNAL=1u<<8`，计数 100/9/109，`J_HOST_ABI_VERSION=1`；无新 opcode/JTag/JObjKind/`.jbc` tag）；固定点 **1,378,183 B / `225E678E81FE6BA4A57AAD63A0A34AAB6ABDE37E8CEB16062CB2A0E8C215E301`**（previous seed 1,310,181 B / `510117…44ec3`）；t5 独立验证 PASS、t6 GLM 5.4 审核 PASS。**仅同步**：`await sig`/协程 handler/事件循环仍为后续路线。详见 [signal 信号（同步 v1）](/docs/signal/)。
 >
 > 2026-12-24（闭包 / lambda / 函数值 / Callable 批次）：自举编译器新增 **`Callable` 函数值**、**lambda 字面量**、**闭包捕获**（按引用共享 cell / 晚绑定 / for 每轮新 cell / 逃逸 / 嵌套 / 递归）与**动态调用**；`is Callable` / `as Callable`、`Callable ==`、`print` 新格式；append opcode `JO_IS_CALLABLE=0x4B`、`JO_MAKE_CLOSURE=0x4C`、`JO_CALLABLE_ARITY=0x4D`、`JO_BIND_METHOD=0x4E` + `OBJ_CLOSURE=16`。详见[函数值、lambda 与闭包](/docs/closures/)。
 >
@@ -37,6 +39,7 @@ updated: 2026-12-24
 | 异常处理 | `try` / `except` / `else` / `finally`（多 except、`except Type:` / `except Type as e:`、嵌套；**没有裸 `except:`**，catch-all 用 `except BaseException:`）；`raise expr`、`raise expr from expr`、handler 内裸 `raise`；19 个内置异常类及继承匹配；用户异常类 v1（`extends` 异常类 + 可选 `_init(message)` 调 `super._init(message)`）；异常跨函数/方法/构造器/模块；未捕获输出与退出码 1 |
 | 函数 | 顶层函数、递归、显式的参数与返回类型 |
 | 函数值 / 闭包 | `Callable` / `Callable?`；函数/静态/绑定方法引用（静态解析 + 绑定接收者）；动态调用（v1：纯位置实参、普通必填位置形参目标、只查个数）；`is Callable`/`as Callable`/`as Callable?`；`==`/print；lambda 字面量；闭包捕获（共享 cell、晚绑定、for 每轮新 cell、with/match 绑定只读、逃逸/嵌套/递归）；详见[函数值、lambda 与闭包](/docs/closures/) |
+| signal（同步 v1） | class/abstract/trait/interface 内 `signal name(params)`（显式类型、无默认/out/varargs；signal 非类型/非值）；四操作 `sig.emit(args)->void`、`sig.connect(h: Callable)->void`、`sig.disconnect(h)->void`、`sig.is_connected(h)->bool`；同步发射（连接快照、重入/递归、handler 异常中止剩余并传播、重复 connect、首匹配 disconnect、is_connected 任一匹配）；handler = 顶层/静态函数、绑定方法、闭包/lambda、不透明 Callable（静态可解析签名不符 `SignalHandlerMismatch`；不透明仅运行期查个数，不符抛可捕获 `TypeError`；值位置 `InvalidSignalUse`）；继承、trait 复制、interface 要求、泛型替换、跨模块；对象附属连接表 + GC 精确追踪（无全局根、环可回收）；**仅同步**（无 `await sig`/协程 handler/事件循环）；详见 [signal 信号（同步 v1）](/docs/signal/) |
 | 调用语法 | 默认参数（默认常量表达式、每次调用新鲜）、关键字实参、`*args`/`**kwargs`、`out` 参数、`*`/`**` 实参展开；详见[调用语法增强](/docs/call-syntax/) |
 | 可空安全 | 局部/参数的流敏感收窄；`null` 字面量、可空类型与 `T?` |
 | 类 | 字段、方法、`_init` 构造器、单继承、方法覆写、动态分派、`super.method(...)`、`super._init(...)`、子类 `_init` |
@@ -60,7 +63,7 @@ updated: 2026-12-24
 
 | 特性 | 说明 |
 |---|---|
-| 异步 | 没有 `async`、`await`、`Task`、`signal` |
+| 异步 | 没有 `async`、`await`、`Task`、事件循环（**同步 signal v1 已支持**，见 [signal 信号（同步 v1）](/docs/signal/)；`await sig`/协程 handler 仍属异步面，未支持） |
 | 函数签名类型 | 没有 `func(...) -> ...` 类型语法；`Callable` 不携带签名、不可参数化；lambda 不能有默认/`*args`/`**kwargs`/`out`/类型参数/async |
 
 ## 使用上的限制
@@ -143,9 +146,9 @@ updated: 2026-12-24
 | trait 形态 | 仅块式 `trait Name:`；trait 不可有类型参数、`extends`、`_init`、抽象方法、`enum` 成员；`uses` 每条一个 trait |
 | trait 冲突 | 自身兼容成员优先；两个 trait 同名/与自身不兼容/与基类不兼容报 `TraitMemberConflict`；trait 字段被基类同型字段遮蔽是 warning（`TraitMemberShadowedByBase`）；同名 `const` 异值按契约报 `TraitMemberConflict`；trait 所在模块未被 import 时该异值检查有已知低风险退化 |
 | trait 视图 | trait 方法体里的 `self` 只暴露 trait 成员；访问使用类特有成员被拒；trait 内不能用 `super`；`is TraitName` 只看实际类/基类链直接 `uses`（不传递） |
-| interface 边界 | 无默认方法体、无 `static`/`const`/`enum`/`signal`/`async`/注解成员；接口方法不能有自有类型参数；属性要求名不能以 `_` 开头；接口不可 `.new`；接口值相等不设门禁 |
+| interface 边界 | 无默认方法体、无 `static`/`const`/`enum`/`async`/注解成员；**`signal` 要求自 2026-12-25 signal 批次起支持**（实现类需同名 + 参数逐位相同；缺失 `InterfaceNotSatisfied`、不符 `InterfaceImplementationMismatch`；同一 interface 体内重复 `signal` → `DuplicateMember`）；接口方法不能有自有类型参数；属性要求名不能以 `_` 开头；接口不可 `.new`；接口值相等不设门禁 |
 | 擦除与字节码 | `Box[int]`/`Box[String]` 同一运行期类；`is`/`as` 只查原始类（目标带实参时源须为 `any`，否则 `InvalidTypeTest`）；泛型/抽象批次无新 opcode、Host builtin 或 `.jbc` 格式（闭包批次（2026-12-24）把最大 opcode 推到 `JO_BIND_METHOD=0x4E`（0x4B..0x4E 四个 append-only opcode + `OBJ_CLOSURE=16` + `JO_IS_TAG` selector 扩展 0..6）；更早是 `JO_GET_PENDING=0x4A`、`JO_IS_TAG=0x49`、`JO_TUPLE_FROM_ARRAY=0x48`） |
-| 非目标 | `async`/`await`/`signal`、注解/AI、包管理/LSP（闭包 / lambda / 函数值 / Callable 已由[函数值、lambda 与闭包](/docs/closures/)批次支持；默认参数、关键字实参、varargs、`out` 与实参展开已由[调用语法增强](/docs/call-syntax/)批次支持；`match`/`case` 已由[模式匹配](/docs/match-case/)批次支持；`with` 已由[上下文管理 with](/docs/with/)批次支持） |
+| 非目标 | `async`/`await`/`Task`/事件循环、注解/AI、包管理/LSP（**同步 signal v1 已由 [signal 信号（同步 v1）](/docs/signal/) 批次支持**；闭包 / lambda / 函数值 / Callable 已由[函数值、lambda 与闭包](/docs/closures/)批次支持；默认参数、关键字实参、varargs、`out` 与实参展开已由[调用语法增强](/docs/call-syntax/)批次支持；`match`/`case` 已由[模式匹配](/docs/match-case/)批次支持；`with` 已由[上下文管理 with](/docs/with/)批次支持） |
 
 
 ### 调用语法（v1 边界）
@@ -245,7 +248,7 @@ updated: 2026-12-24
 | 方向 | 内容 |
 |---|---|
 | 函数签名类型 | 参数化 `Callable` / 函数类型 / 变型；lambda 的默认、varargs、`out`、async；动态调用完整签名绑定（v1 已收窄：纯位置实参、普通必填位置形参目标、只查个数） |
-| 异步 | `async`、`await`、`signal` |
+| 异步 | `async`、`await`、`Task`、事件循环（`await sig`/协程 handler；同步 signal v1 已交付） |
 
 ## 如何参与
 
