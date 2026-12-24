@@ -82,7 +82,7 @@ the end
 
 ## 第二步：把文本切分成词
 
-Jadeer 没有现成的 `split` 函数，我们自己写一个：逐个字符扫描，遇到空格或换行就把之前累积的字符当作一个词。
+Jadeer 已提供 `String.split` 等常用方法（2026-12-24）；本教程仍手写一个 `split_words` 作为教学示例：逐个字符扫描，遇到空格或换行就把之前累积的字符当作一个词。
 
 ```jadeer title="main.jde"
 from std.fs import read_text

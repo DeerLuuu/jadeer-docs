@@ -1,0 +1,18 @@
+func make_counter(start: int) -> Callable:
+    var n: int = start
+    return func() -> int:
+        n = n + 1
+        return n
+
+func main() -> void:
+    var counter: Callable = make_counter(10)
+    print(counter(), counter())
+
+    var add: Callable = func(a: int, b: int) -> int: a + b
+    print(add(2, 3))
+
+    var counters: Array[Callable] = []
+    for i in range(3):
+        counters.append(func() -> int: i * 10)
+    for c in counters:
+        print(c())

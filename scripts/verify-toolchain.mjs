@@ -146,6 +146,12 @@ try {
     { fixture: "match_t2_basic_pos.jde" },
     // with 上下文管理
     { fixture: "with_t2_protocol_pos.jde" }
+    ,
+    // 函数值 / Callable / lambda / 闭包
+    { fixture: "closures_t2_c01_function_ref_basic.jde" },
+    { fixture: "closures_t2_c05_callable_print_formats.jde" },
+    { fixture: "closures_t2_c07_callable_equality.jde" },
+    { fixture: "closures_t3_binding_events_extra.jde" }
   ];
 
   for (const testCase of cases) {

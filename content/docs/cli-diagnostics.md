@@ -102,11 +102,11 @@ cd .\demo; ..\build\Release\jadeer.exe run main.jde; cd ..
 | 环境变量 | 取值 | 作用 |
 |---|---|---|
 | `JADEER_GC_DISABLE` | `1` / `true` / `on` / `yes` | 关闭自动 GC（回到旧行为：正常运行不回收；`j_gc_collect`/stress 仍可用） |
-| `JADEER_GC_THRESHOLD` | 十进制整数，可带 `K` / `M` / `G` 后缀 | 自动回收的对象数下限（默认 65,536） |
+| `JADEER_GC_THRESHOLD` | 十进制整数，可带 `K` / `M` / `G` 后缀 | 自动回收的对象数下限（默认 53,000；t8 性能修复前为 65,536） |
 | `JADEER_GC_BYTES` | 同上 | 自动回收的记账字节下限（默认 256 MiB） |
 | `JADEER_GC_DEBUG` | `1` 或 `stats` | 运行时销毁时向 stderr 打印一行 GC 统计（仅诊断） |
 
-这些变量会同时作用于 `jadeer build/run` 启动的编译器子进程与程序子进程；随仓库发布的脚本与 CI 不设置它们。详见仓库 `docs/JADEER_AUTO_GC_CONTRACT.md`。
+这些变量会同时作用于 `jadeer build/run` 启动的编译器子进程与程序子进程；随仓库发布的脚本与 CI 不设置它们。
 
 **Unicode 标量资源与源码根（2026-12-23 起）**：`jadeer-vm.exe` 在 `std.fs.read_text` 读取 `compiler/src/lexer/unicode_scalars.txt` 且真实文件不存在时，按算法合成 4,382,592 字节的标量表（SHA-256 `e0a7693f…6847e`）；真实文件存在时优先读取真实文件；真实路径为目录/非法 UTF-8/不可读等错误照旧传播，只有 not-found 才回退。只有 `std.fs.read_text` 有此回退（`std.fs.read_bytes` / `write_text` / `write_bytes` 没有；`std.fs` 不向用户源码导出 `exists`/`is_dir`/`list_dir`，它们只是宿主内建）。因此：
 
@@ -115,7 +115,7 @@ cd .\demo; ..\build\Release\jadeer.exe run main.jde; cd ..
 - `jadeer-vm.exe` 可在任意 cwd 直接运行 stage1 编译含 `\x`/`\u`/`\U` 转义的源码，不需要 `compiler/src`。
 - 新 `jadeer.exe` 配旧 `jadeer-vm.exe` 且没有源码根时：编译失败、退出码 3、`jadeer: error:`（并给出更新 `jadeer-vm.exe` 或设置 `JADEER_SOURCE_ROOT` 的提示）；不会静默成功。
 
-完整 ADR 见仓库 `docs/JADEER_UNICODE_RESOURCE_ADR.md`。
+
 
 ### 结构化诊断 JSON（schemaVersion 1）
 
@@ -520,8 +520,8 @@ func sign(n: int) -> String:
 |---|---|
 | `CaptureNotInitialized` | lambda 捕获的局部/参数在 lambda 字面量求值点不是确定赋值 |
 | `CaptureOutParameter` | lambda 捕获了外层 `out` 形参 |
-| `UnsupportedCallableSignature` | 被引用的函数/方法带默认值、`*args`、`**kwargs` 或 `out` 形参（v1 只允许普通必填位置形参目标，D-02） |
+| `UnsupportedCallableSignature` | 被引用的函数/方法带默认值、`*args`、`**kwargs` 或 `out` 形参（只允许普通必填位置形参目标） |
 
-其余情况复用既有诊断码（`InvalidCallableTarget`、`NullableAccess`、`InvalidOutArgument`、`TypeArgumentCount`、`NotConstantExpression`、`InvalidClassPatternType`、`InvalidOperator`、`ConditionMustBeBool`、`UnhashableDictionaryKey`、`UnhashableSetElement`、`TypeMismatch`、`NullLiteralNotAllowed`、`PatternTypeMismatch`、`InvalidTypeTest`、`UndefinedName`、`ReturnTypeMismatch`、`InvalidRaiseOperand` 等）；L1 逐字模板 6 条（ce01–ce06）、L2 29、L3 1。规则与模板见 [JADEER_CLOSURES_CONTRACT.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CLOSURES_CONTRACT.md) §7。
+其余情况复用既有诊断码（`InvalidCallableTarget`、`NullableAccess`、`InvalidOutArgument`、`TypeArgumentCount`、`NotConstantExpression`、`InvalidClassPatternType`、`InvalidOperator`、`ConditionMustBeBool`、`UnhashableDictionaryKey`、`UnhashableSetElement`、`TypeMismatch`、`NullLiteralNotAllowed`、`PatternTypeMismatch`、`InvalidTypeTest`、`UndefinedName`、`ReturnTypeMismatch`、`InvalidRaiseOperand` 等）。
 
-探针语料 `docs/probes/closures/` 202 条（parity 92 / ext 94 / reject_ok 9 / info 7；oracle 无 lambda 语法，ext 以 `native_expect` 门禁）。`jadeer check --json` 对 `Callable`/`lambda` 程序的诊断与旧程序字段一致；`compare_native.py` 支持 `--level`/`--native-class`/`--group`/`--stage1`。固定点 1,279,731 B / `596a433d…073c`；CLI 脚本 844 assertions、diagnostics JSON 25/25（vm）。
+`jadeer check --json` 对 `Callable` / lambda 程序的诊断与旧程序字段一致。

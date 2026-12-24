@@ -22,7 +22,7 @@ updated: 2026-12-24
 >
 > 2026-12-24（闭包 / lambda / 函数值 / Callable 批次）：自举编译器新增 **`Callable` 函数值**、**lambda 字面量**、**闭包捕获**（按引用共享 cell / 晚绑定 / for 每轮新 cell / 逃逸 / 嵌套 / 递归）与**动态调用**；`is Callable` / `as Callable`、`Callable ==`、`print` 新格式；append opcode `JO_IS_CALLABLE=0x4B`、`JO_MAKE_CLOSURE=0x4C`、`JO_CALLABLE_ARITY=0x4D`、`JO_BIND_METHOD=0x4E` + `OBJ_CLOSURE=16`。详见[函数值、lambda 与闭包](/docs/closures/)。
 >
-> 2026-12-24（自动垃圾回收批次）：原生运行时**默认自动回收**不可达对象——按分配计数 / 记账字节双阈值（默认下限 65,536 对象 / 256 MiB）触发完整、精确、非移动的 mark-sweep，程序输出与编译器字节不变；长循环分配的工作集不再线性增长（自举编译峰值内存 11.3 GB → 653 MiB，墙钟 ×1.06–1.10；最长暂停 0.7 s）。配置经环境变量 `JADEER_GC_DISABLE` / `JADEER_GC_THRESHOLD` / `JADEER_GC_BYTES` / `JADEER_GC_DEBUG`。详见[原生运行时](/docs/native-runtime/#垃圾回收)。
+> 2026-12-24（自动垃圾回收批次）：原生运行时**默认自动回收**不可达对象——按分配计数 / 记账字节双阈值（默认下限 53,000 对象 / 256 MiB（t8 性能修复前 65,536））触发完整、精确、非移动的 mark-sweep，程序输出与编译器字节不变；长循环分配的工作集不再线性增长（自举编译峰值内存 11.3 GB → 653 MiB，墙钟 ×1.06–1.10；最长暂停 0.7 s）。配置经环境变量 `JADEER_GC_DISABLE` / `JADEER_GC_THRESHOLD` / `JADEER_GC_BYTES` / `JADEER_GC_DEBUG`。详见[原生运行时](/docs/native-runtime/#垃圾回收)。
 
 ## 支持的语言特性
 
@@ -158,7 +158,7 @@ updated: 2026-12-24
 | 不支持 | `import lib` 模块别名常量作默认；类 `const` 作默认与枚举成员作 `int` 默认在 Sema 拒绝；接口属性作 `out` 目标；`*`/`**` 仅限调用实参位置 |
 | `out` | 实参必须可写左值且类型精确相同；被调每条正常返回路径须赋值；按参数声明顺序写回、callee 异常不写回；写回越界等故障走 native 运行期错误通道；builtin/动态调用不支持 |
 | spread 运行期错误 | 未知键/重复键/多值/缺参/多余位置实参抛可捕获 `TypeError`；`*args` 动态长度物化使用新 opcode `JO_TUPLE_FROM_ARRAY=0x48`；旧正例 `.jbc` 字节不变 |
-| 其他 | `for` 遍历 Tuple 仍不支持；`await`×`out`、`any` 动态调用扩展等仍为非目标；`Callable` 动态调用 v1 只接受纯位置实参、目标仅普通必填位置形参、不做运行期实参类型复查（D-01..D-03） |
+| 其他 | `for` 遍历 Tuple 仍不支持；`await`×`out`、`any` 动态调用扩展等仍为非目标；`Callable` 动态调用只接受纯位置实参、目标仅普通必填位置形参、不做运行期实参类型复查 |
 
 ### 输出、转换与内建
 
@@ -213,7 +213,7 @@ updated: 2026-12-24
 | 单线程 | 没有并发与真正的并行 |
 | 没有网络 | 没有 socket、HTTP 等功能 |
 | 异常捕获边界 | 语言异常与 `assert` 的 `AssertionError` 可被 `try/except` 捕获；虚拟机运行期错误与内建函数的失败不走异常表（见上文“异常处理”） |
-| 垃圾回收 v1 | 自动 GC 默认开启（2026-12-24），但是完整的 stop-the-world mark-sweep：暂停与存活集成正比（自举编译 ≈250 万存活对象最长 ≈0.7 s；小存活集程序 ≤ 几 ms）；不做分代 / 增量 / 并发 / 压缩；`for i in range(n)` 会被物化为 n 元素数组（运行期存活集 ≈ n）；没有弱引用 / 终结器 / 堆上限 |
+| 垃圾回收 v1 | 自动 GC 默认开启（2026-12-24），但是完整的 stop-the-world mark-sweep：暂停与存活集成正比（自举编译 ≈250 万存活对象最长 ≈0.7 s；小存活集程序 ≤ 几 ms）；不做分代 / 增量 / 并发 / 压缩；| `range` 惰性化 | ✅ 部分交付（2026-12-24）：新 `Range(...)` 值类型的 `for` 懒迭代 O(1) 额外内存；为兼容旧程序，旧 `range(stop)`/`range(start, stop)` 仍物化 `Array[int]` |；没有弱引用 / 终结器 / 堆上限 |
 | 主要支持 Windows | 其他平台未经系统验证 |
 
 ## 接下来的方向
@@ -229,7 +229,7 @@ updated: 2026-12-24
 | 编译器反馈 | 统一退出码与结构化诊断 v1 已交付；后续补充 warning/note 生产、更丰富的修复提示 |
 | 可空类型 | 更细粒度的字段分析；`is T?` 的既有缺口（如 `x is Callable?` 不支持）后续补齐（可空 `Callable?` 局部收窄与 `as Callable?` 已支持） |
 | 性能 | 自举编译已由 419 s 降到约 19 s（旧源码规模；当前源码 ≈72–78 s）；自动 GC 已把峰值内存从 11.3 GB 降到 653 MiB，下一步是增量标记压暂停（自举最长 0.7 s）、模块级 lex/parse 并行、增量缓存 |
-| `range` 惰性化 | 当前 `for i in range(n)` 物化为 n 元素数组；改为计数循环可让大范围循环的内存与时间都变成 O(1) |
+
 
 ### 中期：让项目更容易组织
 

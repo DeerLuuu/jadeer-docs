@@ -35,7 +35,7 @@ func main() -> void:
 ### 触发策略
 
 - 唯一的触发点是**分配安全点**：每当运行时要分配一个新的 GC 对象（数组、字符串、BigInt、字典、对象、闭包……），先检查自上次回收以来累计的**对象数**或**记账字节数**是否达到阈值，达到就先做一次完整回收再分配。这是唯一被全部 19 个分配点验证过根完整的安全点。
-- **双阈值 OR 触发**：默认下限 **65,536 个对象** / **256 MiB**；每次回收后阈值 = max(下限, **2 × 存活集**)——存活集大的程序回收费用高、次数就少，存活集小的程序内存峰值低。
+- **双阈值 OR 触发**：默认下限 **53,000 个对象** / **256 MiB**（t8 性能修复；原 65,536）；每次回收后阈值 = max(下限, **2 × 存活集**)——存活集大的程序回收费用高、次数就少，存活集小的程序内存峰值低。
 - **完整、精确、非移动的 stop-the-world mark-sweep**：从根集合（根栈、VM 栈/帧/挂起激活、任务队列、Host 注册表、任务快照与 waiter 列表这类条件根）出发标记，未被标记的对象被释放；对象地址不变；循环引用（闭包 ↔ cell ↔ 容器、任务等待图）能被正确回收。
 - 回收是单线程的，会暂停程序直到完成；**暂停时长与存活集成正比**：小存活集的循环程序每次几毫秒；自举编译器（约 250 万存活对象）最长约 0.7 秒。
 - 标记用显式工作栈（一百万层深的链表也能回收）；被清扫的节点会在一个有界的全局预算内被复用，使"分配 + 自动回收"比"只分配不回收"还便宜（全垃圾微基准 27.5 ns/对象 vs 78 ns）。
@@ -46,7 +46,7 @@ func main() -> void:
 | 环境变量 | 取值 | 作用 |
 |---|---|---|
 | `JADEER_GC_DISABLE` | `1` / `true` / `on` / `yes` | 关闭自动策略（回到旧行为：正常运行时不回收；`j_gc_collect` 与 stress 仍可用） |
-| `JADEER_GC_THRESHOLD` | 十进制整数，可带 `K` / `M` / `G` 后缀 | 对象数下限（默认 65,536；`1` 等价于每次分配都回收，用于测试） |
+| `JADEER_GC_THRESHOLD` | 十进制整数，可带 `K` / `M` / `G` 后缀 | 对象数下限（默认 53,000；`1` 等价于每次分配都回收，用于测试；t8 性能修复前为 65,536） |
 | `JADEER_GC_BYTES` | 同上 | 记账字节下限（默认 256 MiB） |
 | `JADEER_GC_DEBUG` | `1` 或 `stats` | 运行时销毁时向 stderr 打印一行统计（收集次数、存活集、最长/累计暂停…），仅用于诊断 |
 
@@ -55,7 +55,7 @@ func main() -> void:
 ### 已知限制（v1）
 
 - 暂停与存活集成正比，没有增量 / 并发 / 分代 / 压缩；没有弱引用与终结器；没有堆上限。
-- `for i in range(n)` 会被编译为 n 个元素的数组，运行期存活集约 n 个对象；大范围循环请用 `while`。
+- `for i in range(n)`（旧 range）仍会被编译为 n 个元素的数组，运行期存活集约 n 个对象；2026-12-24 起懒遍历用 `Range(...)`（O(1) 额外内存，不物化数组），大范围循环也可用 `while`。
 - `JGcStats.max_pause_ms` 以系统节拍（约 15.6 ms）计量，读数 16 表示真实值小于约 31 ms。
 
 ## 虚拟机
@@ -201,7 +201,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 ### 主测试集
 
-`ctest` 运行 23 个测试程序，全部通过：
+`ctest` 运行 31 个测试程序，全部通过：
 
 | 测试 | 验证内容 |
 |---|---|
@@ -220,6 +220,11 @@ ctest --test-dir build -C Release --output-on-failure
 | `test_tuple_from_array` | `*args` 的动态元组物化（`JO_TUPLE_FROM_ARRAY`） |
 | `test_is_tag` | `any` 主体的容器种类测试（`JO_IS_TAG`） |
 | `test_get_pending` | 读取当前帧挂起的异常（`JO_GET_PENDING`） |
+| `test_is_callable` | 判断值是否为函数值（`JO_IS_CALLABLE`） |
+| `test_make_closure` | 从函数与捕获的 cell 创建闭包（`JO_MAKE_CLOSURE`） |
+| `test_callable_arity` | 读取函数值的参数个数（`JO_CALLABLE_ARITY`） |
+| `test_bind_method` | 把实例方法与接收者绑定（`JO_BIND_METHOD`） |
+| `test_closure_call` | 闭包调用、捕获与动态调用 |
 | `test_tasks` | 任务 |
 | `test_suspend` | 挂起与恢复 |
 | `test_platform` | 平台层（文件、输出、时钟） |
@@ -230,6 +235,7 @@ ctest --test-dir build -C Release --output-on-failure
 | `test_host_builtins` | 内建函数 |
 | `test_jadeer_cli` | 统一 `jadeer` 的参数解析、诊断渲染、JSON 校验与退出码映射（白盒） |
 | `test_jadeer_cli_integration` | 统一 `jadeer` 的子进程协议、原子发布、工具链发现与退出码（用 fake VM） |
+| `test_jadeer_project_commands` | `jadeer new` / `jadeer init` 的目录状态、模板与退出码（白盒） |
 
 ### 独立测试集
 
@@ -302,7 +308,7 @@ ctest --test-dir build-independent -C Debug --output-on-failure
 - `match` 大量复用已有指令，例如 `JO_LEN`、`JO_ARRAY_GET`、`JO_DICT_CONTAINS`、`JO_GET_FIELD`。字面量比较用的是 `JO_EQ` 而不是 `JO_VALUE_EQ`，因为前者按值的标签严格比较（`1` 不匹配 `1.0`）。
 
 :::note 固定点随之增长
-每加入一批语言特性，编译器镜像都会变大。当前固定点为 **1,279,731 字节**，SHA-256 `596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c`（2026-12-24 闭包批次；旧种子 with 批次 1,235,294 B / `52d22269…ed1d9`）。历史数值见[自举编译器](/docs/selfhost-compiler/)。
+每加入一批语言特性，编译器镜像都会变大。当前固定点为 **1,310,181 字节**，SHA-256 `510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3`（2026-12-24 性能/标准库批次 t10；前一固定点 1,279,731 B / `596a433d…7073c` 是闭包/自动 GC 批次；旧种子 with 批次 1,235,294 B / `52d22269…ed1d9`）。历史数值见[自举编译器](/docs/selfhost-compiler/)。
 :::
 
 ## 延伸阅读

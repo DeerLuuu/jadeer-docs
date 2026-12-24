@@ -65,6 +65,10 @@ const cases = [
   { name: "home-counts", expect: "小明 2\n小红 1" },
   { name: "home-bytes", expect: "3 18027876433081418475" },
   {
+    name: "closures-demo",
+    expect: "11 12\n5\n0\n10\n20"
+  },
+  {
     name: "generics-demo",
     expect: "42\nempty\n[demo]"
   },

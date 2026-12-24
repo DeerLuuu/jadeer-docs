@@ -35,12 +35,16 @@ CMake 工程包含非 MSVC 分支，但目前只在 Windows x64 上系统验证�
 
 ## 获取源码
 
+:::tip 不想构建？三个文件就够了
+运行 Jadeer 只需要 `jadeer.exe`、`jadeer-vm.exe` 和 `stage1.jbc` 放在同一目录，不需要克隆仓库，也不需要 Visual Studio。详见[项目命令 new / init](/docs/project-commands/#只需三个文件)。下面是从源码构建工具链的步骤。
+:::
+
 ```powershell
 git clone https://github.com/DeerLuuu/jadeer.git
 cd jadeer
 ```
 
-仓库自带一份已经编译好的 Jadeer 编译器镜像 `build/selfhost/stage1.jbc`（固定点镜像，1,279,731 字节）。你不需要先有别的工具就能运行它——它由原生虚拟机直接执行。
+仓库自带一份已经编译好的 Jadeer 编译器镜像 `build/selfhost/stage1.jbc`（固定点镜像，1,310,181 字节）。你不需要先有别的工具就能运行它——它由原生虚拟机直接执行。
 
 ## 构建工具链
 
@@ -163,7 +167,7 @@ jadeer-vm  <stage1.jbc>  [VM 选项]  --  <源文件>  [编译器选项]
 编译器本身是一个较大的程序，运行它时需要解除默认限制。运行你自己编译出的小程序时可以省略这些选项。统一 `jadeer` 会自动带上 `unlimited` 参数。
 
 :::note 关于工作目录
-自 2026-12-23 起，直接用 `jadeer-vm` 运行 stage1 **不再要求仓库根目录**：当真实文件 `compiler/src/lexer/unicode_scalars.txt` 不存在时，`jadeer-vm.exe` 会按算法合成 Unicode 标量表（4,382,592 字节，SHA-256 `e0a7693f…6847e`）并返回给编译器的 `read_text`；真实文件存在时优先读取它。统一 `jadeer` 如果能在可执行文件祖先中找到旧源码根，仍会把编译器 cwd 设为该根（兼容旧布局），否则使用调用方 cwd；`run` 的程序本身始终以调用方 cwd 为工作目录。详见[项目命令](/docs/project-commands/)与仓库 `docs/JADEER_UNICODE_RESOURCE_ADR.md`。
+自 2026-12-23 起，直接用 `jadeer-vm` 运行 stage1 **不再要求仓库根目录**：当真实文件 `compiler/src/lexer/unicode_scalars.txt` 不存在时，`jadeer-vm.exe` 会按算法合成 Unicode 标量表（4,382,592 字节）并返回给编译器的 `read_text`；真实文件存在时优先读取它。详见[项目命令 new / init](/docs/project-commands/#unicode-标量资源c-方案)。
 :::
 
 ## 检查镜像
