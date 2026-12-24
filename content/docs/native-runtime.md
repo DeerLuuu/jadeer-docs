@@ -133,8 +133,14 @@ func main() -> void:
 | 转换与数学（批次 1） | `conv.int`、`conv.float`、`conv.bool`、`conv.string`、`num.abs`、`num.min`、`num.max` |
 | 输出与断言（批次 1） | `print.render`、`assert.fail` |
 | 异常（异常处理批次） | `exception.new`、`exception.message`、`exception.with_cause` |
+| 文件与目录 | `fs.is_file`、`fs.mkdir`、`fs.remove`、`fs.rename` |
+| 环境变量 | `proc.env_has`、`proc.env_or` |
+| 字符串方法 | `str.split`、`str.trim`、`str.find`、`str.replace`、`str.to_upper`、`str.substr`、`str.join` 等 |
+| 范围 | `range.new`、`range.has`、`range.start`、`range.stop`、`range.step` |
+| 集合方法 | `arr.*`（`size`/`insert`/`erase`/`slice`/`sort`/`duplicate` 等）、`dict.*`（`size`/`has`/`erase`/`merge`/`duplicate` 等） |
+| 标准流 | `io.read_line`、`io.read_all`、`io.write`、`io.write_line`、`io.write_err`、`io.flush` |
 
-共 **38 项** builtin，id 0–38 固定不变；另有 9 个 Host 异常类（`HostError` 及 7 个子类 + `AssertionError`），共 47 个 Host 槽位。其中一部分通过[标准库](/docs/stdlib/)暴露给 Jadeer 程序，其余供编译器与运行时内部使用。`exception.new` / `exception.message` / `exception.with_cause` 供编译器发射异常构造与 `.message` 读取，不是语言表面可直接调用的普通函数。
+共 **96 项** builtin，id 0–95 固定不变；另有 9 个 Host 异常类（`HostError` 及 7 个子类 + `AssertionError`），共 105 个 Host 槽位。其中一部分通过[标准库](/docs/stdlib/)暴露给 Jadeer 程序，其余供编译器与运行时内部使用。`exception.new` / `exception.message` / `exception.with_cause` 供编译器发射异常构造与 `.message` 读取，不是语言表面可直接调用的普通函数。
 
 用 `--no-builtins` 可以关闭内建函数。依赖它们的镜像在加载时会失败（退出码 3）。
 
@@ -201,7 +207,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 ### 主测试集
 
-`ctest` 运行 31 个测试程序，全部通过：
+`ctest` 运行 37 个测试程序，全部通过：
 
 | 测试 | 验证内容 |
 |---|---|
@@ -225,6 +231,8 @@ ctest --test-dir build -C Release --output-on-failure
 | `test_callable_arity` | 读取函数值的参数个数（`JO_CALLABLE_ARITY`） |
 | `test_bind_method` | 把实例方法与接收者绑定（`JO_BIND_METHOD`） |
 | `test_closure_call` | 闭包调用、捕获与动态调用 |
+| `test_small_int` | 小整数 unboxed i64 表示与提升 |
+| `test_small_int_ops` | 小整数的算术、比较与位运算 |
 | `test_tasks` | 任务 |
 | `test_suspend` | 挂起与恢复 |
 | `test_platform` | 平台层（文件、输出、时钟） |
@@ -236,6 +244,10 @@ ctest --test-dir build -C Release --output-on-failure
 | `test_jadeer_cli` | 统一 `jadeer` 的参数解析、诊断渲染、JSON 校验与退出码映射（白盒） |
 | `test_jadeer_cli_integration` | 统一 `jadeer` 的子进程协议、原子发布、工具链发现与退出码（用 fake VM） |
 | `test_jadeer_project_commands` | `jadeer new` / `jadeer init` 的目录状态、模板与退出码（白盒） |
+| `test_range` | `Range` 的构造、索引、步长与迭代 |
+| `test_string_methods` | String 的 19 个方法 |
+| `test_std_fs_io` | `std.fs` 目录操作与 `std.io` 标准流 |
+| `test_collection_methods` | Array 与 Dictionary 的新增方法 |
 
 ### 独立测试集
 

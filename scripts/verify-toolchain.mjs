@@ -152,6 +152,16 @@ try {
     { fixture: "closures_t2_c05_callable_print_formats.jde" },
     { fixture: "closures_t2_c07_callable_equality.jde" },
     { fixture: "closures_t3_binding_events_extra.jde" }
+    ,
+    // Range / String 方法 / 集合方法 / 标准库
+    { fixture: "range_for_t4_pos_range_control.jde" },
+    { fixture: "str_methods_t5_pos_case_slice.jde" },
+    { fixture: "arr_methods_t7_pos_slice_reverse.jde" },
+    { fixture: "arr_methods_t7_pos_duplicate.jde" },
+    { fixture: "dict_methods_t7_pos_merge.jde" },
+    { fixture: "std_t6_fs_pos.jde" },
+    { fixture: "std_t6_io_pos_lines.jde" },
+    { fixture: "std_t6_env_pos.jde" }
   ];
 
   for (const testCase of cases) {

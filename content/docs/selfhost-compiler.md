@@ -61,7 +61,7 @@ build_seconds: stage1(previous-seed->stage1)=45.58 stage1->stage2=44.41 stage2->
 
 ## 亲自验证固定点
 
-你不需要相信文档，可以自己验证。推荐用统一 `jadeer` 命令（成功退出 0、编译失败退出 4；当前源码规模下每一步约 **72–78 秒**，请用 Release 构建的 `jadeer`/`jadeer-vm`，并在 header/VM 布局变化后清理并重新 configure/build）：
+你不需要相信文档，可以自己验证。推荐用统一 `jadeer` 命令（成功退出 0、编译失败退出 4；当前源码规模下每一步约 **43–46 秒**，请用 Release 构建的 `jadeer`/`jadeer-vm`，并在 header/VM 布局变化后清理并重新 configure/build）：
 
 ```powershell
 # 第一步：用 stage1 编译器编译自己，得到新的 stage2
@@ -94,7 +94,7 @@ Get-FileHash .\build\selfhost\stage1.jbc, .\stage2-check.jbc, .\stage3-check.jbc
 三个哈希应该完全一致。
 
 :::note 需要等待一会儿
-每一步都要让虚拟机完整运行一遍编译器，编译器本身是个不小的程序。用 Release 构建的工具链，当前每一步约需 **72–78 秒**（2026-12-24 实测 78.04 / 75.84 / 76.85 秒，自动 GC 默认开启）；Debug 构建会慢一个数量级。命令结束时不会有额外的提示，请耐心等待它返回。
+每一步都要让虚拟机完整运行一遍编译器，编译器本身是个不小的程序。用 Release 构建的工具链，当前每一步约需 **43–46 秒**（2026-12-24 实测 45.58 / 44.41 / 42.61 秒，自动 GC 默认开启）；Debug 构建会慢一个数量级。命令结束时不会有额外的提示，请耐心等待它返回。
 
 :::note 内存占用
 自举编译的存活对象很多。开启自动垃圾回收时峰值工作集约 **653 MiB**，关闭则约为 **11.3 GB**——代价是墙钟慢 6–10%。回收默认开启，不需要手动设置。
@@ -225,12 +225,17 @@ dict ok
 - 自举过程的内存：峰值工作集从 11.3 GB（不回收）降到 **653 MiB**（76 次自动回收，最长一次暂停 0.69 s），墙钟只慢 6–10%。
 - 验证：ctest 31/31 × {Release, Debug} × {默认, 激进, 禁用}；独立套件 65/65 × 6 配置；ASan 0 报告；CLI 846；diagnostics 25/25；旧 fixtures 796/796 编译相同 + 369/369 运行相同；旧镜像 9 个 validate 0。
 
-## 性能/标准库批次（2026-12-24 t10 集成）
+## 小整数快速路径与标准库扩展
 
-这一批同时改 compiler/src 与 untime-native：小整数 unboxed i64 immediate（JV_INT，溢出提升 BigInt；cpu_loop 对象 2,500,020→13、collections 38→0）；Range 值类型 + for String/for Range（懒、不物化）；String v1 19 方法；std.fs 目录/变更 API、std.env.get/has/get_or、新 std.io、新 std.time；Array 12 + Dictionary 7 新方法。**Host builtin 表最终 96 行**（1..38 不变 + 39..96 appendix A 顺序；J_HOST_BUILTIN_COUNT=96、Host class 9、slots 105、J_HOST_ABI_VERSION=1）；无新 opcode、.jbc 格式/版本不变、既有 opcode 语义不变。GC 默认对象阈值 65,536→53,000（t8 性能修复），Array 初始 cap 4→1、Dictionary 初始 index bucket 8→4。
+这一批改动同时涉及编译器与运行时，重点是让整数运算更快、让标准库更完整：
 
-- 固定点：stage1 = stage2 = stage3 = **1,310,181 B**，SHA-256 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3；previous seed 1,279,731 B / 596a433d…7073c → stage1 45.58 s → stage2 44.41 s → stage3 42.61 s（fresh out-of-tree Release build/t10-integration/release，JADEER_* 清空、repo root cwd）；jadeer-jbc validate previous seed 与 stage1/2/3 均 valid（exit 0）。
-- fresh Release ctest **37/37**、fresh Debug ctest **37/37**、fresh ASan ctest **37/37（0 ASan 报告）**；t4/t5/t6/t7 fixture 脚本全 PASS；scripts/test-jadeer-cli.ps1 **846 assertions**；	est-jadeer-project-commands.ps1 **690/0/1**。
-- 独立验证 t8 PASS（attempt 2；73/73 性能硬门、功能 123/123、host ABI 96/96、旧镜像/诊断/CLI/ctest/独立/bootstrap 全过）；t9/t14 GLM 5.4 审核/复审 PASS（t13 修复 F-1..F-5 后无阻塞项；非阻塞 F-6/F-7 及 t14 的 emitter 注释残留已登记）。
-- benchmark benchmark_20261224-221744（n=500000/live=30000/repeats=5）：Jadeer 默认 GC wall 降至基线 0.20×–0.58×；cpu_loop 629.6→126.0 ms、objects 2,500,020→13、collections 38→0；default peak WS 4.6–14.1 MiB、disabled 为基线 2.4%–48.6%；全 BigInt/溢出混合不回归。详见 benchmark/REPORT.md §5、docs/JADEER_PERF_STDLIB_INTEGRATION_REPORT_2026-12-24.md。
-- 契约/非目标见仓库 `docs/JADEER_SMALL_INT_FASTPATH_CONTRACT.md` 与 `docs/JADEER_RANGE_STDLIB_CONTRACT.md`；残余：旧 ange() 仍物化 Array（与 oracle ange()->Range 分歧保留；懒用 Range(...)）、String 大小写仅 ASCII/trim 仅 ASCII 空白、Host* 异常不可被 except 捕获（仅 Range step ValueError 可捕获）、无 close()/find(from)/slice(step)/duplicate(deep)/sort_custom、POSIX 新 std 分支本机未实跑。
+- **小整数不再分配堆对象**：能用 64 位表示的整数直接存在值本身里，溢出时才升级为大整数。一个纯计数的循环里，存活对象从 250 万个降到 13 个。
+- **`Range` 值类型**：`for` 可以遍历 `Range` 与 `String`，不再生成临时数组。详见[类型与容器](/docs/types-collections/#范围-range)。
+- **String 新增 19 个方法**，**Array 新增 12 个**、**Dictionary 新增 7 个**。详见[类型与容器](/docs/types-collections/)。
+- **标准库**：`std.fs` 增加目录操作，`std.env` 增加环境变量读取，新增 `std.io` 与 `std.time`。详见[标准库](/docs/stdlib/)。
+
+固定点变为 **1,310,181 字节**，SHA-256 `510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3`。每一步约需 43–46 秒。
+
+:::note 仍然存在的边界
+小写 `range()` 仍会生成数组（需要惰性请用 `Range`）；String 的大小写转换与空白去除只处理 ASCII；标准库抛出的异常不能用 `except` 捕获；`std.fs` 与 `std.io` 的 POSIX 分支已实现，但只在 Windows x64 上实测过。
+:::
