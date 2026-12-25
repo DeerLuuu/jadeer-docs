@@ -47,6 +47,19 @@ updated: 2026-12-25
 
 每篇教程都有可运行的完整程序、运行命令和实际输出。先按[快速开始](/docs/getting-started/)准备好工具链，再从教程 1 开始。
 
+## 教程系列：从入门到完整项目
+
+六篇教程围绕同一个逐步长大的命令行文本分析工具展开：从 `wordcount` 到多文件的 `wordlab`。建议按顺序阅读；每篇开头列出前置条件和完成后的效果。
+
+1. [教程 1：词频统计](/docs/tutorial-wordcount/)——从 `jadeer new` 和第一个程序开始，读文件、切词，用 `Array` 与 `Dictionary` 统计词频并支持阈值筛选。
+2. [教程 2：类型、容器与可空安全](/docs/tutorial-collections-and-null-safety/)——系统练习标量、运算符、控制流与 `String`/`Array`/`Dictionary`/`Set`/`Tuple`/`Range`，并掌握可空类型和流敏感收窄，做出排序报告。
+3. [教程 3：函数、调用语法与闭包](/docs/tutorial-functions-and-calls/)——学默认参数、关键字实参、`*args`/`**kwargs`、`out` 与实参展开，以及 `Callable`、lambda 与闭包。
+4. [教程 4：类、抽象与异常处理](/docs/tutorial-objects-and-errors/)——学类、继承、枚举、泛型、抽象类、trait/接口、异常处理与 `with`，把报告器对象化。
+5. [教程 5：模式匹配与 signal 信号](/docs/tutorial-match-and-signals/)——学 `match`/`case` 的模式、守卫与穷尽性，以及 `signal` 的声明、连接与同步发射，完成事件驱动的分析器。
+6. [教程 6：多文件项目、标准库与工具链](/docs/tutorial-project-and-tooling/)——学多文件项目与导入、完整工具链、诊断 JSON、退出码与标准库，完成多文件的 `wordlab`。
+
+每篇教程都有可运行的完整程序、运行命令和实际输出。先按[快速开始](/docs/getting-started/)准备好工具链，再从教程 1 开始。
+
 ## 第一个程序
 
 ```jadeer title="hello.jde"
