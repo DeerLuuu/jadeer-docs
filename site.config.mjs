@@ -12,9 +12,9 @@ export const site = {
   tagline: "面向本地软件的静态类型编程语言",
   description:
     "Jadeer 官方中文文档：快速开始、语言指南、标准库、编译器与运行时参考。",
-  version: "0.9.0-dev",
+  version: "1.0.0",
   statusLabel: "文档",
-  updated: "2026-12-21"
+  updated: "2026-12-25"
 };
 
 export const primaryNav = [
