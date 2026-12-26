@@ -4,7 +4,7 @@ description: 把 WordLab 拆成多文件项目，系统使用标准库函数族�
 section: 入门
 order: 8
 navKey: docs
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 这是「从词频统计到 WordLab」六篇教程的最后一篇。前五篇的程序都在一个 `main.jde` 里；这一篇把它变成可持续的多文件项目 `wordlab6`：入口、文本处理、统计、报告和事件各在一个模块里；同时把标准库的每个函数族与工具链的常用命令系统过一遍。完成后，你会用 `jadeer new` / `init` 起项目，用 `from ... import ...` 组织模块，用 `jadeer check` / `build` / `run` 完成日常流程，并能读人类可读诊断、结构化诊断 JSON 与各类退出码。
@@ -20,6 +20,7 @@ updated: 2026-12-25
 - 使用统一 `jadeer` 的 `build` / `run` / `check` 及其选项、退出码与工具链定位环境变量；知道没有 `jadeer compile`。
 - 用底层 `jadeer-vm` + `stage1.jbc` 与 `--emit-jbc` 编译，用 `jadeer-jbc validate` / `info` / `dump` 检查镜像，并读懂编译器的分阶段调试选项。
 - 系统使用内建函数和 `std.fs`、`std.env`、`std.io`、`std.time`、`std.text`、`std.num`、`std.bytes`，分清宿主异常与语言异常。
+- 用 `std.json` 保存与读取配置，用 `std.path` 拼接路径，用 `std.log` 写日志，用 `std.random` 生成可复现的随机数，并用 `std.process` 调用命令行工具。
 - 把前五篇的 WordLab 拆成多文件、含跨模块 signal 的最终项目，并按发布前检查清单验证。
 
 可以配合这些参考页阅读：[项目命令 new / init](/docs/project-commands/)、[项目结构](/docs/project-structure/)、[工具与诊断](/docs/cli-diagnostics/)、[标准库](/docs/stdlib/)、[类与继承](/docs/classes/)、[signal 信号（同步 v1）](/docs/signal/)。
@@ -67,7 +68,7 @@ progress 1
 progress 2
 ```
 
-（这段输出在 T6-11 / T6-12 会再次出现，并解释每一行从哪里来。）下面从项目结构开始。
+（这段输出在 T6-12 / T6-13 会再次出现，并解释每一行从哪里来。）下面从项目结构开始。
 
 ---
 
@@ -201,7 +202,7 @@ jadeer run .\app\main.jde --sema-root .
 relative!
 ```
 
-这里 `app/main.jde` 的模块名是 `app.main`，`lib/text.jde` 的模块名是 `lib.text`。`from ..lib.text import shout` 是相对导入：从当前模块所在的包向外退一级到项目根，再进入 `lib.text`。相对层级写错、名字不存在或模块路径拼错时，会得到对应的导入诊断（T6-13）。
+这里 `app/main.jde` 的模块名是 `app.main`，`lib/text.jde` 的模块名是 `lib.text`。`from ..lib.text import shout` 是相对导入：从当前模块所在的包向外退一级到项目根，再进入 `lib.text`。相对层级写错、名字不存在或模块路径拼错时，会得到对应的导入诊断（T6-14）。
 
 支持的导入写法（本篇实际使用了前四种）：
 
@@ -221,7 +222,7 @@ relative!
 
 **项目模式的入口检查。** `--sema-root` 必须是可读目录（否则 `jadeer` 退出码 3，例如 `jadeer: error: sema root is not a readable directory: missingdir`）；入口不在该目录的词法路径下时，编译器报告 `EntryOutsideSemaRoot`（退出码 4，诊断 `phase` 为 `hir`，无 `file` / `span`）。在项目根里混放坏文件、`sema-root` 拼写不一致和真的循环导入是三种不同的失败，要按诊断的 `code` 和退出码区分。
 
-**检查点**：`relative-demo` 应打印 `relative!`。把 `app/main.jde` 里的 `from ..lib.text import shout` 改成 `from lib.text import shout` 仍应成功（这是绝对路径写法）；故意把 `shout` 写成 `shout2` 应在 `diagnostics[].code` 里看到 `UnresolvedImportName`（T6-13 有完整说明）。不要把这个小项目放进 `wordlab6` 的根里；它们应该各自有独立的 `--sema-root`。
+**检查点**：`relative-demo` 应打印 `relative!`。把 `app/main.jde` 里的 `from ..lib.text import shout` 改成 `from lib.text import shout` 仍应成功（这是绝对路径写法）；故意把 `shout` 写成 `shout2` 应在 `diagnostics[].code` 里看到 `UnresolvedImportName`（T6-14 有完整说明）。不要把这个小项目放进 `wordlab6` 的根里；它们应该各自有独立的 `--sema-root`。
 
 ---
 
@@ -269,7 +270,7 @@ jadeer: built app.jbc
 ```
 
 - `jadeer check` 跑完整编译管线（词法、语法、语义、HIR lowering、link、字节码发射），成功时 stdout 是 `jadeer: check ok: <入口>`；它**不发布** `.jbc`。`--json` 把这个编译过程的结构化诊断 JSON 原样写到 stdout（只有 JSON，没有“check ok”行）。
-- `jadeer build` 编译成功后**原子地发布** `.jbc`：默认把入口的 `.jde` 后缀换成 `.jbc`（同目录），`-o` 可以指定输出。`build` 失败时退出码 4，目标 `.jbc` 不创建也不覆盖（T6-13 有一个保留旧文件的验证方法）。
+- `jadeer build` 编译成功后**原子地发布** `.jbc`：默认把入口的 `.jde` 后缀换成 `.jbc`（同目录），`-o` 可以指定输出。`build` 失败时退出码 4，目标 `.jbc` 不创建也不覆盖（T6-14 有一个保留旧文件的验证方法）。
 - `jadeer run` 编译到一个私有临时镜像，然后以**调用者的当前目录**运行程序；程序自己的 stdout/stderr 原样透传，不夹杂编译日志。`--` 之后的 token 全部作为程序参数，例如 T6-8 的 `jadeer run .\t6-08-fs-env.jde -- alpha beta`。`--` 之前的选项只属于 `jadeer`。
 - 选项可以出现在入口之前或之后；选项值必须单独作为下一个 token（`--opt value`），**不支持** `--opt=value`。未知选项、重复选项、缺少选项值都会退出码 2。例如 `jadeer check hello.jde --sema-root=.` 会打印 `jadeer: usage error: unknown option '--sema-root=.'`。
 - `--diagnostics-json <path>` 适用于 `build` / `check` / `run`：编译成功或失败（退出码 0 或 4）时把 schemaVersion 1 诊断文档写入该路径。它不适用于 `new` / `init`（会把 `--diagnostics-json` 当未知选项，退出码 2）；`--json` 只属于 `check`。
@@ -979,7 +980,163 @@ bytes 18027876433081418475 14695981039346656037
 
 ---
 
-## T6-11 把 WordLab 拆成多文件项目（含跨模块 signal）
+## T6-11 JSON、路径、日志、随机数、子进程与文件系统扩展
+
+**目标**：会用标准库里剩下的五个模块——`std.json`、`std.path`、`std.log`、`std.random` 与 `std.process`——以及 `std.fs` 新增的临时目录、遍历与复制，把它们用到 WordLab 的配置、路径和工具调用上。每个函数的完整签名与边界见[标准库](/docs/stdlib/)。
+
+### 用 JSON 保存配置
+
+WordLab 到现在为止把阈值写死在代码里。真正的工具会把配置放在文件里，JSON 是最常见的选择。把下面的程序保存到 `wordlab` 目录的 `t6-11-config.jde`：
+
+```jadeer title="t6-11-config.jde"
+from std.json import stringify, stringify_pretty, parse, is_valid, as_object, as_array, as_string, as_int
+from std.path import join, basename, extname
+from std.fs import write_text, read_text
+
+func main() -> void:
+    var config: Dictionary[String, any] = {"min_len": 4, "output": join(["out", "report.json"]), "stop": ["the", "a"]}
+    write_text("config.json", stringify_pretty(config, 2))
+    var text: String = read_text("config.json")
+    print(is_valid(text))
+    var root: any = parse(text)
+    var obj: Dictionary[String, any] = as_object(root)
+    print(as_int(obj["min_len"]), obj["output"])
+    var stop: Array[any] = as_array(obj["stop"])
+    print(len(stop), as_string(stop[0]))
+    print(basename(as_string(obj["output"])), extname(as_string(obj["output"])))
+    print(stringify(root))
+```
+
+```powershell
+jadeer run .\t6-11-config.jde
+```
+
+```text
+true
+4 out\report.json
+2 the
+report.json .json
+{"min_len":4,"output":"out\\report.json","stop":["the","a"]}
+```
+
+- **写出**：`stringify_pretty(config, 2)` 把一个 `Dictionary[String, any]` 写成带缩进的 JSON，`stringify` 写紧凑形式。能放进去的只有标量、`null`、`Array[any]` 和 `Dictionary[String, any]`；路径用 `std.path.join` 拼出来，Windows 上得到 `out\report.json`。
+- **读回**：`parse` 返回 `any`。顶层是对象，用 `as_object` 取成 `Dictionary[String, any]`，再按字段取值；数字用 `as_int`，数组用 `as_array`。数组元素仍然是 `any`，所以 `stop[0]` 还要再 `as_string` 一次。
+- **类型是严格的**：`as_int` 只接受整数（`4.0` 不行），`as_string` 只接受字符串。取错类型会报宿主异常 `HostBadArg`。
+- **先判断再解析**：`is_valid` 只返回 `true` / `false`；`parse` 遇到不合法的 JSON 会抛出不能用 `except` 接住的宿主异常。配置来自外部时，先 `is_valid(text)` 再 `parse(text)`。
+- **`any` 要先取类型再用**：`obj["output"]` 的静态类型是 `any`，不能直接传给 `basename`，所以示例里写了 `as_string(obj["output"])`。
+- JSON 文本会把 `\` 转义成 `\\`，所以最后一行输出 `out\\report.json`；读回内存之后它仍然是 `out\report.json`（第二行）。
+
+生成的 `config.json` 是：
+
+```text
+{
+  "min_len": 4,
+  "output": "out\\report.json",
+  "stop": [
+    "the",
+    "a"
+  ]
+}
+```
+
+`join` 会顺手归一化路径：`join(["a", ".."])` 是 `.`，`normalize("C:/a/b/")` 是 `C:\a\b`。`basename`、`dirname`、`extname`、`stem` 只做词法切片——`notes.tar.gz` 的扩展名是 `.gz`、主干是 `notes.tar`。
+
+### 日志与随机数
+
+日志写到标准错误，不会混进报告的标准输出；随机数在 `seed` 之后是确定的。保存为 `t6-11-log-random.jde`：
+
+```jadeer title="t6-11-log-random.jde"
+from std.log import default_logger, set_level, info, warn
+from std.random import seed, next_int, next_range, shuffle
+
+func main() -> void:
+    var lg: int = default_logger()
+    set_level(lg, "debug")
+    info("wordlab", "开始")
+    warn("wordlab", "跳过空行")
+    seed(7)
+    print(next_int(100), next_range(1, 7))
+    var words: Array[any] = ["quick", "brown", "fox"]
+    shuffle(words)
+    print(words)
+```
+
+```powershell
+jadeer run .\t6-11-log-random.jde
+```
+
+标准输出：
+
+```text
+94 3
+['brown', 'fox', 'quick']
+```
+
+标准错误（时间戳随运行变化）：
+
+```text
+2026-12-26T01:01:53.723Z INFO wordlab: 开始
+2026-12-26T01:01:53.723Z WARN wordlab: 跳过空行
+```
+
+- **日志器与阈值**：程序有一个默认日志器（句柄 `1`），写到 stderr，阈值是 `info`。`set_level(lg, "debug")` 把阈值降到 `debug`，之后 `debug` 也会输出；`"off"` 可以全部关掉。每条记录是「UTC 时间戳、级别、模块名、消息」。
+- **日志不进 stdout**：报告仍然干净地写在标准输出上。想让日志进文件，用 `create("file", path, level)` 新建一个日志器，用完 `close`。
+- **可复现的随机**：`seed(7)` 之后，`next_int(100)`、`next_range(1, 7)` 与 `shuffle` 在任何平台上都得到同样的结果，适合写测试与示例。需要每次不同时调用 `randomize()`，它会用操作系统的随机源播种并返回种子。
+- **`shuffle` 与 `choice` 只接受 `Array[any]`**：`Array[String]` 不能直接传入，所以示例里的 `words` 声明成 `Array[any]`。
+- 这个随机数生成器不是密码学安全的，不要用它生成密钥或令牌。
+
+### 临时目录、遍历、复制与调用工具
+
+最后把文件系统扩展和子进程放在一起：在系统临时目录里搭一个工作区，遍历并复制它，再调用 `jadeer check` 检查一个有错误的源文件，并用 JSON 读出诊断。保存为 `t6-11-tools.jde`（把 `S:\\jadeer` 换成你的 Jadeer 仓库根）：
+
+```jadeer title="t6-11-tools.jde"
+from std.fs import temp_directory, mkdir, write_text, walk, copy_tree, list_dir, exists
+from std.path import join
+from std.process import run
+from std.json import parse, as_object, as_bool, as_array, as_string
+
+func main() -> void:
+    var root: String = temp_directory("wordlab-")
+    mkdir(root + "\\out", true)
+    write_text(root + "\\out\\report.json", "{}")
+    for entry in walk(root):
+        print(entry)
+    copy_tree(root + "\\out", root + "\\backup")
+    var names: Array[String] = list_dir(root + "\\backup")
+    names.sort()
+    print(exists(root + "\\backup\\report.json"), names)
+    var jadeer: String = join(["S:\\jadeer", "build", "Release", "jadeer.exe"])
+    write_text(root + "\\bad.jde", "func main() -> void:\n    print(no_such_name)\n")
+    var r = run([jadeer, "check", root + "\\bad.jde", "--json"])
+    var report: Dictionary[String, any] = as_object(parse(r[2]))
+    var diags: Array[any] = as_array(report["diagnostics"])
+    print(r[0], as_bool(report["ok"]), as_string(as_object(diags[0])["code"]))
+```
+
+```powershell
+jadeer run .\t6-11-tools.jde
+```
+
+```text
+out
+out\report.json
+true ['report.json']
+4 false UndefinedName
+```
+
+- **临时目录**：`temp_directory("wordlab-")` 在系统临时目录里新建一个空目录并返回路径，名字带随机后缀，不会与已有目录冲突。`temp_file(prefix)` 创建的是空文件，`temp_dir()` 只返回系统临时目录的路径。
+- **遍历**：`walk(root)` 返回相对 `root` 的路径，不包含 `root` 自己；每一层目录内按名字排序，所以输出顺序稳定。`walk(root, 1)` 只列直接子项。
+- **复制**：`copy_tree` 递归复制整个目录，目标已存在时合并。`list_dir` 的顺序取决于操作系统，需要确定顺序就先 `sort`。
+- **调用工具**：`run` 的第一个参数是 `Array[String]`，没有 shell，所以路径里的空格和特殊字符不需要转义。返回的四元组是「退出码、是否超时、stdout、stderr」；`check` 发现有错时退出码是 4，这是正常结果而不是异常。
+- **读诊断**：`--json` 的输出是 T6-5 见过的诊断文档，用 `parse` 加访问器取出 `ok` 与第一条诊断的 `code`。程序不存在的 `HostNotFound`、参数不合法的 `HostBadArg` 仍然是不能捕获的宿主异常。
+- `run` 之后的三个参数可以省略；它们依次是工作目录、环境变量字典与标准输入，`null` 表示继承或不提供。最后一个参数是超时毫秒数，`0` 表示一直等待。
+- 这个程序会在系统临时目录里留下 `wordlab-` 开头的目录；用 `std.fs.remove` 可以删掉文件和空目录（没有递归删除）。
+
+**检查点**：三个程序的输出应与上面的文本块逐字一致（日志的时间戳除外）。如果第三个程序报 `HostNotFound: proc.run`，检查 `S:\\jadeer` 是否已换成你的仓库根，以及 `build\Release\jadeer.exe` 是否存在。
+
+---
+
+## T6-12 把 WordLab 拆成多文件项目（含跨模块 signal）
 
 **目标**：用真实的多文件布局重写 WordLab：入口 `app/main.jde`，库模块在 `lib/`，`sample.txt` 在项目根。每条命令都在项目根目录执行。
 
@@ -1152,11 +1309,11 @@ JBC: wrote .\app\main.jbc bytes 4156 modules 5 functions 6 classes 1 enums 0 ent
 不要把 `t6-07`…`t6-10` 这些单文件练习、`bad.jde` 例子或 `hello6` 的源码放进 `wordlab6`。统一 `jadeer` 的项目模式会把根下所有 `.jde` 都纳入项目模块；多出来的 `main` 或一个语义错误文件会改变编译结果。练习目录和项目目录分开，是本篇一直遵守的约定。
 :::
 
-**检查点**：`jadeer check .\app\main.jde --sema-root .` 输出 `jadeer: check ok: .\app\main.jde` 且退出码 0；`jadeer run .\app\main.jde --sema-root .` 的 10 行输出与 T6-12 的块一致；底层编译输出 `modules 5 functions 6 classes 1 enums 0 entry app.main`；`validate` 输出 `valid .\app\main.jbc`。如果 `words` 不是 9，先确认 `sample.txt` 在项目根且末尾恰好一个换行；如果 `progress` 只有 1 行，检查 `Job.run` 的 `while` 条件。
+**检查点**：`jadeer check .\app\main.jde --sema-root .` 输出 `jadeer: check ok: .\app\main.jde` 且退出码 0；`jadeer run .\app\main.jde --sema-root .` 的 10 行输出与 T6-13 的块一致；底层编译输出 `modules 5 functions 6 classes 1 enums 0 entry app.main`；`validate` 输出 `valid .\app\main.jbc`。如果 `words` 不是 9，先确认 `sample.txt` 在项目根且末尾恰好一个换行；如果 `progress` 只有 1 行，检查 `Job.run` 的 `while` 条件。
 
 ---
 
-## T6-12 项目里程碑：wordlab v6 与发布前检查
+## T6-13 项目里程碑：wordlab v6 与发布前检查
 
 **目标**：把 `wordlab6` 的完整验证走一遍，知道交付一个可运行项目需要保留哪些证据。
 
@@ -1169,7 +1326,7 @@ jadeer build .\app\main.jde --sema-root . -o .\app\main.jbc --diagnostics-json .
 & "$root\build\Release\jadeer-vm.exe" .\app\main.jbc
 ```
 
-预期（`build`、`validate` 与程序的 stdout 分开展示；`check` 的输出与 T6-11 相同）：
+预期（`build`、`validate` 与程序的 stdout 分开展示；`check` 的输出与 T6-12 相同）：
 
 ```text
 jadeer: built .\app\main.jbc
@@ -1215,13 +1372,13 @@ app.main
 | 镜像 | `jadeer-jbc validate .\app\main.jbc` 输出 `valid .\app\main.jbc` 并退出 0 | 命令输出与退出码 |
 | 运行 | 从项目根运行镜像（或 `jadeer run`）输出上面的 10 行，退出码 0 | 逐字比较 stdout；确认 cwd 是项目根、`sample.txt` 存在 |
 | 目录隔离 | `wordlab6` 之外的反例/单文件练习没有被纳入本项目 | 只有项目根内的 `.jde` 参与 `--sema-root`；反例放在独立目录 |
-| 失败保护 | 再次 `jadeer build` 在源码出错时退出码 4，旧 `.\app\main.jbc` 字节不变 | T6-13 的验证方法；先用成功构建保存一份镜像，再制造错误重新构建 |
+| 失败保护 | 再次 `jadeer build` 在源码出错时退出码 4，旧 `.\app\main.jbc` 字节不变 | T6-14 的验证方法；先用成功构建保存一份镜像，再制造错误重新构建 |
 | 错误分类 | 你知道哪些错误是 `Host*`（不能 `except`，exit 1）、哪些是 VM 错误（exit 5）、哪些是编译失败（exit 4） | T6-6 的三个例子与 T4-11；不要用 `try` 捕获宿主/VM 错误 |
 
 **如何演示三种失败。** 这些已经在不同小节实测过，这里给出对应关系，方便发布前抽查：
 
 - 环境/输入错误，退出码 3：`jadeer check .\missing.jde` → `jadeer: error: entry file not found: .\missing.jde`；`jadeer check main.jde --sema-root missingdir` → `jadeer: error: sema root is not a readable directory: missingdir`。
-- 编译失败，退出码 4：T6-5 的 `bad.jde`；不会覆盖旧的 `.jbc`（T6-13）。
+- 编译失败，退出码 4：T6-5 的 `bad.jde`；不会覆盖旧的 `.jbc`（T6-14）。
 - 未捕获的语言异常 / 宿主异常，退出码 1：T6-6 的 `t6-06-uncaught.jde` 与 `t6-06-host.jde`。
 - 虚拟机运行期错误，退出码 5：T6-6 的 `t6-06-vm-range.jde`。
 
@@ -1235,7 +1392,7 @@ app.main
 
 ---
 
-## T6-13 常见错误与诊断
+## T6-14 常见错误与诊断
 
 **目标**：按“症状 → 实际退出码/输出 → 原因 → 修法”定位最常见的项目与工具链问题；知道哪些情况下没有 schema 诊断文档。
 
@@ -1379,7 +1536,7 @@ jadeer build .\hello.jde -o .\hello.jbc   # 退出码 4，stderr 是诊断，hel
 - 统一命令是 `new` / `init` / `build` / `run` / `check`——没有 `jadeer compile` 或 `jadeer build --emit-jbc`。`check` 不写镜像；`build` 原子发布到默认路径或 `-o`；`run` 以调用者 cwd 运行并在 `--` 后透传程序参数；选项值用空格分隔。
 - 底层编译是 `jadeer-vm stage1.jbc --entry main --max-* unlimited -- <entry> --emit-jbc <out> [--sema-root <root>] [--diagnostics-json <file>]`；编译失败不改变 VM 的退出码，要看 `JBC: wrote` 或诊断 `ok`。`jadeer-jbc validate/info/dump` 只读；`jadeer-vm` 与 `jadeer-jbc` 各自的 0–5 退出码不要与统一命令混用。
 - 诊断人类模式是 `<file>:<line>:<col>: error[<phase>:<code>]: <message>` 加汇总；JSON 是 schemaVersion 1，`ok`/`summary`/`diagnostics[]`；判断用 `phase` 与 `code`。`ImportCycle` 无 span，`EntryOutsideSemaRoot` 无 file/span；I/O 错误没有 schema 文档，退出码 3。
-- 内建 `int` / `float` / `bool` / `String` / `abs` / `min` / `max` / `assert` / `len` / `range` 与标准库 `std.fs` / `std.env` / `std.io` / `std.time` / `std.text` / `std.num` / `std.bytes` 的每个函数族都在本篇出现过。`assert(false)` 是可捕获 `AssertionError`；`int("abc")` 是宿主异常；越界是虚拟机错误。
+- 内建 `int` / `float` / `bool` / `String` / `abs` / `min` / `max` / `assert` / `len` / `range` 与标准库 `std.fs` / `std.env` / `std.io` / `std.time` / `std.text` / `std.num` / `std.bytes` / `std.json` / `std.path` / `std.log` / `std.random` / `std.process` 的每个函数族都在本篇出现过。`std.json` 用 `any` 树加类型化访问器；`run` 返回「退出码、是否超时、stdout、stderr」；宿主异常（含 `parse`、`run`、`walk` 的失败）都不能 `except`。
 - `wordlab6` 用五个模块、相对/绝对/别名/通配导入和一个跨模块 signal 完成最终项目；构建前确认项目根、cwd、隔离与诊断文档。GC 调试变量只影响运行时，与工具链定位变量分开。
 
 **练习**（都可以在 `wordlab6` 的独立副本上做，别污染最终项目）：
@@ -1390,7 +1547,8 @@ jadeer build .\hello.jde -o .\hello.jbc   # 退出码 4，stderr 是诊断，hel
 4. **给 Job 加计时。** 用 `std.time.monotonic_ms()` 在 `run` 前后取差，把耗时毫秒传给新的 signal 参数（或打印一个非负整数）。验收：输出中的耗时是非负整数，但不写死具体值；`unix_ms()` 不要拿来算持续时间。
 5. **加第二个入口。** 新建 `tools/dump.jde`（独立目录，不要放进同一个 `wordlab6` 根），`from lib.report import report_lines` 并做一个小工具；为它单独 `jadeer build .\tools\dump.jde --sema-root . -o .\tools\dump.jbc`。验收：两个入口各自构建成功、各自成为镜像入口；不要把两个入口放在同一个 `--sema-root` 根里期望一个镜像。
 6. **把错误检查变成用户可读的提示。** 在入口里先检查 `sample.txt` 是否存在（`std.fs.exists`），不存在就打印用法式提示并正常退出（退出码 0），不要让它走到宿主异常。验收：删掉 `sample.txt` 后运行会看到你的提示；把文件放回后正常输出。这个练习帮助你记住“宿主异常不可捕获，能预检就预检”。
-7. **做一份验证记录。** 按 T6-12 的清单，把 `jadeer check`、`jadeer build`、`jadeer-jbc validate`、`jadeer-vm`、诊断 JSON 检查的输出收集到一个文本文件（格式自定）。验收：每个检查都有命令、退出码、关键输出；`jadeer build` 的失败保护能用两次构建演示。
+7. **做一份验证记录。** 按 T6-13 的清单，把 `jadeer check`、`jadeer build`、`jadeer-jbc validate`、`jadeer-vm`、诊断 JSON 检查的输出收集到一个文本文件（格式自定）。验收：每个检查都有命令、退出码、关键输出；`jadeer build` 的失败保护能用两次构建演示。
+8. **用 JSON 配置驱动 wordlab6。** 在项目根放一个 `config.json`（最少包含 `min_len` 与 `stop` 两个字段），让入口先 `is_valid` 再 `parse`，用 `min_len` 过滤短词、用 `stop` 里的词跳过停用词；日志用 `std.log` 写到 stderr。验收：改 `config.json` 里的数字后报告随之变化；把文件改成不合法的 JSON 时，程序打印一句可读的提示并以退出码 0 结束，而不是抛出宿主异常。
 
 ## 下一步
 

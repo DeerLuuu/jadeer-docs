@@ -3,7 +3,7 @@ title: 路线图与限制
 description: Jadeer 当前能做什么、还不能做什么，以及接下来的开发方向。
 section: 工程与参考
 order: 6
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 本页是 Jadeer 当前能力、已知限制与后续方向的索引。每个领域的具体用法与完整边界见对应页面；这里给出一张可以逐项查阅的总表。
@@ -24,7 +24,7 @@ updated: 2026-12-25
 | 上下文管理 | 语句形式的 `with` 与 `_enter`/`_exit` 协议；多管理器按逆序退出；异常抑制、替换与进入失败清理；`return`/`break`/`continue` 清理；别名只读 | [上下文管理 with](/docs/with/) |
 | signal（同步） | 类、抽象类、trait、interface 内的 `signal` 声明；`emit`、`connect`、`disconnect`、`is_connected`；顶层/静态函数、绑定方法、lambda 与不透明 `Callable` handler；继承、trait 复制、接口要求、泛型替换与跨模块；同步发射、连接快照与重入 | [signal 信号](/docs/signal/) |
 | 模块与项目 | `from ... import ...`、别名导入、通配符导入、相对导入；`--sema-root` 项目模式；多文件链接为一个 `.jbc` 镜像 | [项目结构](/docs/project-structure/) |
-| 内建函数与标准库 | `print`、`len`、`range`、`assert` 与转换/数学内建；`std.fs`、`std.env`、`std.io`、`std.time`、`std.text`、`std.num`、`std.bytes`（见下） | [标准库](/docs/stdlib/) |
+| 内建函数与标准库 | `print`、`len`、`range`、`assert` 与转换/数学内建；`std.fs`、`std.env`、`std.io`、`std.time`、`std.text`、`std.num`、`std.bytes`、`std.json`、`std.path`、`std.process`（同步 `run`/`run_bytes`）、`std.log`、`std.random`（见下） | [标准库](/docs/stdlib/) |
 | 工具链 | `jadeer new`/`init`/`build`/`run`/`check`；`jadeer-vm`、`jadeer-jbc`；结构化诊断（`schemaVersion` 1）；退出码与 `--diagnostics-json` | [工具与诊断](/docs/cli-diagnostics/)、[项目命令](/docs/project-commands/) |
 | 编辑器支持 | 仓库根的 `jadeer-language` VS Code 扩展（**0.11.0**）：TextMate 高亮、snippets、本地安全格式化；**默认启用的最小 LSP**（内置零依赖 Node.js 服务器 + 客户端，不用 `vscode-languageclient`）：补全、hover、单文件跳转定义、文档符号、折叠、来自 native `jadeer check --json` 的诊断（精准 UTF-16 range、脏缓冲影子工作区、不写用户树） | [VS Code 工具包与最小 LSP](/docs/vscode-lsp/) |
 
@@ -32,13 +32,18 @@ updated: 2026-12-25
 
 | 模块 | 可导入的函数 |
 |---|---|
-| `std.fs` | `read_text`、`write_text`、`read_bytes`、`write_bytes`、`list_dir`、`exists`、`is_dir`、`is_file`、`mkdir`、`remove`、`rename` |
+| `std.fs` | `read_text`、`write_text`、`read_bytes`、`write_bytes`、`list_dir`、`exists`、`is_dir`、`is_file`、`mkdir`、`remove`、`rename`、`temp_dir`、`temp_file`、`temp_directory`、`walk`、`copy_file`、`copy_tree` |
 | `std.env` | `args`、`get`、`has`、`get_or` |
 | `std.io` | `read_line`、`read_all`、`read_all_bytes`、`write`、`write_line`、`write_err`、`write_err_line`、`write_bytes`、`write_err_bytes`、`flush`、`flush_err` |
 | `std.time` | `unix_ms`、`monotonic_ms` |
 | `std.text` | `utf8_bytes` |
 | `std.num` | `float_bits` |
 | `std.bytes` | `concat`、`fnv1a64` |
+| `std.json` | `parse`、`is_valid`、`stringify`、`stringify_pretty`、`kind`、`is_null`、`as_bool`、`as_int`、`as_float`、`as_string`、`as_array`、`as_object` |
+| `std.path` | `join`、`normalize`、`basename`、`dirname`、`extname`、`stem`、`is_absolute`、`relative`、`separator` |
+| `std.process` | `run`、`run_bytes`（仅同步；无 shell） |
+| `std.log` | `default_logger`、`create`、`set_level`、`log`、`trace`、`debug`、`info`、`warn`、`error`、`close` |
+| `std.random` | `seed`、`randomize`、`next_u64`、`next_int`、`next_range`、`next_float`、`next_bool`、`choice`、`shuffle` |
 
 各项的详细用法见左侧的[语言指南](/docs/language-overview/)与[教程系列](/docs/tutorial-wordcount/)。
 
@@ -54,7 +59,7 @@ updated: 2026-12-25
 | 泛型与抽象类型的扩展 | 不支持类型实参推断、默认类型实参、多上界、变型、高阶泛型、类型别名或 `Object` 根类型；trait 不能带类型参数、`extends`、`_init` 或抽象方法；interface 不能带默认方法体、静态/常量成员或自有类型参数的接口方法 |
 | 模式匹配的扩展 | `match` 不能作表达式；没有位置类模式、常量模式、范围模式、负数字面量模式、非字符串字典键模式或单行臂体；别名值枚举的成员模式、泛型类的类模式头也不支持 |
 | 异步相关的异常与资源管理 | 没有 `CancelledError` 之类的异步异常；没有异步/协程 `with` 上下文管理器或生成器协议 |
-| 网络与系统互操作 | 没有 socket/HTTP、FFI、环境变量写入、进程启动、线程或真正的并行执行；`Task` 这类运行时能力没有语言语法 |
+| 网络与系统互操作 | 没有 socket/HTTP、FFI、环境变量写入、线程或真正的并行执行；`std.process` 只能同步地启动一个子进程并等它结束（没有后台进程或进程间管道）；`Task` 这类运行时能力没有语言语法 |
 
 ## 尚未支持的工程能力
 
@@ -175,10 +180,24 @@ updated: 2026-12-25
 | 限制 | 说明 |
 |---|---|
 | 单线程 | 没有抢占、线程或真正的并行；运行时内部的协作式任务没有语言语法 |
-| 没有网络与 FFI | 没有 socket、HTTP、FFI、进程启动或环境变量写入；`std.env` 只读 |
-| 系统能力 | 有标准输入读取、文件与目录读写、目录枚举/创建/删除/重命名、环境变量读取与时钟；这些接口只在 Windows x64 上作为主要目标验证 |
+| 没有网络与 FFI | 没有 socket、HTTP、FFI 或环境变量写入；`std.env` 只读 |
+| 系统能力 | 有标准输入读取、文件与目录读写、目录枚举/创建/删除/重命名、临时文件、目录遍历与复制、环境变量读取、时钟、同步子进程、JSON、词法路径、日志与伪随机数；这些接口只在 Windows x64 上作为主要目标验证 |
 | 垃圾回收 | 默认开启完整的 stop-the-world 标记-清除；暂停与存活集成正比，没有增量、分代、并发、压缩、弱引用、终结器或堆上限。配置见[原生运行时](/docs/native-runtime/#垃圾回收) |
 | 平台 | 当前主要在 Windows x64 上验证；Linux/macOS 尚未作为正式支持平台 |
+
+
+### 标准库各模块的边界
+
+| 模块 | 边界 |
+|---|---|
+| `std.json` | JSON 值是 `any` 树加类型化访问器，没有 `JsonValue` 类；没有 `try_parse`、JSON Pointer/Patch、注释、键排序、流式解析或任意精度小数；输入 16 MiB、输出 64 MiB、嵌套 128 层 |
+| `std.process` | 只能同步 `run` / `run_bytes`：没有后台进程、流式读写、取消、交互式终端或进程组清理；Windows 上不运行 `.bat` / `.cmd` / `.ps1`；输出必须按 UTF-8 或字节读取 |
+| `std.path` | 纯词法：不访问文件系统；Windows 的设备命名空间与畸形 UNC 路径不受支持（报 `HostBadArg`） |
+| `std.fs` | `walk` 不跟随符号链接；`copy_tree` 跳过链接与特殊文件，失败时不回滚；`remove` 只能删空目录，没有递归删除 |
+| `std.log` | 固定的记录格式；没有 `Logger` 类、异步写入、轮转或自定义布局；同时存活的日志器最多 64 个 |
+| `std.random` | 不是密码学安全的随机源，不能用于密钥、令牌等安全用途 |
+
+这些模块的失败与其它内建一样走宿主异常（`HostBadArg`、`HostRange`、`HostNotFound`、`HostIO`、`HostInvalidUtf8`、`HostUnserializable`），不能用 `except` 捕获。用法与完整限制见[标准库](/docs/stdlib/)。
 
 ## 接下来的方向
 

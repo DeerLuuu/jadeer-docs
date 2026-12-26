@@ -1,12 +1,12 @@
 ---
 title: 标准库
-description: Jadeer 的内置函数与标准库模块：print、转换、数学、assert、len、range，以及 std.fs、std.env、std.io、std.time、std.text、std.num、std.bytes 的签名、边界与示例。
+description: Jadeer 的内置函数与标准库模块：print、转换、数学、assert、len、range，以及 std.fs、std.env、std.io、std.time、std.text、std.num、std.bytes、std.json、std.path、std.process、std.log、std.random 的签名、边界与示例。
 section: 语言指南
 order: 11
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
-Jadeer 的标准库由运行时直接提供，不需要安装包或配置依赖。可用的模块有 `std.fs`、`std.env`、`std.io`、`std.time`、`std.text`、`std.num` 与 `std.bytes`；`print`、转换、数学、`assert`、`len` 与 `range` 则是不用导入的内建。
+Jadeer 的标准库由运行时直接提供，不需要安装包或配置依赖。可用的模块有 `std.fs`、`std.env`、`std.io`、`std.time`、`std.text`、`std.num`、`std.bytes`、`std.json`、`std.path`、`std.process`、`std.log` 与 `std.random`；`print`、转换、数学、`assert`、`len` 与 `range` 则是不用导入的内建。
 
 想把这里的内容放进一个完整项目，见[教程 6：多文件项目、标准库与工具链](/docs/tutorial-project-and-tooling/)。
 
@@ -225,6 +225,7 @@ for i in range(3):
 
 ```jadeer
 from std.fs import read_text, write_text, read_bytes, write_bytes, list_dir, exists, is_dir, is_file, mkdir, remove, rename
+from std.fs import temp_dir, temp_file, temp_directory, walk, copy_file, copy_tree
 ```
 
 | 调用 | 返回 | 说明 |
@@ -240,6 +241,12 @@ from std.fs import read_text, write_text, read_bytes, write_bytes, list_dir, exi
 | `mkdir(path: String, recursive: bool = false)` | `void` | 建目录；`recursive=false` 要求父目录已存在，且目标已存在即失败；`true` 时逐级创建，目标已是目录则无事发生，目标是文件则失败 |
 | `remove(path: String)` | `void` | 删除常规文件、**空目录**或符号链接/联接本身（不跟随链接目标）；非空目录失败；不递归 |
 | `rename(from: String, to: String)` | `void` | 同卷重命名/移动；不覆盖已有目录；目标已有文件时仅当源也是文件才覆盖；跨卷失败（不回退复制）；`from == to` 时若存在则无事发生，不存在报 `HostNotFound` |
+| `temp_dir()` | `String` | 操作系统临时目录的路径（只返回路径，不创建任何东西） |
+| `temp_file(prefix: String = "jadeer-")` | `String` | 在临时目录里独占创建一个空文件，返回它的路径；文件名是 `prefix` 加 16 位十六进制随机后缀 |
+| `temp_directory(prefix: String = "jadeer-")` | `String` | 同上，创建的是空目录 |
+| `walk(root: String, max_depth: int = -1)` | `Array[String]` | 列出 `root` 下的全部条目（相对 `root` 的路径）；`max_depth` 限制相对根的层数，`-1` 表示不限制 |
+| `copy_file(from: String, to: String, overwrite: bool = false)` | `void` | 复制常规文件；`overwrite=false` 时目标已存在则失败 |
+| `copy_tree(from: String, to: String, overwrite: bool = false)` | `void` | 递归复制整个目录；目标存在时合并，同名文件按 `overwrite` 决定是否覆盖 |
 
 - 路径相对于**运行程序时所在的目录**，而不是 `.jde` 文件所在的目录。路径必须是 1–4096 字节的合法 UTF-8 且不能含 NUL；否则报 `HostBadArg`。
 - `write_text` / `write_bytes` 在文件不存在时创建它，覆盖原有内容，但不会创建父目录（父目录缺失报 `HostNotFound`）。`write_bytes` 的元素若有不在 `0..255` 范围内的值，会在打开文件之前报 `HostRange`，不会留下部分写入。
@@ -300,6 +307,41 @@ func main() -> void:
 true true true
 false
 ```
+
+### 临时目录、遍历与复制
+
+临时文件和临时目录适合存放中间结果；`walk` 用来列出一个目录树，`copy_tree` 用来整体复制。下面的程序在系统临时目录里搭一个小目录树，列出它，再复制一份：
+
+```jadeer
+from std.fs import temp_dir, is_dir, temp_directory, mkdir, write_text, walk, copy_tree, list_dir, exists
+
+func main() -> void:
+    var sys_tmp: String = temp_dir()
+    print(is_dir(sys_tmp))
+    var root: String = temp_directory("jadeer-demo-")
+    mkdir(root + "\\src\\lib", true)
+    write_text(root + "\\src\\main.jde", "func main() -> void:\n    pass\n")
+    write_text(root + "\\src\\lib\\util.jde", "pass\n")
+    for entry in walk(root + "\\src"):
+        print(entry)
+    copy_tree(root + "\\src", root + "\\backup")
+    var names: Array[String] = list_dir(root + "\\backup")
+    names.sort()
+    print(exists(root + "\\backup\\lib\\util.jde"), names)
+```
+
+```text
+true
+lib
+lib\util.jde
+main.jde
+true ['lib', 'main.jde']
+```
+
+- `walk` 的结果是**相对 `root` 的路径**，使用当前平台的分隔符，不包含 `root` 本身。每一层目录内部按名字排序，整体是深度优先的前序遍历，所以结果顺序是确定的。`walk(root, 1)` 只列出直接子项；`max_depth` 只能是 `-1` 或 0–256。
+- `walk` 包含隐藏项；符号链接与目录联接（junction）会作为条目列出，但**不会跟进**。`root` 不存在报 `HostNotFound`，`root` 是文件报 `HostBadArg`；遍历中出错时整个调用失败，不返回部分结果。
+- `temp_file` / `temp_directory` 创建的名字不会与已有条目冲突；`prefix` 不能为空、不能含路径分隔符（否则报 `HostBadArg`）。用完后用 `remove` 删除；`remove` 只删空目录，没有递归删除。
+- `copy_file` 的目标已存在而 `overwrite=false` 时报 `HostBadArg`；源文件不存在报 `HostNotFound`。`copy_tree` 要求目标是 `from` 之外的位置（把目录复制进自己的子目录会报 `HostBadArg`），遇到符号链接与特殊文件会跳过，也不会回滚已经复制的文件。
 
 ## std.env
 
@@ -518,6 +560,314 @@ func main() -> void:
 - 两个函数都按字节处理：`data` 的每个元素、`concat` 每个片段中的每个元素都必须在 `0..255` 之间，否则报 `HostRange`；`concat` 在分配结果之前就会验证全部片段。
 - `concat([])` 返回 `[]`；空片段不贡献任何字节。`fnv1a64` 对相同内容总是返回相同结果，空数组的校验和是 `14695981039346656037`。
 - `fnv1a64` 的结果可以超过 `i64`，仍然是合法的 `int`。
+
+## std.json
+
+`std.json` 负责 JSON 文本的读取与写出。它不引入新的“JSON 值类型”：解析结果是一棵由现有容器与标量组成的 `any` 树，访问时用类型化访问器取出具体值。
+
+| JSON | Jadeer 值 |
+|---|---|
+| 对象 | `Dictionary[String, any]` |
+| 数组 | `Array[any]` |
+| 字符串 | `String` |
+| 不带小数点或指数的数字 | `int`（任意精度） |
+| 带 `.` 或指数的数字 | `float` |
+| `true` / `false` | `bool` |
+| `null` | `null` |
+
+```jadeer
+from std.json import parse, is_valid, stringify, stringify_pretty, kind, is_null, as_bool, as_int, as_float, as_string, as_array, as_object
+```
+
+| 调用 | 返回 | 说明 |
+|---|---|---|
+| `is_valid(text: String)` | `bool` | 文本是合法 JSON 时为 `true`；语法错误或超出限制时为 `false`，不抛错 |
+| `parse(text: String)` | `any` | 解析 JSON 文本；不合法时报 `HostBadArg`，超出限制报 `HostRange` |
+| `kind(value: any)` | `String` | 值的种类：`"null"`、`"bool"`、`"int"`、`"float"`、`"string"`、`"array"`、`"object"`；其它值（类实例、函数值等）为 `"other"` |
+| `is_null(value: any)` | `bool` | 是否为 JSON 的 `null` |
+| `as_bool` / `as_int` / `as_float` / `as_string` / `as_array` / `as_object` | 对应类型 | 取出精确类型的值；类型不符报 `HostBadArg`（`as_float` 另外接受 `int`，转换成最近的 `float`）。`as_array` / `as_object` 返回**同一个**容器，修改它会反映到原树上 |
+| `stringify(value: any)` | `String` | 输出紧凑 JSON（无空格、无换行）；对象键按插入顺序 |
+| `stringify_pretty(value: any, indent: int = 2)` | `String` | 带换行与缩进的输出；`indent` 取 1–8 |
+
+下面读入一份配置、逐层取出字段，再把它改写并输出：
+
+```jadeer
+from std.json import parse, is_valid, stringify, stringify_pretty, kind, is_null, as_bool, as_int, as_float, as_string, as_array, as_object
+
+func main() -> void:
+    var text: String = "{\"name\":\"Ada\",\"age\":36,\"tags\":[\"x\",\"y\"],\"score\":9.5,\"ok\":true,\"note\":null}"
+    print(is_valid(text), is_valid("{\"name\": }"))
+    var root: any = parse(text)
+    print(kind(root))
+    var obj: Dictionary[String, any] = as_object(root)
+    print(as_string(obj["name"]), as_int(obj["age"]), as_float(obj["score"]), as_bool(obj["ok"]))
+    print(kind(obj["note"]), is_null(obj["note"]))
+    var tags: Array[any] = as_array(obj["tags"])
+    for t in tags:
+        print(as_string(t))
+    obj["age"] = 37
+    tags.append("z")
+    print(stringify(root))
+```
+
+```text
+true false
+object
+Ada 36 9.5 true
+null true
+x
+y
+{"name":"Ada","age":37,"tags":["x","y","z"],"score":9.5,"ok":true,"note":null}
+```
+
+构造 JSON 不需要特殊的构建器：用 `Dictionary[String, any]`、`Array[any]` 与标量拼出结构，再交给 `stringify`。
+
+```jadeer
+from std.json import stringify, stringify_pretty
+
+func main() -> void:
+    var addr: Dictionary[String, any] = {"city": "杭州", "zip": 310000}
+    var profile: Dictionary[String, any] = {"id": 7, "active": false, "addr": addr, "scores": [10, 9.5, null]}
+    print(stringify(profile))
+    print(stringify_pretty(profile, 2))
+```
+
+```text
+{"id":7,"active":false,"addr":{"city":"杭州","zip":310000},"scores":[10,9.5,null]}
+{
+  "id": 7,
+  "active": false,
+  "addr": {
+    "city": "杭州",
+    "zip": 310000
+  },
+  "scores": [
+    10,
+    9.5,
+    null
+  ]
+}
+```
+
+- **数字的归类**看写法而不是数值：`1.0` 与 `1e2` 是 `float`（输出 `1.0` 与 `100.0`），`-0` 是 `int` 的 `0`，`-0.0` 保留负号；很大的整数不会丢精度。
+- **容器的类型**：`Array[int]` 等具体类型的数组不能直接传给期望 `Array[any]` 的地方（容器不协变）。把元素逐个放进 `Array[any]` 即可。
+- **缺键不是 null**：`obj["missing"]` 是字典缺键的虚拟机错误。先用 `obj.has("k")` 判断，或用 `obj.get("k", null)` 取默认值。
+- **`print` 不是 JSON 输出**：`print` 打印的是 Jadeer 的调试形态（单引号、逗号后有空格），要 JSON 文本请用 `stringify`。
+- 语法按 RFC 8259 的严格子集：允许首尾空白与开头的 UTF-8 BOM；不允许注释、尾逗号、`NaN`/`Infinity`、前导零（`01`）、`.5`、`1.`；字符串里的 `\u` 代理项必须成对。重复的键保留第一次出现的位置、取最后一次的值。
+- `stringify` 遇到无法表示的值时报 `HostUnserializable`：环、`NaN`、无穷大、非 `String` 的字典键、类实例与函数值。同一个容器被多处引用（有向无环）是允许的。
+- 限制：输入最多 16 MiB、输出最多 64 MiB、嵌套深度最多 128 层、单个整数字面量最多 10000 位；超出时报 `HostRange`（`is_valid` 返回 `false`）。
+- 没有内置的 `JsonValue` 类，也没有 JSON Pointer、JSON Patch、流式解析或键排序。
+
+## std.path
+
+`std.path` 提供**纯词法**的路径函数：只处理字符串，不访问文件系统，也不解析符号链接。Windows 上 `/` 与 `\` 都当作分隔符，输出统一用 `\`；POSIX 上只认 `/`。
+
+```jadeer
+from std.path import join, normalize, basename, dirname, extname, stem, is_absolute, relative, separator
+```
+
+| 调用 | 返回 | 说明 |
+|---|---|---|
+| `separator()` | `String` | 当前平台的分隔符：Windows 是 `\`，POSIX 是 `/` |
+| `join(parts: Array[String])` | `String` | 用分隔符连接各段并归一化；空段被跳过 |
+| `normalize(path: String)` | `String` | 消解 `.` 与 `..`（不越过根）、合并连续分隔符、去掉末尾分隔符 |
+| `basename(path: String)` | `String` | 最后一段 |
+| `dirname(path: String)` | `String` | 去掉最后一段后的目录部分；没有目录时是 `.` |
+| `extname(path: String)` | `String` | 最后一个扩展名（含 `.`）；没有扩展名时是空串 |
+| `stem(path: String)` | `String` | 最后一段去掉 `extname` |
+| `is_absolute(path: String)` | `bool` | 是否绝对路径 |
+| `relative(from: String, to: String)` | `String` | 从 `from` 到 `to` 的相对路径 |
+
+```jadeer
+from std.path import join, normalize, basename, dirname, extname, stem, is_absolute, relative
+
+func main() -> void:
+    var exe: String = join(["build", "Release", "jadeer.exe"])
+    print(exe)
+    print(normalize("C:\\a\\..\\b"), normalize("C:/a/b/"))
+    var src: String = "C:\\work\\demo\\src\\main.jde"
+    print(basename(src), dirname(src), extname(src), stem(src))
+    print(extname("notes.tar.gz"), stem("notes.tar.gz"))
+    print(is_absolute(src), is_absolute("a\\b"))
+    print(relative("C:\\work\\demo", src), relative("C:\\a\\b", "C:\\a\\c"))
+```
+
+```text
+build\Release\jadeer.exe
+C:\b C:\a\b
+main.jde C:\work\demo\src .jde main
+.gz notes.tar
+true false
+src\main.jde ..\c
+```
+
+- `join` 会顺手归一化：`join(["a", ".."])` 是 `.`；Windows 上某一段自带盘符或根（如 `C:\b`）时，该段原样接在前一段之后。
+- `basename` / `dirname` / `extname` / `stem` 只是词法切片，不会消解 `.` 与 `..`；`.gitignore` 这类以点开头的文件名没有扩展名。
+- `relative` 先把两端归一化，再要求同根（Windows 的盘符比较不区分大小写）；`relative("C:\\a", "c:\\a\\b")` 得到 `b`。
+- Windows 的盘符相对路径（`C:foo`）不是绝对路径；设备命名空间（`\\?\`、`\\.\`）与畸形 UNC 属于不支持的形态，除 `is_absolute` 外的函数对它们报 `HostBadArg`。含 NUL 的路径一律报 `HostBadArg`。
+
+## std.process
+
+`std.process` 让程序启动另一个程序并等待它结束。只有两个同步函数，没有 shell：参数原样传给子进程，`&`、`|`、`>` 这类字符不会被解释。
+
+| 调用 | 返回 | 说明 |
+|---|---|---|
+| `run(argv, cwd = null, env = null, stdin = null, timeout_ms = 0)` | `Tuple[int, bool, String, String]` | 启动并等待结束，捕获文本输出 |
+| `run_bytes(argv, cwd = null, env = null, stdin = null, timeout_ms = 0)` | `Tuple[int, bool, Array[int], Array[int]]` | 同上，`stdin` 与输出都是原始字节 |
+
+- `argv: Array[String]`：`argv[0]` 是程序路径或名字；裸名字按 `PATH` 查找（Windows 上没有扩展名时补 `.exe`）。
+- `cwd: String?`：子进程的工作目录；`null` 表示继承当前目录。
+- `env: Dictionary[String, String]?`：`null` 表示继承当前环境；给了字典就**整体替换**子进程环境（`{}` 是空环境，此时按 `PATH` 查找会失败，需要的话请自己把 `PATH` 传进去）。
+- `stdin`：传给子进程的标准输入；`null` 表示立即读到 EOF。
+- `timeout_ms`：`0` 表示一直等待；否则到时间仍未结束就终止子进程。
+- 返回的四元组依次是 `exit_code`、`timed_out`、stdout、stderr。**超时不是错误**：`timed_out` 为 `true`、`exit_code` 为 `-1`，已捕获的输出照常返回。
+- `run` 要求子进程输出是合法 UTF-8，否则报 `HostInvalidUtf8`；不确定编码时用 `run_bytes` 取字节。
+- 程序不存在报 `HostNotFound`；`argv` 为空报 `HostBadArg`。Windows 上不会运行 `.bat`、`.cmd`、`.ps1` 脚本（报 `HostIO`）。
+- 每个 stdout / stderr 最多捕获 16 MiB，`stdin` 最多 16 MiB，`argv` 最多 4096 个参数、合计 1 MiB；超出报 `HostRange`。
+- 没有后台进程、流式读写、取消或进程组管理；需要并行时只能启动多个程序各自运行。
+
+下面的程序调用工具链的 `jadeer check --json`，再用 `std.json` 读出诊断结果：
+
+```jadeer
+from std.process import run
+from std.json import parse, as_object, as_bool, as_array, as_string
+from std.fs import write_text, remove
+
+func main() -> void:
+    write_text("lint_demo.jde", "func main() -> void:\n    print(undefined_name)\n")
+    var r = run(["build\\Release\\jadeer.exe", "check", "lint_demo.jde", "--json"])
+    print("exit", r[0], "timed_out", r[1])
+    var report: Dictionary[String, any] = as_object(parse(r[2]))
+    print("ok", as_bool(report["ok"]))
+    var diags: Array[any] = as_array(report["diagnostics"])
+    print(len(diags), as_string(as_object(diags[0])["code"]))
+    remove("lint_demo.jde")
+```
+
+在仓库根目录运行（`build\Release\jadeer.exe` 相对当前目录）：
+
+```text
+exit 4 timed_out false
+ok false
+1 UndefinedName
+```
+
+## std.log
+
+`std.log` 输出带时间戳与级别的结构化日志。日志器用 `int` 句柄表示；程序启动时有一个默认日志器（句柄 `1`），写到 stderr，阈值是 `info`。
+
+```jadeer
+from std.log import default_logger, set_level, create, close, log, trace, debug, info, warn, error
+```
+
+| 调用 | 说明 |
+|---|---|
+| `trace` / `debug` / `info` / `warn` / `error`(module: String, message: String, fields = null) | 用默认日志器写一条记录 |
+| `log(logger: int, level: String, module: String, message: String, fields = null)` | 用指定日志器写一条记录；`level` 取 `"trace"`、`"debug"`、`"info"`、`"warn"`、`"error"` |
+| `default_logger()` | 返回默认日志器的句柄（`1`） |
+| `create(sink: String, path: String, level: String)` | 新建日志器并返回句柄：`sink` 是 `"stdout"`、`"stderr"` 或 `"file"`（写文件时 `path` 是日志文件，追加写入） |
+| `set_level(logger: int, level: String)` | 修改阈值；阈值可以是五个级别之一或 `"off"` |
+| `close(logger: int)` | 关闭日志器；重复关闭无害 |
+
+每条记录占一行：
+
+```text
+2026-12-26T00:52:24.547Z WARN db: 连接较慢
+2026-12-26T00:52:24.547Z INFO http: listening {"port":8080,"ok":true}
+```
+
+格式是「UTC 时间戳（24 字符）、级别（大写）、模块名、冒号、消息」，带 `fields` 时在末尾追加一段紧凑 JSON（规则同 `stringify`）。`module` 为空时显示为 `-`。
+
+- **阈值**：级别从低到高是 `trace`、`debug`、`info`、`warn`、`error`。只有不低于阈值的记录会输出；默认阈值是 `info`，所以 `trace` 与 `debug` 默认不显示。
+- `fields` 是 `Dictionary[String, any]?`；`null` 或空字典不输出后缀。字段里有无法序列化的值时报 `HostUnserializable`。
+- 未知的级别名、未知的 sink、已关闭或不存在的句柄都报 `HostBadArg`；同时存活的日志器最多 64 个，超出报 `HostRange`。
+- 写文件是追加模式，每条记录写完立即落盘。stdout / stderr 日志器复用程序的标准流。
+- 日志是同步写出的，没有后台线程、轮转或自定义格式。
+
+```jadeer
+from std.log import default_logger, set_level, info, warn, error, debug, create, close, log
+from std.fs import read_text, remove, temp_file
+
+func main() -> void:
+    debug("app", "默认阈值下不显示")
+    info("app", "服务启动")
+    var lg: int = default_logger()
+    set_level(lg, "debug")
+    debug("app", "现在显示了")
+    var path: String = temp_file("jadeer-log-")
+    var file_log: int = create("file", path, "info")
+    var fields: Dictionary[String, any] = {"port": 8080, "ok": true}
+    log(file_log, "info", "http", "listening", fields)
+    close(file_log)
+    var text: String = read_text(path)
+    print(text.replace(text.substr(0, 24), "<TS>"))
+    remove(path)
+```
+
+标准错误（前两行在 `set_level` 之前和之后各一条，时间戳随运行变化）：
+
+```text
+2026-12-26T00:52:24.547Z INFO app: 服务启动
+2026-12-26T00:52:24.547Z DEBUG app: 现在显示了
+```
+
+标准输出（把文件里的时间戳替换成 `<TS>` 之后）：
+
+```text
+<TS> INFO http: listening {"port":8080,"ok":true}
+```
+
+## std.random
+
+`std.random` 提供可复现的伪随机数。生成器是全局的：`seed` 之后，同样的调用顺序在所有平台上得到同样的数。
+
+```jadeer
+from std.random import seed, randomize, next_u64, next_int, next_range, next_float, next_bool, choice, shuffle
+```
+
+| 调用 | 返回 | 说明 |
+|---|---|---|
+| `seed(seed: int)` | `void` | 用给定的种子重新播种 |
+| `randomize()` | `int` | 用操作系统的随机源播种，并返回所用的种子（保存它即可复现） |
+| `next_u64()` | `int` | 0 到 2⁶⁴−1 之间的整数 |
+| `next_int(bound: int)` | `int` | `[0, bound)` 内的整数；`bound` 至少为 1 |
+| `next_range(lo: int, hi: int)` | `int` | `[lo, hi)` 内的整数；`hi` 必须大于 `lo` |
+| `next_float()` | `float` | `[0.0, 1.0)` 内的浮点数 |
+| `next_bool()` | `bool` | `true` 或 `false` 各占一半 |
+| `choice(xs: Array[any])` | `any` | 随机取一个元素（返回原元素的引用）；空数组报 `HostRange` |
+| `shuffle(xs: Array[any])` | `void` | 原地把数组打乱；长度为 0 或 1 时不消耗随机数 |
+
+```jadeer
+from std.random import seed, next_int, next_range, next_float, next_bool, choice, shuffle
+
+func main() -> void:
+    seed(42)
+    print(next_int(6), next_int(6), next_int(6))
+    print(next_range(1, 7), next_range(-5, 5))
+    print(next_float())
+    print(next_bool())
+    var deck: Array[any] = ["a", "b", "c", "d"]
+    print(choice(deck))
+    shuffle(deck)
+    print(deck)
+    seed(42)
+    print(next_int(6), next_int(6), next_int(6))
+```
+
+```text
+0 0 5
+6 1
+0.7697394604342425
+true
+d
+['a', 'b', 'd', 'c']
+0 0 5
+```
+
+- 第一次抽取之前没有 `seed` 或 `randomize` 时，生成器会自动用操作系统的随机源播种，每次运行结果不同。
+- `choice` 与 `shuffle` 只接受 `Array[any]`：`Array[int]`、`Array[String]` 不能直接传入。对具体类型的数组，可以用下标 `xs[next_int(len(xs))]` 取随机元素，或者先把元素复制进 `Array[any]`。
+- 参数越界（`next_int(0)`、`next_range(5, 5)` 等）报 `HostRange`，且不会改变生成器状态。
+- 这个生成器**不是密码学安全的**，不要用来生成密钥、令牌或其它需要不可预测性的值。
 
 ## 一个完整的例子
 

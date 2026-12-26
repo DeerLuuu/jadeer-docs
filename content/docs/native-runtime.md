@@ -3,7 +3,7 @@ title: 原生运行时
 description: runtime-native 的内部结构：垃圾回收、字节码虚拟机、内建函数、.jbc 文件格式，以及如何构建和测试。
 section: 工程与参考
 order: 3
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 `runtime-native/` 是 Jadeer 的执行引擎。它是一个用 C11 编写的库 `jadeer_rt`，没有第三方依赖，提供垃圾回收、容器、对象模型、字节码虚拟机与 `.jbc` 文件的加载和保存。
@@ -127,13 +127,13 @@ func main() -> void:
 
 ## 内建函数
 
-内建函数是运行时提供给程序的能力，例如读写文件、输出文字。`jadeer-vm` 启动时会把它们注册到运行时，程序通过名称来调用。源码把这张表写成 1-based 的行号 1–100；下面统一按 0-based 的槽位编号说明：共 **100 个 builtin**，槽位 0–99，最后四个是 signal 内建。
+内建函数是运行时提供给程序的能力，例如读写文件、输出文字。`jadeer-vm` 启动时会把它们注册到运行时，程序通过名称来调用。源码把这张表写成 1-based 的行号，共 **148 个 builtin**（id 1–148，对应 0-based 槽位 0–147）；下面的分组与表中顺序一致，最后的 signal（97–100）、JSON（101–112）、进程执行（113–114）、路径（115–123）、文件系统扩展（124–129）、日志（130–139）与随机数（140–148）依次排在表尾。
 
 | 分组 | builtin 名称 |
 |---|---|
-| 文件系统 | `fs.read_text`、`fs.write_text`、`fs.read_bytes`、`fs.write_bytes`、`fs.list_dir`、`fs.exists`、`fs.is_dir`、`fs.is_file`、`fs.mkdir`、`fs.remove`、`fs.rename` |
+| 文件系统 | `fs.read_text`、`fs.write_text`、`fs.read_bytes`、`fs.write_bytes`、`fs.list_dir`、`fs.exists`、`fs.is_dir`、`fs.is_file`、`fs.mkdir`、`fs.remove`、`fs.rename`、`fs.temp_dir`、`fs.temp_file`、`fs.temp_directory`、`fs.walk`、`fs.copy_file`、`fs.copy_tree` |
 | 标准流 | `stdout.write`、`stdout.flush`、`stderr.write`、`stderr.flush` |
-| 进程与参数 | `proc.args`、`proc.env`、`proc.env_has`、`proc.env_or` |
+| 进程与参数 | `proc.args`、`proc.env`、`proc.env_has`、`proc.env_or`、`proc.run`、`proc.run_bytes` |
 | 时间 | `time.monotonic_ms`、`time.unix_ms` |
 | 镜像保存 | `bc.save_file` |
 | 字符串 | `str.len`、`str.at`、`str.starts_with`、`str.ends_with`、`str.from_int`、`str.from_bool`、`str.utf8_bytes`、`str.split`、`str.trim`、`str.trim_start`、`str.trim_end`、`str.trim_chars`、`str.trim_start_chars`、`str.trim_end_chars`、`str.strip_edges`、`str.contains`、`str.find`、`str.rfind`、`str.replace`、`str.to_upper`、`str.to_lower`、`str.substr`、`str.left`、`str.right`、`str.repeat`、`str.join` |
@@ -147,10 +147,14 @@ func main() -> void:
 | 字典方法 | `dict.size`、`dict.is_empty`、`dict.has`、`dict.erase`、`dict.clear`、`dict.merge`、`dict.duplicate` |
 | 标准 I/O | `io.write_line`、`io.write_err_line`、`io.write_bytes`、`io.write_err_bytes`、`io.read_line`、`io.read_all`、`io.read_all_bytes` |
 | signal | `signal.connect`、`signal.disconnect`、`signal.is_connected`、`signal.snapshot` |
+| JSON | `json.parse`、`json.is_valid`、`json.stringify`、`json.stringify_pretty`、`json.kind`、`json.is_null`、`json.as_bool`、`json.as_int`、`json.as_float`、`json.as_string`、`json.as_array`、`json.as_object` |
+| 路径 | `path.join`、`path.normalize`、`path.basename`、`path.dirname`、`path.extname`、`path.stem`、`path.is_absolute`、`path.relative`、`path.separator` |
+| 日志 | `log.default_logger`、`log.create`、`log.set_level`、`log.log`、`log.trace`、`log.debug`、`log.info`、`log.warn`、`log.error`、`log.close` |
+| 随机 | `random.seed`、`random.randomize`、`random.next_u64`、`random.next_int`、`random.next_range`、`random.next_float`、`random.next_bool`、`random.choice`、`random.shuffle` |
 
-另有 **9 个 Host 异常类**：`HostError` 及其 7 个子类（`HostNotFound`、`HostIO`、`HostBadArg`、`HostRange`、`HostInvalidUtf8`、`HostBadState`、`HostUnserializable`），以及 `AssertionError`。builtin 与 Host 类合计 **109 个注册槽位**。
+另有 **9 个 Host 异常类**：`HostError` 及其 7 个子类（`HostNotFound`、`HostIO`、`HostBadArg`、`HostRange`、`HostInvalidUtf8`、`HostBadState`、`HostUnserializable`），以及 `AssertionError`。builtin 与 Host 类合计 **157 个注册槽位**（148 builtins + 9 Host classes）。
 
-这些名字不都是面向用户的普通函数：有的通过[标准库](/docs/stdlib/)导出，有的由编译器按方法调用语法分发（例如 `arr.*`、`str.*`）；`exception.*`、`print.render` 与 `signal.*` 主要由编译器或运行时内部调用。`signal.*` 没有对应的用户函数语法，它们由编译器对 `emit` / `connect` / `disconnect` / `is_connected` 的展开代码调用。
+这些名字不都是面向用户的普通函数：有的通过[标准库](/docs/stdlib/)导出，有的由编译器按方法调用语法分发（例如 `arr.*`、`str.*`）；`exception.*`、`print.render` 与 `signal.*` 主要由编译器或运行时内部调用。`signal.*` 没有对应的用户函数语法，它们由编译器对 `emit` / `connect` / `disconnect` / `is_connected` 的展开代码调用。`json.*`/`proc.run*`/`path.*`/`fs.temp_*`/`fs.walk`/`fs.copy_*`/`log.*`/`random.*` 通过 `std.json`/`std.process`/`std.path`/`std.fs`/`std.log`/`std.random` 的合成签名导出。
 
 用 `--no-builtins` 启动 `jadeer-vm` 可以不注册任何宿主内建与 Host 异常类。镜像如果引用了这些名字，加载会失败，退出码 3，stderr 以 `jadeer-vm: cannot load module '…': missing builtin` 开头；不引用宿主的镜像仍可运行。
 
@@ -231,20 +235,34 @@ func main() -> void:
 
 - **连接表**：每个 `JObject` 有一个可空的 `signals` 字段，第一次成功 `connect` 时才创建表。表项是 `(signal_name: JString, handler: JValue)`，按连接顺序保存。信号身份由“对象身份 + 信号名内容”决定；trait 复制、接口要求、继承与泛型替换不需要运行期 signal ID。
 - **handler**：只接受语言层 Callable，即 `JV_BYTECODE_FN`、`OBJ_METHOD` 或 `OBJ_CLOSURE`。静态签名不符在编译期报 `SignalHandlerMismatch`；不透明的 `Callable` handler 在运行期只检查实参个数，数量不符会抛出可捕获的 `TypeError`。
-- **内建**：`signal.connect`、`signal.disconnect`、`signal.is_connected`、`signal.snapshot` 占 builtin 表的最后四个槽。`disconnect` 移除最先匹配的条目，没有匹配时是 no-op；`is_connected` 在任一匹配条目存在时返回 `true`；`emit` 通过 `signal.snapshot` 取得连接顺序的副本，因此发射期间发生的连接/断开不会改变本轮已经取得的快照。
+- **内建**：`signal.connect`、`signal.disconnect`、`signal.is_connected`、`signal.snapshot` 占 builtin id 97–100。`disconnect` 移除最先匹配的条目，没有匹配时是 no-op；`is_connected` 在任一匹配条目存在时返回 `true`；`emit` 通过 `signal.snapshot` 取得连接顺序的副本，因此发射期间发生的连接/断开不会改变本轮已经取得的快照。
 - **GC**：从 `OBJ_OBJECT` 的标记分支可以精确追踪连接表中的信号名与 handler，handler 又追踪绑定接收者或闭包捕获。连接表不是全局根：对象不可达时，表、handler 与相关的环会一起被回收。
 - **错误**：没有新增异常类。传入不合法的对象/名字/handler 时，宿主内建返回既有的 `JR_ERR_BAD_TAG` 或 `JR_ERR_BAD_ARG`；正常语言程序不会走到这些防御分支。
 
 语言规则与完整 v1 边界见 [signal 信号](/docs/signal/)。
 
+### JSON、进程、路径、日志与随机数的宿主表示
+
+这些能力只增加了宿主内建表的新行（id 101–148），没有新的指令、值标签、对象种类、`.jbc` 记录或异常类。头文件中对应的常量是 `J_HOST_BUILTIN_COUNT` 148、`J_HOST_CLASS_COUNT` 9、`J_HOST_REGISTRY_SLOTS` 157、`J_HOST_ABI_VERSION` 1，以及能力位 `J_HOST_CAP_JSON`、`J_HOST_CAP_PATH`、`J_HOST_CAP_RANDOM`、`J_HOST_CAP_LOG`。
+
+- **JSON**：`json.parse` 把对象建成 `Dictionary[String, any]`、数组建成 `Array[any]`、整数建成 `int`（超出 64 位范围时是大整数）、带小数或指数的数建成 `float`。`json.as_array` / `json.as_object` 返回同一个容器；`json.stringify` 只接受可表示为 JSON 的值。上限由 `J_JSON_MAX_INPUT_BYTES`（16 MiB）、`J_JSON_MAX_OUTPUT_BYTES`（64 MiB）与 `J_JSON_MAX_DEPTH`（128）给出。
+- **进程**：`proc.run` / `proc.run_bytes` 同步等待子进程，返回 `Tuple[int, bool, String, String]` 或 `Tuple[int, bool, Array[int], Array[int]]`。Windows 用 `CreateProcessW`（只继承三个管道端、不弹出控制台窗口）；POSIX 用 `pipe` / `fork` / `execve` 与 `waitpid`。参数与限制见 `J_PROC_MAX_*` 与 `J_PROC_TIMEOUT_MAX_MS`。
+- **路径**：九个 `path.*` 行只做字符串处理，不访问文件系统；Windows 上按盘符、UNC 与根相对路径的规则识别，POSIX 只认 `/`。
+- **文件系统扩展**：`temp_*` 以独占方式创建新条目，随机后缀来自操作系统的随机源；`walk` 用显式栈遍历并在每个目录内按名字排序；`copy_file` 先写暂存文件再原子替换；`copy_tree` 跳过链接与特殊文件。上限由 `J_FS_WALK_MAX_DEPTH`（256）与 `J_FS_WALK_MAX_ENTRIES`（200000）给出。
+- **日志**：运行时状态里有一张日志器句柄表，默认日志器是 1，新句柄单调递增且不复用，同时存活的上限是 `J_LOG_MAX_LOGGERS`（64）。stdout / stderr 日志器复用程序的标准流；文件日志器在运行时状态释放时关闭。
+- **随机数**：运行时状态里保存 32 字节的 xoshiro256** 状态，由 SplitMix64 播种；`next_u64` 返回无符号的 64 位整数（超过有符号 64 位范围时是大整数），参数错误不会改变状态。
+
+这些内建的失败与其它宿主内建一样，以 `Host*` 异常报告（未捕获时退出码 1，`except` 接不到）。语言层面的用法见[标准库](/docs/stdlib/)。
+
 ## 当前边界
+
 
 | 领域 | 现状 |
 |---|---|
 | 并发 | 单线程；语言没有抢占、线程或真正的并行；运行时内部的协作式任务未对语言开放 |
 | 网络 | 没有 socket、HTTP 或其他网络功能 |
 | 任务 | 运行时库已有协作式任务调度；语言没有 `async` / `await` / `Task` / `spawn`，`jadeer-vm` 不驱动任务 |
-| 系统接口 | 有标准输入读取（`std.io.read_line` / `read_all` / `read_all_bytes`）、文件与目录操作（含 `mkdir` / `remove` / `rename`）、环境变量读取（`std.env.get` / `has` / `get_or`）；没有 FFI、环境变量写入、进程启动或网络 |
+| 系统接口 | 有标准输入读取（`std.io.read_line` / `read_all` / `read_all_bytes`）、文件与目录操作（读、写、枚举、创建、删除、重命名、临时文件、遍历、复制）、环境变量读取（`std.env.get` / `has` / `get_or`）、同步子进程（`std.process.run` / `run_bytes`：参数数组、无 shell、超时由结果里的 `timed_out` 表示）、JSON（`std.json`：`any` 树加类型化访问器）、纯词法路径（`std.path`）、同步日志（`std.log`）与可复现的伪随机数（`std.random`，不是密码学安全的随机源）；没有 FFI、环境变量写入、socket/HTTP、终端仿真或后台进程 |
 | 镜像 | 每次启动只加载一个镜像；项目模式的多个源模块会被编译进同一个镜像；没有惰性加载、压缩或加密 |
 | 平台 | 当前主要在 Windows x64 上验证；源码包含 POSIX 分支，但其它平台不是主要验证目标 |
 

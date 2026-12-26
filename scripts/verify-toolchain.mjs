@@ -161,12 +161,33 @@ try {
     { fixture: "dict_methods_t7_pos_merge.jde" },
     { fixture: "std_t6_fs_pos.jde" },
     { fixture: "std_t6_io_pos_lines.jde" },
-    { fixture: "std_t6_env_pos.jde" }
+    { fixture: "std_t6_env_pos.jde" },
+    // JSON、路径、文件系统扩展、日志与随机数（输出确定的自检型 fixture）
+    { fixture: "runtime_foundations/json/json_pos_any_infer.jde", expect: "array\n3\n1\nobject\nx\ntrue\nfalse\n3\n[3,1,2]\n[1,2,3,4]\n{\"k\":\"y\"}\n[\n 1,\n 2,\n 3,\n 4\n]\ndone" },
+    { fixture: "runtime_foundations/json/json_pos_construct.jde", expect: "{\"name\":\"Ada\",\"age\":36,\"active\":true,\"nickname\":null,\"pi\":2.5,\"tags\":[\"x\",\"y\",2.5,true,null],\"nested\":{\"deep\":[1,[2,3]]}}\nobject\narray\n{\"name\":\"Ada\",\"age\":36,\"active\":true,\"nickname\":null,\"pi\":2.5,\"tags\":[\"x\",\"y\",2.5,true,null,\"z\"],\"nested\":{\"deep\":[1,[2,3]]}}\n{}\n[]\n42\n\"a\\\"b\"\ntrue\ndone" },
+    { fixture: "runtime_foundations/json/json_pos_is_valid.jde", expect: "true\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\n[1,{\"k\":null}]\n0\n1.0\nstring\n2\ndone" },
+    { fixture: "runtime_foundations/json/json_pos_numbers.jde", expect: "int\n12345678901234567890123456789012345678901234567890\n10000000000000000000\n9007199254740993\n-9007199254740993\nint\n0\nfloat\n1.0\nfloat\n100.0\n1.0\n-0.0025\n-0.0\n5e-324\n1e308\n0.1\nint\n100\ntrue\ndone" },
+    { fixture: "runtime_foundations/json/json_pos_parse_access.jde", expect: "object\nAda\n36\ntrue\n2\nx\ny\nnull\ntrue\ntrue\nno nickname\n0\n3\nz\n{\"name\":\"Ada\",\"tags\":[\"x\",\"y\",\"z\"],\"meta\":{\"age\":36,\"active\":true,\"none\":null,\"ratio\":2.5}}\ndone" },
+    { fixture: "runtime_foundations/json/json_pos_pretty.jde", expect: "{\n  \"a\": [\n    1,\n    {}\n  ],\n  \"b\": []\n}\n{\n    \"a\": [\n        1,\n        {}\n    ],\n    \"b\": []\n}\n42\n[]\n{\n  \"x\": {\n    \"y\": [\n      {\n        \"z\": 1\n      }\n    ]\n  }\n}\n{\n  \"k\": \"a\\nb\"\n}\ndone" },
+    { fixture: "runtime_foundations/json/json_pos_strings_keys.jde", expect: "string\n11\n\"a\\b\\f\\n\\r\\t/\\\"\\\\\\u0001\\u001f\"\n1\n\"😀\"\n1\n1\n2\n\"中文\"\n3\n\"a\\u0000b\"\n{\"a\":3,\"b\":2}\n3\n{\"b\":3,\"a\":2}\n{\"z\":1,\"A\":2,\"a\":3,\"m\":4}\n4\nz\nm\ntrue\n{\"b\":{\"c\":[1.25,-0.002]},\"a\":\"x\"}\ndone" },
+    { fixture: "runtime_foundations/path_fs/path_pos_basic.jde", expect: "path_pos_basic: ok" },
+    { fixture: "runtime_foundations/path_fs/path_pos_join_relative.jde", expect: "path_pos_join_relative: ok" },
+    { fixture: "runtime_foundations/path_fs/fs_pos_defaults.jde", expect: "fs_pos_defaults: ok" },
+    { fixture: "runtime_foundations/path_fs/fs_pos_temp.jde", expect: "fs_pos_temp: ok" },
+    { fixture: "runtime_foundations/path_fs/fs_pos_walk_copy.jde", expect: "fs_pos_walk_copy: ok" },
+    { fixture: "runtime_foundations/log/log_pos_defaults.jde", expect: "log_pos_defaults: ok" },
+    { fixture: "runtime_foundations/log/log_pos_fields.jde", expect: "log_pos_fields: ok" },
+    { fixture: "runtime_foundations/log/log_pos_file.jde", expect: "log_pos_file: ok" },
+    { fixture: "runtime_foundations/log/log_pos_lifecycle.jde", expect: "log_pos_lifecycle: ok" },
+    { fixture: "runtime_foundations/random/random_pos_bounds.jde", expect: "random_pos_bounds: ok" },
+    { fixture: "runtime_foundations/random/random_pos_choice_shuffle.jde", expect: "random_pos_choice_shuffle: ok" },
+    { fixture: "runtime_foundations/random/random_pos_vectors.jde", expect: "random_pos_vectors: ok" }
   ];
 
   for (const testCase of cases) {
     const fixturePath = path.join(FIXTURES, testCase.fixture);
-    const imagePath = path.join(temp, testCase.fixture.replace(/\.jde$/, ".jbc"));
+    // fixture 可以带子目录（例如 runtime_foundations/json/…）；镜像名只用文件名。
+    const imagePath = path.join(temp, path.basename(testCase.fixture).replace(/\.jde$/, ".jbc"));
     const expected = testCase.expect === undefined ? null : testCase.expect;
 
     // 用仓库自带的 stage1.jbc（由 jadeer-vm 执行）来编译。

@@ -4,7 +4,7 @@ navTitle: 文档总览
 description: 从哪里开始阅读 Jadeer 文档，以及六篇项目驱动教程的入口。
 section: 入门
 order: 0
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 这里是 Jadeer 的官方文档。Jadeer 是一门静态类型编程语言：源码编译为字节码，再由原生虚拟机执行。
@@ -33,19 +33,6 @@ updated: 2026-12-25
 | 理解编译器 | [编译器内部](/docs/runtime/) |
 | 查命令行选项 | [工具与诊断](/docs/cli-diagnostics/) |
 | 在 VS Code 中使用补全、跳转与诊断 | [VS Code 工具包与最小 LSP](/docs/vscode-lsp/) |
-
-## 教程系列：从入门到完整项目
-
-六篇教程围绕同一个逐步长大的命令行文本分析工具展开：从 `wordcount` 到多文件的 `wordlab`。建议按顺序阅读；每篇开头列出前置条件和完成后的效果。
-
-1. [教程 1：词频统计](/docs/tutorial-wordcount/)——从 `jadeer new` 和第一个程序开始，读文件、切词，用 `Array` 与 `Dictionary` 统计词频并支持阈值筛选。
-2. [教程 2：类型、容器与可空安全](/docs/tutorial-collections-and-null-safety/)——系统练习标量、运算符、控制流与 `String`/`Array`/`Dictionary`/`Set`/`Tuple`/`Range`，并掌握可空类型和流敏感收窄，做出排序报告。
-3. [教程 3：函数、调用语法与闭包](/docs/tutorial-functions-and-calls/)——学默认参数、关键字实参、`*args`/`**kwargs`、`out` 与实参展开，以及 `Callable`、lambda 与闭包。
-4. [教程 4：类、抽象与异常处理](/docs/tutorial-objects-and-errors/)——学类、继承、枚举、泛型、抽象类、trait/接口、异常处理与 `with`，把报告器对象化。
-5. [教程 5：模式匹配与 signal 信号](/docs/tutorial-match-and-signals/)——学 `match`/`case` 的模式、守卫与穷尽性，以及 `signal` 的声明、连接与同步发射，完成事件驱动的分析器。
-6. [教程 6：多文件项目、标准库与工具链](/docs/tutorial-project-and-tooling/)——学多文件项目与导入、完整工具链、诊断 JSON、退出码与标准库，完成多文件的 `wordlab`。
-
-每篇教程都有可运行的完整程序、运行命令和实际输出。先按[快速开始](/docs/getting-started/)准备好工具链，再从教程 1 开始。
 
 ## 教程系列：从入门到完整项目
 
@@ -103,7 +90,7 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [调用语法](/docs/call-syntax/)——默认参数、关键字实参、varargs、`out` 与实参展开
 - [模式匹配 match / case](/docs/match-case/)——`match`/`case` 语句、模式、守卫、穷尽性与绑定
 - [上下文管理 with](/docs/with/)——`_enter` / `_exit` 协议、多管理器、异常抑制与替换、控制流清理
-- [标准库](/docs/stdlib/)——文件、环境、I/O、时间、文本、数字与字节工具
+- [标准库](/docs/stdlib/)——文件与目录、环境、I/O、时间、文本、数字、字节、JSON、路径、子进程、日志与随机数
 - [函数值、lambda 与闭包](/docs/closures/)——`Callable`、方法引用、动态调用、lambda 与捕获
 - [signal 信号（同步 v1）](/docs/signal/)——`signal` 声明、`emit`/`connect`/`disconnect`/`is_connected`、同步发射与组合
 
@@ -116,7 +103,8 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [原生运行时](/docs/native-runtime/)——垃圾回收、虚拟机与字节码格式
 - [自举编译器](/docs/selfhost-compiler/)——编译器如何编译它自己
 - [项目命令 new / init](/docs/project-commands/)——项目创建规则、三个文件的最小运行集合、Unicode 资源与退出码
-- [路线图与限制](/docs/roadmap/)——完整的能力清单与开发计划
++- [路线图与限制](/docs/roadmap/)——完整的能力清单、标准库各模块的边界与开发计划
++- [VS Code 工具包与最小 LSP](/docs/vscode-lsp/)——安装、补全、悬停、跳转、诊断与相关设置
 
 ## 文档约定
 

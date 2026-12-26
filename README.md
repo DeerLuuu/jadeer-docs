@@ -42,10 +42,11 @@ content/docs/
     ├── native-runtime.md                          原生运行时
     ├── selfhost-compiler.md                       自举编译器
     ├── project-commands.md                        项目命令 new / init
-    └── roadmap.md                                 路线图与限制
+    ├── roadmap.md                                 路线图与限制
+    └── vscode-lsp.md                              VS Code 工具包与最小 LSP
 ```
 
-共 28 篇：入门 9 篇（总览、快速开始、项目结构与六篇教程）、语言指南 13 篇、工程与参考 6 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
+共 29 篇：入门 9 篇（总览、快速开始、项目结构与六篇教程）、语言指南 13 篇、工程与参考 7 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
 
 每篇文档顶部的 front matter 决定它属于哪个分组、如何排序：
 
@@ -148,7 +149,7 @@ npm run verify:toolchain
 ```
 
 - `verify` 用 `stage1.jbc` 经 `jadeer-vm` 编译每个已登记示例，经 `jadeer-jbc validate` 校验镜像，再在隔离的临时目录中运行并比对 stdout。当前脚本对 stdout 做 CRLF→LF、去行尾空白与整段 trim 后比较；stderr 与退出码需要由专门的断言（或扩展后的脚本）检查。
-- `verify:toolchain` 检查 `build/selfhost/stage1.jbc`、`stage2.jbc`、`stage3.jbc` 三份镜像逐字节一致，并运行脚本中登记的 fixture 代表用例（编译、validate、info、运行）与 `containers_project` 项目用例。它**不是**遍历 `compiler/fixtures/` 中的全部文件；新增 fixture 用例需要在脚本中登记。
++- `verify:toolchain` 检查 `build/selfhost/stage1.jbc`、`stage2.jbc`、`stage3.jbc` 三份镜像逐字节一致，并运行脚本中登记的 fixture 代表用例（编译、validate、info、运行）与 `containers_project` 项目用例。登记的范围覆盖语言的各个特性与标准库的每个模块（含 `compiler/fixtures/runtime_foundations/` 下 JSON、路径、文件系统扩展、日志与随机数的自检用例）。它**不是**遍历 `compiler/fixtures/` 的全部文件；fixture 清单以 `scripts/verify-toolchain.mjs` 里的 `cases` 表为准，每条带 `expect` 的用例都会逐字比对 stdout。
 - `examples/` 中新增目录或教程示例时，要同步更新 `scripts/verify-examples.mjs` 的用例表（以及必要的验证脚本或 npm script），再更新本 README。未登记的顶层示例目录会让 `verify` 报错。
 
 ### 部署

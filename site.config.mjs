@@ -14,7 +14,7 @@ export const site = {
     "Jadeer 官方中文文档：快速开始、语言指南、标准库、编译器与运行时参考。",
   version: "1.0.0",
   statusLabel: "文档",
-  updated: "2026-12-25"
+  updated: "2026-12-26"
 };
 
 export const primaryNav = [
