@@ -2360,6 +2360,32 @@ kbd {
   margin: 0 0 17px;
 }
 
+.article-body figure {
+  max-width: 100%;
+  margin: 24px 0;
+}
+
+.article-body img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin: 24px auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
+}
+
+.article-body figure img {
+  margin: 0 auto;
+}
+
+.article-body p > img:only-child {
+  margin-top: 24px;
+  margin-bottom: 24px;
+}
+
 .article-body strong {
   color: var(--text);
   font-weight: 650;
@@ -3952,6 +3978,16 @@ h2:hover > .heading-anchor,
 
   .article-body p {
     margin-bottom: 15px;
+  }
+
+  .article-body img,
+  .article-body figure {
+    margin-top: 18px;
+    margin-bottom: 18px;
+  }
+
+  .article-body img {
+    border-radius: 10px;
   }
 
   .article-body ul,
