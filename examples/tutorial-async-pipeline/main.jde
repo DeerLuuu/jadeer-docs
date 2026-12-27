@@ -1,0 +1,24 @@
+from std.async import spawn, sleep, yield_now
+
+func producer(words: Array[String]) -> void:
+    for word in ["the", "quick", "brown"]:
+        words.append(word)
+        print("produced", word)
+        await yield_now()
+
+func consumer(words: Array[String], done: Array[int]) -> void:
+    var i: int = 0
+    while i < 3:
+        if len(words) > i:
+            print("consumed", words[i])
+            done[0] += 1
+        await yield_now()
+        i += 1
+
+func main() -> void:
+    var words: Array[String] = []
+    var done: Array[int] = [0]
+    spawn[void](producer(words))
+    spawn[void](consumer(words, done))
+    await sleep(5)
+    print("done", done[0], words)

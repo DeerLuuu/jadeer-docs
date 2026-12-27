@@ -1,0 +1,18 @@
+from std.async import sleep
+
+func fetch(attempt: int) -> String:
+    await sleep(3)
+    if attempt < 3:
+        raise ValueError.new("attempt " + String(attempt) + " failed")
+    return "payload"
+
+func fetch_with_retry(attempt: int) -> String:
+    try:
+        return await fetch(attempt)
+    except ValueError as e:
+        print("retry:", e.message)
+        await sleep(10 * attempt)
+        return await fetch_with_retry(attempt + 1)
+
+func main() -> void:
+    print(await fetch_with_retry(1))

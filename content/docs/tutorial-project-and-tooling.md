@@ -4,10 +4,10 @@ description: 把 WordLab 拆成多文件项目，系统使用标准库函数族�
 section: 入门
 order: 8
 navKey: docs
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
-这是「从词频统计到 WordLab」六篇教程的最后一篇。前五篇的程序都在一个 `main.jde` 里；这一篇把它变成可持续的多文件项目 `wordlab6`：入口、文本处理、统计、报告和事件各在一个模块里；同时把标准库的每个函数族与工具链的常用命令系统过一遍。完成后，你会用 `jadeer new` / `init` 起项目，用 `from ... import ...` 组织模块，用 `jadeer check` / `build` / `run` 完成日常流程，并能读人类可读诊断、结构化诊断 JSON 与各类退出码。
+这是「从词频统计到 WordLab」六篇主线教程的最后一篇（之后还有一篇异步进阶的[教程 7](/docs/tutorial-async/)）。前五篇的程序都在一个 `main.jde` 里；这一篇把它变成可持续的多文件项目 `wordlab6`：入口、文本处理、统计、报告和事件各在一个模块里；同时把标准库的每个函数族与工具链的常用命令系统过一遍。完成后，你会用 `jadeer new` / `init` 起项目，用 `from ... import ...` 组织模块，用 `jadeer check` / `build` / `run` 完成日常流程，并能读人类可读诊断、结构化诊断 JSON 与各类退出码。
 
 本篇把单文件标准库练习放在上一篇的 `wordlab` 目录里，把新建的演示项目叫 `hello6`，把最终的多文件项目叫 `wordlab6`。`wordlab6` 的项目根只放项目自己的源码和数据——带 `--sema-root` 的统一命令会把根下所有 `.jde` 纳入项目，草稿和反例要放到根外。
 
@@ -353,7 +353,7 @@ JBC: wrote main.jbc bytes 187 functions 1 classes 0
 ```text
 image: main.jbc
 size: 187 bytes
-format: JADEERBC v2
+format: JADEERBC v3
 flags: checksum
 checksum: present
 pool: 6 records
@@ -398,7 +398,7 @@ globals: 0
 
 - `jadeer-jbc` 的 `--max-depth`、`--max-items`、`--max-string` 只对 `dump` 生效（帮助文本里标了 dump only），并且有范围：`--max-depth` 0–1024、`--max-items` 0–1048576、`--max-string <n|unlimited>`。`validate` 与 `info` 不接受这些选项（用法错误）。
 - `validate` 做完整加载校验：被截断或改动内容的镜像会以退出码 4 返回 `jadeer-jbc: invalid bytecode image 'main.jbc'`；文件缺失会是退出码 3（`cannot read ...: file not found`）；连版本头都不对的文本文件会是退出码 3（`unsupported .jbc version ...`）。`jadeer-jbc` 的退出码是 0/1/2/3/4/5，其中 1 是保留未使用，2 用法错误，3 文件或加载错误，4 无效字节码镜像，5 工具内部错误。
-- `jadeer-jbc --help` / `--version`（当前版本输出 `jadeer-jbc 0.2.0`）可用；`jadeer-vm --version` 输出 `jadeer-vm 0.2.0`。
+- `jadeer-jbc --help` / `--version`（当前版本输出 `jadeer-jbc 0.3.0`）可用；`jadeer-vm --version` 输出 `jadeer-vm 0.3.0`。
 
 **`jadeer-vm` 的选项。** 直接运行镜像：
 
@@ -1521,7 +1521,7 @@ jadeer build .\hello.jde -o .\hello.jbc   # 退出码 4，stderr 是诊断，hel
 
 `jadeer-jbc` 的 3/4 与 `jadeer` 的 3/4 含义也不同；`jadeer-vm` 的 4 是入口解析失败。判断时要同时看**工具名**与**阶段**。
 
-**8. 平台与工具边界。** 本篇命令与实测以 Windows x64 为准；其他平台不在这套教程的验证范围内。当前语言与运行时没有 `async` / `await` / `Task`、网络或 FFI 相关 API；工具链也没有包管理/依赖解析、`jadeer test` 或语言服务器（LSP）。`jadeer` 只有 `new` / `init` / `build` / `run` / `check`，不要按其他语言的工具链去猜子命令。哪些能力属于当前版本、哪些还是未来方向，以[路线图与限制](/docs/roadmap/)为准；不要在本篇教程的范围内承诺未列出的功能。
+**8. 平台与工具边界。** 本篇命令与实测以 Windows x64 为准；其他平台不在这套教程的验证范围内。当前语言有协作式的 `async` / `await`（见[教程 7](/docs/tutorial-async/)），但没有网络或 FFI 相关 API；工具链也没有包管理/依赖解析或 `jadeer test`（编辑器支持由独立的 VS Code 扩展提供，见[VS Code 工具包与最小 LSP](/docs/vscode-lsp/)）。`jadeer` 只有 `new` / `init` / `build` / `run` / `check`，不要按其他语言的工具链去猜子命令。哪些能力属于当前版本、哪些还是未来方向，以[路线图与限制](/docs/roadmap/)为准；不要在本篇教程的范围内承诺未列出的功能。
 
 **检查点**：对 `bad-imports/cycle` 运行 `jadeer check .\app\main.jde --sema-root .`，应得到退出码 4、`ImportCycle`（没有行列）；对 `bad-imports/unresolved-name` 应得到退出码 4、`UnresolvedImportName`（有行列）；对 `bad-imports/missing-module` 应得到退出码 3、`jadeer: error: compiler failed (jadeer-vm exit 1)`；对正确的 `wordlab6` 把 `--sema-root` 改成 `.\lib` 应得到退出码 4、`EntryOutsideSemaRoot`。把这三类错误放在同一个“common errors”目录里同时测试，仍然能分别得到正确的工具行为；但不要把它们放进 `wordlab6` 根里。
 
@@ -1552,4 +1552,4 @@ jadeer build .\hello.jde -o .\hello.jbc   # 退出码 4，stderr 是诊断，hel
 
 ## 下一步
 
-到这里六篇教程就结束了：你从词频统计一路做到了多文件、带事件和诊断的 `wordlab6`。接下来可以回到[文档总览](/docs/)挑选参考页，从[语言概览](/docs/language-overview/)和[路线图](/docs/roadmap/)查看整体设计与当前边界；想更深入了解工具链，读[工具与诊断](/docs/cli-diagnostics/)与[自举编译器](/docs/selfhost-compiler/)；想了解运行时，读[原生运行时](/docs/native-runtime/)。教程中遇到的不确定行为，最可靠的求证方式仍是写一个最小 `.jde` 文件，用 `jadeer check --json` 和实际运行验证。
+到这里六篇主线教程就结束了：你从词频统计一路做到了多文件、带事件和诊断的 `wordlab6`。想继续给 WordLab 加上并发执行的作业，进入[教程 7：异步任务与事件循环](/docs/tutorial-async/)；也可以回到[文档总览](/docs/)挑选参考页，从[语言概览](/docs/language-overview/)和[路线图](/docs/roadmap/)查看整体设计与当前边界；想更深入了解工具链，读[工具与诊断](/docs/cli-diagnostics/)与[自举编译器](/docs/selfhost-compiler/)；想了解运行时，读[原生运行时](/docs/native-runtime/)。教程中遇到的不确定行为，最可靠的求证方式仍是写一个最小 `.jde` 文件，用 `jadeer check --json` 和实际运行验证。

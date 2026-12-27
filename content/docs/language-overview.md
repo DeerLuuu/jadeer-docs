@@ -3,7 +3,7 @@ title: 语言概览
 description: Jadeer 是一门什么样的语言：类型、容器、类与抽象、模式匹配、with、signal、函数值、调用语法与异常，以及源码如何变成可运行的程序。
 section: 语言指南
 order: 1
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 Jadeer 是一门面向本地软件的静态类型编程语言。它的源码编译为字节码，再由原生虚拟机执行。
@@ -206,9 +206,38 @@ exit
 - **同步发射**：先求值接收者与实参，再取连接快照，按连接顺序调用。本次 `emit` 中新增的连接不会加入当前调用，断开也不影响已取的快照；重复连接允许；`disconnect` 移除最先匹配的处理器；处理器抛出的异常会中止剩余调用并向外传播；递归 `emit` 是合法的。`is_connected` 读取当前连接表。
 - **处理器**：顶层/导入函数、静态方法、绑定实例方法、lambda/闭包或不透明 `Callable`。静态可解析的签名不符报 `SignalHandlerMismatch`；不透明 `Callable` 处理器在运行期只检查参数个数，不符抛可捕获的 `TypeError`。
 - **组合**：signal 可以随继承共享，可随 trait 的 `uses` 复制、作为 interface 的要求，也可出现在泛型类/接口中按类型实参替换；跨模块的类同样可以使用。每个对象各自维护连接表。
-- **仅同步**：没有 `await sig`、协程 handler、`Task` 或事件循环，也没有跨线程投递；`Signal[T]`、反射、序列化、一次性连接与优先级等不在当前范围内。
+- **仅同步**：signal 不接入事件循环——不能 `await sig`，处理器也不能是协程，也没有跨线程投递；`Signal[T]`、反射、序列化、一次性连接与优先级等不在当前范围内。
 
 完整语义、诊断与示例见[signal 信号](/docs/signal/)；实践见[教程 5：模式匹配与 signal 信号](/docs/tutorial-match-and-signals/)。
+
+### 异步：Task、await 与事件循环
+
+函数体里出现 `await` 就成为协程，调用它得到 `Task[T]`，`await` 等待并取出结果。任务是惰性的（调用不执行函数体），`spawn[T]` 把任务放到后台，`sleep` 与 `yield_now` 让出执行权；整个程序是单线程协作式的，`sleep` 只推进虚拟时钟。
+
+```jadeer title="async_demo.jde"
+from std.async import spawn, sleep, yield_now
+
+func worker(name: String, ms: int) -> void:
+    print(name, "start")
+    await sleep(ms)
+    print(name, "end")
+
+func main() -> void:
+    spawn[void](worker("A", 30))
+    spawn[void](worker("B", 10))
+    await yield_now()
+    print("main")
+```
+
+```text
+A start
+B start
+main
+B end
+A end
+```
+
+完整规则（`await` 的限制、异常传播、退出码与诊断）见[异步：Task、await 与事件循环](/docs/async/)；实践见[教程 7：异步任务与事件循环](/docs/tutorial-async/)。
 
 ### 调用语法
 

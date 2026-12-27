@@ -3,7 +3,7 @@ title: 编译器内部
 description: 跟随一个真实程序走完编译的每个阶段，看源码如何一步步变成字节码。
 section: 工程与参考
 order: 2
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 本页用一个具体的程序，展示 Jadeer 编译器在六个阶段中分别做了什么。读完之后，你会知道如何查看每个阶段的输出，并在程序表现不符合预期时找到问题所在。
@@ -194,7 +194,7 @@ Class[0](name="Point", base="", base_index=-1, own_field_base=0, total_fields=2,
 ```
 
 ```text
-JBC: wrote .\point.jbc bytes 668 functions 3 classes 1
+JBC: wrote .\point.jbc bytes 660 functions 3 classes 1
 ```
 
 实际运行时，这一行前面还会打印文件、字符数、记号数、注释数与 `SEMA: diagnostics 0`。
@@ -209,8 +209,8 @@ JBC: wrote .\point.jbc bytes 668 functions 3 classes 1
 
 ```text
 image: .\point.jbc
-size: 668 bytes
-format: JADEERBC v2
+size: 660 bytes
+format: JADEERBC v3
 flags: checksum
 checksum: present
 pool: 22 records
@@ -220,7 +220,7 @@ counts: null=0 bool=0 float=0 bigint=4 string=11 array=0 tuple=0 dict=0 set=0 cl
 functions:
   #0 "Point._init" arity=3 locals=5 consts=0 code=11 ex=0 flags=-
   #1 "Point.sum" arity=1 locals=1 consts=0 code=7 ex=0 flags=-
-  #2 "main" arity=0 locals=1 consts=10 code=25 ex=0 flags=-
+  #2 "main" arity=0 locals=1 consts=10 code=23 ex=0 flags=-
 classes:
   #3 "Point" base=none fields=2+0=2 methods=2 statics=0 traits=0 interfaces=0 flags=-
 globals:
@@ -243,7 +243,7 @@ globals:
 ```
 
 ```text
-  fn #2 "main" arity=0 locals=1 consts=10 code=25 ex=0 flags=-
+  fn #2 "main" arity=0 locals=1 consts=10 code=23 ex=0 flags=-
     consts:
       const[0] -> #3 class("Point")
       const[1] -> #6 bigint(0)
@@ -264,23 +264,21 @@ globals:
       5: JO_LOAD_CONST 2 ; #7 bigint(0)
       6: JO_SET_FIELD 1 ; field[1]
       7: JO_DUP 0
-      8: JO_LOAD_METHOD 3 ; #8 "_init"
-      9: JO_LOAD_CONST 4 ; #9 bigint(3)
-      10: JO_LOAD_CONST 5 ; #10 bigint(4)
-      11: JO_CALL 2 ; argc=2
-      12: JO_POP 0
-      13: JO_STORE_LOCAL 0 ; local0
-      14: JO_LOAD_CONST 6 ; #12 builtin("stdout.write")
-      15: JO_LOAD_CONST 7 ; #14 builtin("str.from_int")
-      16: JO_LOAD_LOCAL 0 ; local0
-      17: JO_LOAD_METHOD 8 ; #15 "sum"
-      18: JO_CALL 0 ; argc=0
-      19: JO_CALL 1 ; argc=1
-      20: JO_LOAD_CONST 9 ; #16 "\x0a"
-      21: JO_STR_CONCAT 0
-      22: JO_CALL 1 ; argc=1
-      23: JO_POP 0
-      24: JO_RET 0
+      8: JO_LOAD_CONST 4 ; #9 bigint(3)
+      9: JO_LOAD_CONST 5 ; #10 bigint(4)
+      10: JO_CALL_METHOD 131075 ; argc=2 name=#8 "_init"
+      11: JO_POP 0
+      12: JO_STORE_LOCAL 0 ; local0
+      13: JO_LOAD_CONST 6 ; #12 builtin("stdout.write")
+      14: JO_LOAD_CONST 7 ; #14 builtin("str.from_int")
+      15: JO_LOAD_LOCAL 0 ; local0
+      16: JO_CALL_METHOD 8 ; argc=0 name=#15 "sum"
+      17: JO_CALL 1 ; argc=1
+      18: JO_LOAD_CONST 9 ; #16 "\x0a"
+      19: JO_STR_CONCAT 0
+      20: JO_CALL 1 ; argc=1
+      21: JO_POP 0
+      22: JO_RET 0
     lines: none
     ex: none
 ```
@@ -291,7 +289,7 @@ globals:
 
 1. **创建对象**（`JO_NEW_OBJECT`）。
 2. **写入字段默认值**（`JO_LOAD_CONST` + `JO_SET_FIELD`）。字段的初始值由编译器生成代码直接写入，所以字段声明必须带初始值。
-3. **调用构造器**（`JO_LOAD_METHOD` + `JO_CALL`）。调用约定把接收者 `self` 放在参数之前，`JO_CALL 2` 的 2 是两个显式实参。
+3. **调用构造器**（`JO_CALL_METHOD`）。这条指令一次完成“按名字查方法”和“调用”：操作数的高位是显式实参个数（这里是 2），低位是方法名在常量池里的下标（`#8 "_init"`）。调用约定把接收者 `self` 放在参数之前。
 4. **保存实例**（`JO_STORE_LOCAL 0`）到局部变量 `p`。
 
 ### print 做了什么
@@ -299,15 +297,14 @@ globals:
 `main` 的后半部分是 `print(p.sum())`：
 
 ```text
-      14: JO_LOAD_CONST 6 ; #12 builtin("stdout.write")
-      15: JO_LOAD_CONST 7 ; #14 builtin("str.from_int")
-      16: JO_LOAD_LOCAL 0 ; local0
-      17: JO_LOAD_METHOD 8 ; #15 "sum"
-      18: JO_CALL 0 ; argc=0
-      19: JO_CALL 1 ; argc=1
-      20: JO_LOAD_CONST 9 ; #16 "\x0a"
-      21: JO_STR_CONCAT 0
-      22: JO_CALL 1 ; argc=1
+      13: JO_LOAD_CONST 6 ; #12 builtin("stdout.write")
+      14: JO_LOAD_CONST 7 ; #14 builtin("str.from_int")
+      15: JO_LOAD_LOCAL 0 ; local0
+      16: JO_CALL_METHOD 8 ; argc=0 name=#15 "sum"
+      17: JO_CALL 1 ; argc=1
+      18: JO_LOAD_CONST 9 ; #16 "\x0a"
+      19: JO_STR_CONCAT 0
+      20: JO_CALL 1 ; argc=1
 ```
 
 `print` 不是一条指令。对 `p.sum()` 这种静态类型为 `int` 的实参，编译器把它展开成三步：用 `str.from_int` 把整数转换成字符串、用 `JO_STR_CONCAT` 在末尾接上换行符、用 `stdout.write` 输出。
@@ -346,6 +343,13 @@ globals:
 - **Parser/AST 与 Sema**：类、抽象类、trait 与 interface 中可以声明 `signal` 成员；Sema 解析 `emit`、`connect`、`disconnect`、`is_connected` 四种操作，并检查 handler 的静态签名、继承/实现/泛型替换与值位置使用。
 - **HIR 与 Emitter**：每个操作被降为 `HirSignalOpExpr`，接收者只求值一次；发射器用已有 opcode 与 `signal.snapshot`、`signal.connect`、`signal.disconnect`、`signal.is_connected` 内联展开，不新增 opcode 或 `.jbc` 记录 tag。运行期的连接表与回收见[原生运行时](/docs/native-runtime/#signal-的运行时表示)。
 - 语言层面的同步语义与边界见 [signal 信号](/docs/signal/)。
+
+### 异步
+
+- **Sema**：函数或方法体里出现合法的 `await`，它就被判定为协程，调用它的表达式的静态类型是 `Task[T]`（`T` 是声明的返回类型）。`await` 的位置与操作数类型在这里检查；`spawn[T](...)` 按泛型内建检查类型实参与实参。
+- **HIR/lowering 与 Emitter**：每个协程被编译成两个函数。一个是与源码同名的**包装函数**，参数和返回类型与源码声明一致，它只调用内建 `async.new_task` 创建一个待处理（PENDING）的 `Task` 并返回；另一个是名字带 `$async` 后缀的**协程体**（例如 `main$async`），包含原来的函数体，`await` 在其中发射为 `JO_AWAIT`。`jadeer-jbc info` 与 `dump` 只列出包装函数，协程体不在可见的模块函数表里（上面 `async_hello.jde` 的镜像里 `module` 报 2 个函数，而常量池计数 `fn=4`）。
+- `spawn[void](t)` 发射为先加载内建 `async.try_start`、压入任务、调用 `CALL 1`，再用返回的 `bool` 做一次守卫：不是 `true` 就抛出可捕获的 `TypeError`。
+- 运行期错误的位置使用协程体的名字，例如 `main$async:0`。语言层面的规则见[异步：Task、await 与事件循环](/docs/async/)，事件循环的运行期结构见[原生运行时](/docs/native-runtime/#任务与事件循环)。
 
 ## 运行
 

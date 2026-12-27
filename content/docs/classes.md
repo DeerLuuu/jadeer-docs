@@ -3,7 +3,7 @@ title: 类与继承
 description: 用类定义自己的类型：字段、方法、构造器，以及单继承、方法覆写与类型测试。
 section: 语言指南
 order: 6
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 类把数据和操作这些数据的方法组织在一起。Jadeer 的类支持单继承与方法覆写；类还可以带类型参数（`class Box[T]:`），可以用 `abstract class`、`uses` 混入 trait、用 `implements` 实现接口——见[泛型与抽象类型](/docs/generics-abstractions/)。
@@ -364,6 +364,12 @@ exit
 | 给类常量赋值 | `AssignToConst` |
 | 类常量的初始化器不是常量表达式 | `NotConstantExpression` |
 | 写 `static const` | 解析错误 `ExpectedToken` |
+| 在 `_init` 或字段初始化器里写 `await` | `InvalidAwaitPlacement` |
+| 有函数体的方法写 `async` | `AsyncModifierNotAllowed`（`async` 只用于抽象类与接口的无体方法） |
+| 覆写方法、实现方法或 trait 复制的方法改变了原方法的协程性 | `OverrideCoroutineMismatch` |
+| 协程方法声明 `out` 形参或 `*args`/`**kwargs` | `CoroutineOutParameter` / `CoroutineVariadicUnsupported` |
+
+方法也可以是协程：方法体里出现 `await` 时，`obj.method(...)` 返回 `Task[T]`，用 `await` 取结果。抽象类与接口的**无体**方法可以写 `async func load() -> String`，要求实现它的方法也是协程。`await` 不能出现在 `_init`、字段初始化器或类常量里。详见[异步](/docs/async/)。
 
 :::note 错误在哪一步报告
 语法错误由解析器报告，其余由语义分析报告。编译失败时编译器不会生成新的镜像。使用统一 `jadeer build/check/run` 时，编译失败返回退出码 4；`jadeer check --json` 会给出每条诊断的阶段、代码与位置，详见[工具与诊断](/docs/cli-diagnostics/)。

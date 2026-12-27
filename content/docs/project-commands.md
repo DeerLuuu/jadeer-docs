@@ -3,7 +3,7 @@ title: 项目命令 new / init
 description: 用 jadeer new 创建新项目、用 jadeer init 初始化已有目录：行为、生成的文件、输出、退出码，以及三个文件的最小运行集合。
 section: 工程与参考
 order: 5
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 统一命令 `jadeer` 提供两个轻量的项目创建命令：`jadeer new <path>` 与 `jadeer init [path]`。它们只生成一个固定的 `main.jde` 模板，不引入包清单、依赖管理或版本控制。想先上手写程序，可以从[教程 1：词频统计](/docs/tutorial-wordcount/)开始；多文件项目与工具链见[教程 6：多文件项目、标准库与工具链](/docs/tutorial-project-and-tooling/)。
@@ -149,7 +149,7 @@ func main() -> void:
 
 :::note 平台与能力边界
 - 本页列出的行为在当前 Windows x64 构建上实测；其它平台未在本页验证。
-- 不提供 `jadeer test`、包管理器/依赖解析、项目模板选项、自动 git、网络下载、`--force` 覆盖、项目清单或 `--quiet` 等能力。
+- 不提供 `jadeer test`、包管理器/依赖解析、项目模板选项、自动 git、网络下载、`--force` 覆盖或 `--quiet` 等能力，也不会创建 `jadeer.json`（这个只记录源码根的清单需要手写，见[项目结构](/docs/project-structure/#项目清单-jadeerjson)）。
 - `init` 的幂等判断是**逐字节**比较：同一段代码若被编辑器转换为 CRLF 或带上 BOM，也会被视为与模板不同而拒绝。想重新初始化，请先自行处理已有的 `main.jde`。
 - 创建的是项目骨架，不是可运行项目模板库；生成后如何组织多个文件见[项目结构](/docs/project-structure/)，如何编译、运行与诊断见[工具与诊断](/docs/cli-diagnostics/)。
 :::

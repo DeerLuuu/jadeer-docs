@@ -3,7 +3,7 @@ title: 标准库
 description: Jadeer 的内置函数与标准库模块：print、转换、数学、assert、len、range，以及 std.fs、std.env、std.io、std.time、std.text、std.num、std.bytes、std.json、std.path、std.process、std.log、std.random 的签名、边界与示例。
 section: 语言指南
 order: 11
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 Jadeer 的标准库由运行时直接提供，不需要安装包或配置依赖。可用的模块有 `std.fs`、`std.env`、`std.io`、`std.time`、`std.text`、`std.num`、`std.bytes`、`std.json`、`std.path`、`std.process`、`std.log` 与 `std.random`；`print`、转换、数学、`assert`、`len` 与 `range` 则是不用导入的内建。
@@ -868,6 +868,20 @@ d
 - `choice` 与 `shuffle` 只接受 `Array[any]`：`Array[int]`、`Array[String]` 不能直接传入。对具体类型的数组，可以用下标 `xs[next_int(len(xs))]` 取随机元素，或者先把元素复制进 `Array[any]`。
 - 参数越界（`next_int(0)`、`next_range(5, 5)` 等）报 `HostRange`，且不会改变生成器状态。
 - 这个生成器**不是密码学安全的**，不要用来生成密钥、令牌或其它需要不可预测性的值。
+
+## std.async
+
+```jadeer
+from std.async import spawn, sleep, yield_now
+```
+
+| 调用 | 返回 | 说明 |
+|---|---|---|
+| `spawn[T](task: Task[T])` | `void` | 把一个**待处理**的任务排进就绪队列，不等待它；类型实参必须显式写出；任务不是待处理状态时抛可捕获的 `TypeError` |
+| `sleep(ms: int)` | `Task[void]` | 创建一个定时器任务；`await` 它会在 `ms` 毫秒的**虚拟时间**到期后继续，不会真的等待 |
+| `yield_now()` | `Task[void]` | 创建一个立即让出的任务；`await` 它会让此刻已就绪的其它任务先运行 |
+
+这是唯一需要 `from std.async import ...` 的三个名字；协程、`await`、事件循环与退出码的完整规则见[异步：Task、await 与事件循环](/docs/async/)。
 
 ## 一个完整的例子
 

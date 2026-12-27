@@ -3,7 +3,7 @@ title: 泛型与抽象类型
 description: 用泛型类、泛型函数与方法，以及 abstract class、trait 混入与 interface 接口组织可复用、可扩展的代码。
 section: 语言指南
 order: 7
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 Jadeer 提供**泛型**（带类型参数的类、函数与方法）与三种抽象机制：不能直接实例化的 **`abstract class`**、按成员复制方式混入的 **`trait`** 与 **`uses`**，以及只声明契约的 **`interface`** 与 **`implements`**。本页介绍常用的写法、规则与当前版本的边界。
@@ -190,7 +190,8 @@ q
 - 通过 `uses` 继承 trait 时，子 trait 重新声明的同名 `const` 只有类型与值都相同才兼容，否则报 `TraitMemberConflict`；两个并列 trait 提供同名 `const` 时，即使类型与值都相同也报 `TraitMemberConflict`。
 - `Callable` 可作泛型实参，`[T: Callable]` 上界可以动态调用。相关能力见[函数值、lambda 与闭包](/docs/closures/)。
 - 泛型类/接口可以声明 signal：参数中的类型参数会按类型实参替换到签名里，运行期沿用类型擦除。详见[signal 信号](/docs/signal/)。
-- 以下能力不在当前范围内：`async` / `await` / `Task` 与事件循环、注解与 AI 相关能力、`Object` 根类型。
+- `Task[T]` 可以作类型实参（例如 `Array[Task[int]]`），泛型函数与泛型方法也可以是协程；`std.async` 的 `spawn[T](...)` 是必须显式写出类型实参的泛型内建。详见[异步](/docs/async/)。
+- 以下能力不在当前范围内：注解与 AI 相关能力、`Object` 根类型。
 
 ## 常见诊断速查
 

@@ -181,7 +181,17 @@ try {
     { fixture: "runtime_foundations/log/log_pos_lifecycle.jde", expect: "log_pos_lifecycle: ok" },
     { fixture: "runtime_foundations/random/random_pos_bounds.jde", expect: "random_pos_bounds: ok" },
     { fixture: "runtime_foundations/random/random_pos_choice_shuffle.jde", expect: "random_pos_choice_shuffle: ok" },
-    { fixture: "runtime_foundations/random/random_pos_vectors.jde", expect: "random_pos_vectors: ok" }
+    { fixture: "runtime_foundations/random/random_pos_vectors.jde", expect: "random_pos_vectors: ok" },
+    // 异步：协程、await、spawn 与 std.async（编译器门禁里的正例，输出确定）
+    { fixture: "async_t1_tests/pos_async_contracts.jde", expect: "3 4 2 2" },
+    { fixture: "async_t1_tests/pos_async_placement_skips.jde", expect: "4 3" },
+    { fixture: "async_t1_tests/pos_await_expressions.jde", expect: "5 8\n[5, 6, 8] 1 25 -5 7 10 {'a': 5} (5, 2) 1 2" },
+    { fixture: "async_t1_tests/pos_bytecode_shape.jde", expect: "2" },
+    { fixture: "async_t1_tests/pos_coroutine_basic.jde", expect: "7 4 7 41 7" },
+    { fixture: "async_t1_tests/pos_generic_coroutine.jde", expect: "5 hi" },
+    { fixture: "async_t1_tests/pos_imports_and_aliases.jde", expect: "42" },
+    { fixture: "async_t1_tests/pos_spawn_shape.jde", expect: "spawn-ok" },
+    { fixture: "async_t1_tests/pos_std_async_types.jde", expect: "3 false 2" },
   ];
 
   for (const testCase of cases) {
@@ -210,8 +220,8 @@ try {
     const validate = invoke(JADEER_JBC, ["validate", imagePath], JADEER_ROOT, 30000);
     if (!expectOk(`validate ${testCase.fixture}`, validate, `valid ${imagePath}`)) continue;
     const info = invoke(JADEER_JBC, ["info", imagePath], JADEER_ROOT, 30000);
-    if (info.status !== 0 || !trim(info.stdout).includes("JADEERBC v2")) {
-      problems.push(`info ${testCase.fixture}: 不是 JADEERBC v2 镜像\n${trim(info.stderr || info.stdout)}`);
+    if (info.status !== 0 || !trim(info.stdout).includes("JADEERBC v3")) {
+      problems.push(`info ${testCase.fixture}: 不是 JADEERBC v3 镜像\n${trim(info.stderr || info.stdout)}`);
       continue;
     }
 
@@ -225,7 +235,7 @@ try {
     results.push({
       fixture: testCase.fixture,
       bytes: fs.statSync(imagePath).size,
-      format: "JADEERBC v2",
+      format: "JADEERBC v3",
       // 多行输出的 fixture 只记录行数，避免日志过长。
       stdout: expected === null ? `(${trim(executed.stdout).split("\n").length} 行输出，退出码 0)` : expected
     });
@@ -253,7 +263,7 @@ try {
     if (expectOk("validate containers_project", validateProject, `valid ${projectImage}`)) {
       const runProject = invoke(JADEER_VM, [projectImage], JADEER_ROOT, 30000);
       if (expectOk("运行 containers_project", runProject, "containers project ok")) {
-        results.push({ fixture: "containers_project (项目模式)", bytes: fs.statSync(projectImage).size, format: "JADEERBC v2", stdout: "containers project ok" });
+        results.push({ fixture: "containers_project (项目模式)", bytes: fs.statSync(projectImage).size, format: "JADEERBC v3", stdout: "containers project ok" });
       }
     }
   }
@@ -269,7 +279,7 @@ if (problems.length) {
 
 const fixtureCount = results.filter((result) => result.fixture).length;
 console.log(
-  `OK: 固定点已验证；${fixtureCount} 个 fixture 由 stage1.jbc 在 jadeer-vm 上编译、经 jadeer-jbc 校验为 JADEERBC v2，并由 jadeer-vm 运行得到预期输出。`
+  `OK: 固定点已验证；${fixtureCount} 个 fixture 由 stage1.jbc 在 jadeer-vm 上编译、经 jadeer-jbc 校验为 JADEERBC v3，并由 jadeer-vm 运行得到预期输出。`
 );
 for (const result of results) {
   if (result.fixture) console.log(`  - ${result.fixture}: ${result.bytes} bytes -> ${result.stdout}`);

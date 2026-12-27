@@ -3,7 +3,7 @@ title: 类型与容器
 description: Jadeer 的整数、浮点数、Unicode 字符串，以及数组、字典、集合、元组、惰性 Range 与泛型容器的用法。
 section: 语言指南
 order: 4
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 Jadeer 的标量类型有 `int`、`float`、`bool` 与 `String`；常用容器有 `Array`（数组）、`Dictionary`（字典）、`Set`（集合）和 `Tuple`（元组）。容器都是**类型化**的：元素类型在声明时必须确定——可以写类型标注，也可以由非空字面量推断；空字面量 `[]` / `{}` 推断不出元素类型，必须写出标注。编译器会检查放进去的每一个值。另有只读、惰性的整数范围 `Range`。
@@ -749,6 +749,43 @@ func main() -> void:
 ## 函数值类型 Callable
 
 `Callable` 是不透明类型，可以出现在变量、参数、返回类型、字段、`Array[Callable]` 等容器元素、泛型实参（`Box[Callable]`）、上界 `[T: Callable]` 与 `Callable?` 中。它没有类型参数、没有成员，也不可哈希：不能作字典键或集合元素（报 `UnhashableDictionaryKey` / `UnhashableSetElement`）。`print` 可以打印函数值，格式见[标准库的 print](/docs/stdlib/#print)。完整规则见[函数值、lambda 与闭包](/docs/closures/)。
+
+## 任务类型 Task[T]
+
+协程（函数体里有 `await` 的函数）被调用时返回 `Task[T]`，`T` 是它声明的返回类型。`Task[T]` 是一个普通的泛型类型，可以作容器元素、可空类型（`Task[T]?`）与泛型实参：
+
+```jadeer
+from std.async import yield_now
+
+func one() -> int:
+    await yield_now()
+    return 1
+
+func two() -> int:
+    await yield_now()
+    return 2
+
+func main() -> void:
+    var tasks: Array[Task[int]] = [one(), two()]
+    var sum: int = 0
+    for t in tasks:
+        sum += await t
+    print(sum, tasks)
+    var a: Task[int] = one()
+    var b: Task[int] = one()
+    print(a == a, a == b)
+```
+
+```text
+3 [<task>, <task>]
+true false
+```
+
+- 任务按**身份**比较：同一个任务等于自己，两次调用得到两个不同的任务。
+- `print` 显示 `<task>`；任务不可哈希，不能作字典键或集合元素，也不能直接作条件。
+- 没有 `cancel` 之类的成员，也不支持 `is Task[T]` / `as Task[T]`；可空的 `Task[T]?` 要先收窄再 `await`。
+
+任务的创建、等待、后台运行与事件循环见[异步：Task、await 与事件循环](/docs/async/)。
 
 ## 下一步
 

@@ -3,7 +3,7 @@ title: 异常处理
 description: 用 try / except / else / finally 与 raise 处理错误；内置异常层级、用户异常类，以及未捕获异常的输出与退出码。
 section: 语言指南
 order: 5
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 Jadeer 的异常处理包括 `try` / `except` / `else` / `finally`，`raise expr`、`raise expr from expr` 与 handler 内的裸 `raise`，以及 19 个内置异常类和当前只含消息的用户异常类。本页说明这些规则的用法、边界与编译期诊断。
@@ -284,7 +284,7 @@ Caused by: ValueError: inner
 | 用户异常类形状 | 只支持只带消息的规范形状（见上）；额外字段、其他方法、static、泛型、abstract/trait/interface 以及任意 `_init` 体都不支持 |
 | cause 附着 | `raise X from C` 会产生一个新的异常值（类名与消息不变，但与原来的 `X` 不是同一个对象）；不带 `from` 的 `raise e` 保留 `e` 原有的 cause |
 | 无 traceback 对象 | 没有 `__cause__`/`__context__` 属性、无 traceback 对象或堆栈快照；cause 只能从未捕获显示块观察 |
-| 异步相关的异常 | 语言尚不支持 `async` / `await`，因此没有对应的预定义异常 |
+| 异步相关的异常 | 没有 `CancelledError` 之类的取消异常，也没有语言级的任务取消。被 `await` 的任务失败时异常在 `await` 处重新抛出，可以捕获；`spawn` 到后台、从未被等待的任务失败是静默的。事件循环自身的 `deadlock` / `step-limit` 是退出码 5 的运行错误，不能捕获（见[异步](/docs/async/)） |
 
 ### 两种运行期失败
 

@@ -1,0 +1,13 @@
+# Minimal Jadeer native async example: a coroutine returning a value is
+# awaited by a coroutine main.
+#
+# Expected stdout:
+#   hello jadeer
+from std.async import yield_now
+
+func greet(name: String) -> String:
+    await yield_now()
+    return "hello " + name
+
+func main() -> void:
+    print(await greet("jadeer"))

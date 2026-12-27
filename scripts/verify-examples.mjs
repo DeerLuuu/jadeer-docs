@@ -90,7 +90,16 @@ const cases = [
   { name: "std-bytes-hash", expect: "3 65 66 67\n18027876433081418475\n14695981039346656037" },
   { name: "tutorial-wordcount", files: ["sample.txt"], args: ["sample.txt"], expect: "the 3\nquick 1\nbrown 1\nfox 1\nlazy 1\ndog 1\nend 1" },
   { name: "tutorial-wordcount", label: "tutorial-wordcount (threshold)", files: ["sample.txt"], args: ["sample.txt", "2"], expect: "the 3" },
-  { name: "tutorial-wordcount", label: "tutorial-wordcount (no args)", expect: "用法：wordcount <文件> [最少次数]" }
+  { name: "tutorial-wordcount", label: "tutorial-wordcount (no args)", expect: "用法：wordcount <文件> [最少次数]" },
+  // 异步：参考页与教程 7 的示例,
+  { name: "async-hello", expect: "hello jadeer" },
+  { name: "async-event-loop", expect: "A1\nB1\nT1\nM\nT2\nB2\nA2" },
+  { name: "tutorial-async-hello", expect: "HELLO" },
+  { name: "tutorial-async-timers", expect: "stats start\nstats done\nindex start\nindex done\n---\nstats start\nindex start\nindex done\nstats done" },
+  { name: "tutorial-async-pipeline", expect: "produced the\nconsumed the\nproduced quick\nconsumed quick\nproduced brown\nconsumed brown\ndone 3 ['the', 'quick', 'brown']" },
+  { name: "tutorial-async-retry", expect: "retry: attempt 1 failed\nretry: attempt 2 failed\npayload" },
+  { name: "tutorial-async-failure", expect: "checked task failed: flaky failed\nok\nmain done" },
+  { name: "tutorial-async-wordlab", files: ["chapter1.txt","chapter2.txt","chapter3.txt"], expect: "done chapter3.txt 3\ndone chapter2.txt 3\ndone chapter1.txt 4\nbrown 1\ndog 2\nend 1\nfox 1\nlazy 1\nquick 2\nthe 3" }
 ];
 
 const normalize = (text) =>

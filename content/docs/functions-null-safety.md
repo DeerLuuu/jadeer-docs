@@ -3,7 +3,7 @@ title: 函数与可空安全
 description: 声明与调用函数，用可空类型 T? 表示“可能没有值”，以及流敏感收窄与类型测试。
 section: 语言指南
 order: 3
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 本页介绍如何声明与调用函数，如何用可空类型表示一个可能不存在的值，以及怎样安全地收窄和测试类型。
@@ -342,6 +342,10 @@ func main() -> void:
 `Callable` 是函数值的不透明类型，也可以写成可空 `Callable?`。`is Callable` 对任意值合法（非 `Callable` 得到 `false`）；`as Callable` 用于从 `any`、`Callable` 或 `Callable?` 取出 `Callable`，失败时抛可捕获的 `TypeError`；`as Callable?` 失败时得到 `null`；`x is Callable?` 不支持（`InvalidTypeTest`）。
 
 `Callable?` 的局部变量与函数参数同样按 `!= null` 收窄；字段、下标等不参与收窄，未收窄就调用会得到 `NullableAccess`。完整规则见[函数值、lambda 与闭包](/docs/closures/#相等打印is-as)与[教程 3 的 T3-10](/docs/tutorial-functions-and-calls/#t3-10-callable-的相等打印is-与-as)。
+
+## 协程的返回类型
+
+函数体里出现 `await` 时，函数成为协程：声明的返回类型仍然是结果的类型（例如 `-> String`），但调用它得到的是 `Task[String]`，要用 `await` 取回 `String`；返回 `void` 的协程对应 `Task[void]`。可空的任务写成 `Task[T]?`，同样要先判空再 `await`。完整规则见[异步：Task、await 与事件循环](/docs/async/)。
 
 ## 下一步
 

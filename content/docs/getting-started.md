@@ -3,7 +3,7 @@ title: 快速开始
 description: 构建 Jadeer 原生工具链，编译并运行第一个程序，然后了解统一 jadeer 命令、诊断与镜像检查的基本用法。
 section: 入门
 order: 1
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 本页带你从零开始：准备工具链、编译并运行第一个 Jadeer 程序，再学会用统一 `jadeer` 命令和底层工具检查结果。除特别说明外，命令都在 Jadeer 仓库根目录的 PowerShell 中执行。
@@ -196,7 +196,7 @@ jadeer-vm  <stage1.jbc>  [VM 选项]  --  <源文件>  [编译器选项]
 ```text
 image: .\hello.jbc
 size: 187 bytes
-format: JADEERBC v2
+format: JADEERBC v3
 flags: checksum
 checksum: present
 pool: 6 records
@@ -241,7 +241,7 @@ globals:
 
 ## 下一步
 
-现在你已经能编译并运行程序。建议按顺序完成六篇项目驱动教程，它们围绕同一个逐步长大的文本分析工具展开：
+现在你已经能编译并运行程序。建议按顺序完成七篇项目驱动教程（六篇主线加一篇异步进阶），它们围绕同一个逐步长大的文本分析工具展开：
 
 1. [教程 1：词频统计](/docs/tutorial-wordcount/)——从 `jadeer new` 和第一个程序开始，读文件、切词，用 `Array` 与 `Dictionary` 统计词频并支持阈值。
 2. [教程 2：类型、容器与可空安全](/docs/tutorial-collections-and-null-safety/)——系统练习标量、运算符、控制流与容器，并掌握可空类型和流敏感收窄。

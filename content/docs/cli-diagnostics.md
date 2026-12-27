@@ -3,7 +3,7 @@ title: 工具与诊断
 description: 统一 jadeer 命令、结构化诊断 JSON、jadeer-vm 与 jadeer-jbc 的命令行参考，以及诊断码与运行期错误速查。
 section: 工程与参考
 order: 1
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 Jadeer 提供三个命令行工具：
@@ -62,7 +62,7 @@ cd .\demo; ..\build\Release\jadeer.exe run main.jde; cd ..
 | 选项 | 适用 | 说明 |
 |---|---|---|
 | `-o <out.jbc>` | `build` | 输出路径；缺省为入口路径末尾的 `.jde` 换成 `.jbc`（没有该后缀则直接追加 `.jbc`）。输出路径的父目录必须已存在；它不能等于入口、`--sema-root` 目录或 `--diagnostics-json` 路径（用法错误，退出码 2） |
-| `--sema-root <dir>` | `build` / `check` / `run` | 项目模式：把 `<dir>` 作为模块根加载并链接整个导入图。入口必须位于 `<dir>` 之下，否则报 `EntryOutsideSemaRoot`（退出码 4） |
+| `--sema-root <dir>` | `build` / `check` / `run` | 项目模式：把 `<dir>` 作为模块根加载并链接整个导入图。入口必须位于 `<dir>` 之下，否则报 `EntryOutsideSemaRoot`（退出码 4）。省略时从入口所在目录向上查找最近的 `jadeer.json`（见下方「项目清单」）；都没有则按单文件模式编译 |
 | `--json` | `check` | 把编译器的原始诊断 JSON 文档写到 stdout，除文档外不打印其它内容；`ok=true` 时退出 0，`ok=false` 时退出 4 |
 | `--diagnostics-json <path>` | `build` / `check` / `run` | 在编译得出结论时把 schemaVersion 1 诊断文档写到 `<path>`：`ok=true` 写成功文档，`ok=false` 写失败文档。退出码 2/3 不写。父目录必须存在，路径不能是目录，也不能等于入口文件；`run` 编译成功后即使程序随即失败（退出 1/5），文档也已经写出 |
 | `-- <program args>...` | `run` | `--` 之后的参数原样、按顺序交给程序（可以为 0 个，也可以包含空字符串、选项或另一个 `--`）；`jadeer` 与 VM 不再解释它们 |
@@ -80,6 +80,34 @@ cd .\demo; ..\build\Release\jadeer.exe run main.jde; cd ..
 :::note 入口与 --sema-root 的拼写
 直接驱动编译器时，入口路径与 root 按字符串前缀比较（`\` 会先换成 `/`）。在项目根下，`jadeer-vm ... -- app/main.jde --emit-jbc ... --sema-root .` 会得到 `JBC: skipped: entry file is not under --sema-root: app/main.jde`；改成 `.\app\main.jde --sema-root .`，或入口与 root 都用绝对路径，就能成功（实测 `modules 5`、`entry app.main`）。统一 `jadeer` 会先把入口与 root 规范化成绝对路径，所以 `jadeer check app/main.jde --sema-root .` 可以直接用。
 :::
+
+### 项目清单 jadeer.json
+
+没有给 `--sema-root` 时，`build` / `check` / `run` 会从入口文件所在目录开始逐级向上查找名为 `jadeer.json` 的文件，**最近的一份生效**：
+
+```json
+{
+  "semaRoot": "."
+}
+```
+
+- `semaRoot` 是相对清单所在目录（或绝对）的源码根路径；省略或为 `null` 时，清单所在的目录就是源码根。
+- 找到清单就进入项目模式，诊断文档里的 `mode` 是 `project`、`semaRoot` 是解析后的绝对路径；显式给出 `--sema-root` 时以选项为准，不再查找清单。
+- 清单读取失败、不是合法 JSON、顶层不是对象，或 `semaRoot` 不是非空字符串，都以退出码 3 失败，stderr 是 `jadeer: error: invalid jadeer.json: <路径>: <原因>`（读不到时是 `cannot read jadeer.json: …`）。文件开头的 UTF-8 BOM 会被忽略，未知字段不影响。
+- `jadeer new` / `init` **不会**创建这个文件，需要时手写。它只告诉 `jadeer` 源码根在哪里，不是包清单：没有依赖、版本或构建配置。
+
+典型用法是把第三方库的源码放在项目根下，在根目录放一份 `jadeer.json`，之后在项目里的任何子目录运行 `jadeer run <入口>` 都不需要再写 `--sema-root`：
+
+```text
+myapp\
+  jadeer.json          ← { "semaRoot": "." }
+  app\main.jde
+  src\queue.jde        ← 例如复制进来的库源码
+```
+
+```powershell
+jadeer check .\app\main.jde --json     # "mode": "project"，自动以 myapp 为源码根
+```
 
 ### 退出码
 
@@ -113,6 +141,14 @@ cd .\demo; ..\build\Release\jadeer.exe run main.jde; cd ..
 - 若 `JADEER_SOURCE_ROOT` 显式有效，或可执行文件祖先中存在含可读表的旧源码根，则把编译器 cwd 设为该根并优先读真实文件（旧布局继续可用）。
 - `jadeer-vm.exe` 可在任意 cwd 直接运行 stage1，编译含 `\x` / `\u` / `\U` 转义的源码，不需要 `compiler/src`。
 - 若没有源码根却使用了不认识合成表的旧 `jadeer-vm.exe`，编译会失败并以退出码 3 结束；stderr 会提示换用配套的 `jadeer-vm.exe`，或设置 `JADEER_SOURCE_ROOT`。
+
+### 扩展查找路径
+
+| 环境变量 | 作用 |
+|---|---|
+| `JADEER_EXTENSION_PATH` | 用分号分隔的目录列表；每个目录的**直接子目录**里若有 `jadeer-extension.json`，就登记为一个原生扩展 |
+
+运行时总是额外查看启动目录下的 `extensions/`。`jadeer` 在编译时以调用者所在的目录为准，所以从含 `extensions/` 的目录启动就能找到扩展；在别处启动时设置这个变量。源码导入了没有扩展提供的 `std.<模块>` 时在编译期报 `MissingExtension`（退出码 4）；扩展清单损坏时报 `InvalidExtensionManifest`。详见[扩展与可选库](/docs/extensions/)。
 
 ### 运行时垃圾回收环境变量
 
@@ -226,7 +262,7 @@ jadeer: compilation failed: 1 error(s), 0 warning(s)
 :::note 退出码与 I/O 的边界
 - 子命令只有 `new` / `init` / `build` / `run` / `check`（外加顶层 `--help`/`--version`）。没有 `jadeer compile`：产出镜像用 `jadeer build`；`jadeer test`、包管理、watch、LSP 不在范围内。
 - `jadeer build` 没有 `--emit-jbc` 选项（实测报 `unknown option '--emit-jbc'`，退出码 2）；要直接控制 `--emit-jbc` 与 `--diagnostics-json` 的组合，请使用底层编译器。
-- `new` / `init` 只生成固定的 `main.jde`，不覆盖已有文件（`init` 仅在字节完全等于模板时幂等成功），不生成 git/清单，不联网，且不需要编译器/VM/源码根。
+- `new` / `init` 只生成固定的 `main.jde`，不覆盖已有文件（`init` 仅在字节完全等于模板时幂等成功），不生成 git 仓库或 `jadeer.json`，不联网，且不需要编译器/VM/源码根。
 - 缺失/不可读的入口、无效的 `--sema-root`、输出父目录不存在、诊断文件写失败等 I/O 问题**不产生 schema 诊断**，由 `jadeer` 以退出码 3 报告（`jadeer: error: …`）。
 - 缺失的**被导入本地模块**与非法 UTF-8 源码同样不产生 schema 诊断：编译器在加载/读入阶段就失败，编译子进程以 1 退出，`jadeer` 报 `jadeer: error: compiler failed (jadeer-vm exit 1)` 并退出 3。直接驱动编译器时可以看到底层原因，分别是 `Uncaught HostNotFound: fs.read_text: not-found` 与 `Uncaught HostInvalidUtf8: fs.read_text: invalid-utf8`。
 - 以 `--diagnostics-json` 写文档时，退出码 3 的失败路径不写；`check --json` 在退出码 3 时也不会向 stdout 输出文档。
@@ -250,9 +286,10 @@ jadeer-vm <module.jbc> [options] [-- <args>...]
 | `--max-steps <n\|unlimited>` | 步数上限；`0` 表示默认值 10,000,000 |
 | `--max-depth <n\|unlimited>` | 调用深度上限；`0` 表示默认值 256 |
 | `--max-stack-slots <n\|unlimited>` | 栈槽上限；`0` 表示默认值 1,048,576 |
-| `--no-builtins` | 注入空的宿主内建表；引用内建的 v2 镜像会加载失败（`missing builtin`，退出 3） |
+| `--no-builtins` | 注入空的宿主内建表；引用内建的 v3 镜像会加载失败（`missing builtin`，退出 3） |
+| `--profile` | 退出时向 stderr 打印一行 `VM-PROFILE ...` 性能计数；与设置 `JADEER_VM_PROFILE=1` 等价，不影响 stdout |
 | `--help` | 打印帮助并退出 0 |
-| `--version` | 打印 `jadeer-vm 0.2.0` 并退出 0 |
+| `--version` | 打印 `jadeer-vm 0.3.0` 并退出 0 |
 
 `--max-*` 的取值是十进制数字或字面量 `unlimited`，不接受负数、十六进制或其它写法；同一个选项不能重复；未知选项、缺少值、多余的模块参数都会以退出码 2 报用法错误。`--` 之后的所有 token 都属于程序，VM 自己的选项对程序不可见。
 
@@ -312,9 +349,9 @@ jadeer-vm <module.jbc> [options] [-- <args>...]
 | 0 | 成功（被运行的程序正常结束，**包括以编译失败结束的 stage1**） |
 | 1 | 未捕获的异常（语言异常与宿主异常都在此列） |
 | 2 | 用法错误（未知选项、缺值、无效的数字、重复选项、没有模块参数等） |
-| 3 | 模块加载失败（文件不存在、版本不支持、镜像损坏、`--no-builtins` 下缺内建等） |
+| 3 | 模块加载失败（文件不存在、版本不支持——加载器只接受 v3、镜像损坏、`--no-builtins` 下缺内建、缺少扩展等） |
 | 4 | 入口解析失败（找不到入口函数，或入口函数带参数） |
-| 5 | 运行时错误（`range`、`not-found`、`div-zero`、`vm-stack-overflow`、`step-limit` 等） |
+| 5 | 运行时错误（`range`、`not-found`、`div-zero`、`vm-stack-overflow`、`step-limit`、`deadlock` 等） |
 
 :::warning 直接经 jadeer-vm 运行 stage1 时，编译失败不改变退出码
 编译器作为普通 Jadeer 程序运行：它完成编译（成功或失败）后正常返回，因此 VM 退出码仍是 0；编译失败只是不写出 `.jbc`。编译器自己的参数写错也一样，VM 仍以 0 结束。直接调用时可以用 `--diagnostics-json <路径>` 读取文档的 `ok` 字段判断成败，或检查 stdout 中是否出现 `JBC: wrote`：
@@ -353,7 +390,7 @@ jadeer-jbc <subcommand> <module.jbc> [options]
 | `--max-items <n>` | 仅 `dump` | 容器内联显示的元素个数，`0`–`1048576`，默认 8 |
 | `--max-string <n\|unlimited>` | 仅 `dump` | 字符串的显示长度（字节），默认 64；`unlimited` 不截断 |
 | `--help` | 全部 | 打印通用帮助并退出 0 |
-| `--version` | 全部 | 打印 `jadeer-jbc 0.2.0` 并退出 0 |
+| `--version` | 全部 | 打印 `jadeer-jbc 0.3.0` 并退出 0 |
 
 只读子命令 `info` / `validate` 不接受 `dump` 的三个显示选项；`info hello.jbc --max-string 5` 会报 `jadeer-jbc: option '--max-string' is not valid for subcommand 'info'`（退出码 2）。
 
@@ -364,7 +401,7 @@ jadeer-jbc <subcommand> <module.jbc> [options]
 | 0 | 成功（`validate` 表示镜像合法） |
 | 1 | 保留，当前未使用 |
 | 2 | 用法错误（未知子命令、未知/重复选项、缺值、越界或非数字的取值等） |
-| 3 | 文件或加载错误：读不到文件，或不支持的 `.jbc` 版本、`missing builtin` 等加载层拒绝 |
+| 3 | 文件或加载错误：读不到文件，或不支持的 `.jbc` 版本（工具只读 v3；v1/v2 镜像报 `unsupported .jbc version N (this tool reads .jbc v3 only)`）、`missing builtin`、`missing extension` 等加载层拒绝 |
 | 4 | 镜像无效（版本头可识别，但字节码内容校验失败） |
 | 5 | 工具内部错误（输出失败或内存不足） |
 
@@ -387,7 +424,7 @@ valid .\hello.jbc
 ```text
 image: .\hello.jbc
 size: 187 bytes
-format: JADEERBC v2
+format: JADEERBC v3
 flags: checksum
 checksum: present
 pool: 6 records
@@ -490,7 +527,8 @@ JBC: wrote .\hello.jbc bytes 187 functions 1 classes 0
 | `not-found` | 读取字典中不存在的键 |
 | `div-zero` | 整数除以零，或对零取余 |
 | `vm-stack-overflow` | 递归太深，超出调用深度上限 |
-| `step-limit` | 超出步数上限（例如无限循环） |
+| `step-limit` | 超出步数上限（例如无限循环；使用事件循环时所有任务的指令合计计入同一个预算） |
+| `deadlock` | 事件循环里没有任务能推进：等待关系成环，例如任务等待它自己（`at main$async:0`） |
 
 实测例子：`xs[5]`（当 `xs` 长度为 1）输出 `jadeer-vm: runtime error range at main:0`；`xs[-1]`（`xs` 为 `Array[int]`）输出 `jadeer-vm: runtime error bad-value at main:0`；`1 // 0` 输出 `jadeer-vm: runtime error div-zero at main:0`；从字典读取不存在的键输出 `jadeer-vm: runtime error not-found at main:0`；无限递归输出 `jadeer-vm: runtime error vm-stack-overflow at down:0`。这里的 `:0` 是错误记录里的行号，当前实现中可能为 0。
 
@@ -636,6 +674,28 @@ func sign(n: int) -> String:
 | `InvalidSignalUse` | signal 成员用于值位置，或四个操作名出现在非直接调用位置 | signal 名 |
 
 其余情况复用既有码，例如 `InvalidParameterList`（signal 形参带默认值、`out`、`*args`、`**kwargs`）、`MissingType`（signal 形参缺显式类型）、`DuplicateMember`、`TraitMemberConflict`、`InterfaceMemberConflict`、`InterfaceNotSatisfied`、`InterfaceImplementationMismatch`、`CallArgumentCount`、`CallArgumentType`、`InvalidSpreadArgument`、`UnknownKeywordArgument`、`InvalidOutArgument`、`NullableAccess`、`UnknownMember`、`UnknownType`、`UnsupportedCallableSignature`、`InvalidCallableTarget`。规则见[signal 信号](/docs/signal/)。
+
+### 异步
+
+| 诊断码 | 触发条件 | span |
+|---|---|---|
+| `TaskDiscarded` | `Task[...]` 类型的表达式被当作独立的表达式语句丢掉（`job();`、`sleep(1);`） | 该表达式 |
+| `InvalidAwaitTarget` | `await` 的操作数不是非空的 `Task[T]`（`await 5`、`await sig`、`await` 一个 `Callable` 或 `any`） | `await` 的操作数 |
+| `NullableAccess` | `await` 一个未收窄的 `Task[T]?` | `await` 的操作数 |
+| `InvalidAwaitPlacement` | `await` 出现在 `_init`、字段或模块级初始化器、参数默认值或 lambda 体中 | `await` |
+| `AsyncModifierNotAllowed` | 有函数体的函数或普通类的方法写了 `async` | `async` |
+| `OverrideCoroutineMismatch` | 覆写方法、接口实现或 trait 复制的方法改变了原方法的协程性 | 方法名 |
+| `CoroutineOutParameter` / `CoroutineVariadicUnsupported` | 协程声明了 `out` 形参 / `*args`、`**kwargs` | 形参 |
+
+`spawn[T](...)` 是泛型内建：类型实参缺失或与任务类型不符时报 `TypeArgumentCount` / `CallArgType`，实参个数、关键字、展开与 `out` 的错误沿用调用诊断（`CallArity`、`UnknownKeywordArgument`、`InvalidSpreadArgument`、`InvalidOutArgument`）。把 `Task` 当条件、字典键、做 `is` / `as` 或访问成员，分别得到 `InvalidCondition`、`UnhashableDictionaryKey`、`InvalidTypeTest`、`UnknownMember`。写成 `import std.async` 报 `UnsupportedSemanticFeature(StdNamespace)`；导入不存在的名字报 `UnresolvedImportName`。
+
+### 扩展
+
+| 诊断码 | 触发条件 | span |
+|---|---|---|
+| `MissingExtension` | 源码导入了没有已安装扩展声明的 `std.<模块>`；消息列出查找过的目录 | 导入语句 |
+| `InvalidExtensionManifest` | 查找路径上的某个 `jadeer-extension.json` 无法解析、`manifest_version` / `abi_version` 不是 1，或缺字段 | 与导入位置无关，任何编译都会报 |
+| `UnresolvedImportName` | 导入了扩展模块里不存在的函数 | 导入语句 |
 
 ## 编辑器里的诊断（最小 LSP）
 

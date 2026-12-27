@@ -1,0 +1,18 @@
+from std.async import spawn, sleep
+
+func flaky(fail: bool) -> String:
+    await sleep(1)
+    if fail:
+        raise ValueError.new("flaky failed")
+    return "ok"
+
+func main() -> void:
+    var background: Task[String] = flaky(true)
+    spawn[String](background)
+    var checked: Task[String] = flaky(true)
+    try:
+        print(await checked)
+    except ValueError as e:
+        print("checked task failed:", e.message)
+    print(await flaky(false))
+    print("main done")

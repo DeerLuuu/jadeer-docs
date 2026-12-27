@@ -3,7 +3,7 @@ title: 项目结构
 description: Jadeer 仓库的目录布局、最小运行集合、编译器的工作方式，以及用 --sema-root 组织多文件项目和查看中间结果的方法。
 section: 入门
 order: 2
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 本页介绍 Jadeer 仓库里有什么，以及如何把程序拆分成多个文件、用 `--sema-root` 把它们链接进同一个镜像。
@@ -27,6 +27,7 @@ jadeer/
 │   ├── src/                运行时、虚拟机与宿主内建
 │   ├── tools/              jadeer、jadeer-vm、jadeer-jbc 的 C 源码
 │   └── tests/              原生运行时与工具的测试
+├── extensions/            可选的原生扩展（例如 jadeer-godot）与随附的高层库
 ├── tests/                  诊断文档与项目命令的测试
 └── scripts/                构建、自举与验证辅助脚本
 ```
@@ -37,6 +38,7 @@ jadeer/
 | `compiler/fixtures` | 编译器的回归用例：既有应当编译通过的正例，也有应被拒绝的反例与多模块项目 |
 | `runtime-native` | C11 实现的运行时库与三个命令行工具（统一 `jadeer`、`jadeer-vm`、`jadeer-jbc`） |
 | `build/selfhost` | 自举编译器的三个镜像与固定点记录；`stage1.jbc` 可以直接使用 |
+| `extensions` | 可选的原生扩展：每个子目录一份 `jadeer-extension.json` 与它的动态库，运行时在启动目录的 `extensions/` 下自动发现（见[扩展与可选库](/docs/extensions/)） |
 | `tests` | 结构化诊断文档与项目命令的测试 |
 | `scripts` | 构建、自举与验证用的辅助脚本 |
 
@@ -204,6 +206,31 @@ JBC: wrote .\hello\app\main_direct.jbc bytes 1102 modules 5 functions 5 classes 
 - 模块存在但没有导出所导入的名字：报 `UnresolvedImportName`，退出 4。实测 `from lib.greet import nope` 的消息是 `module 'lib.greet' does not export 'nope'`，`file` 与 `span` 都指向被导入的名字。
 - 被导入的模块文件根本不存在：当前不会形成 schema 诊断。直接驱动编译器时 stderr 是 `Uncaught HostNotFound: fs.read_text: not-found`（`at sema.project::ProjectSema.parse_module:0`），VM 退出码为 1；统一 `jadeer` 只打印 `jadeer: error: compiler failed (jadeer-vm exit 1)` 并退出 3。请先确认模块路径拼写与文件位置。
 :::
+
+## 项目清单 jadeer.json
+
+项目模式除了用 `--sema-root` 指定，还可以在项目根放一个 `jadeer.json`：
+
+```json
+{
+  "semaRoot": "."
+}
+```
+
+没有给 `--sema-root` 时，`jadeer build` / `check` / `run` 从入口文件所在目录逐级向上查找最近的 `jadeer.json`，用它的 `semaRoot`（相对清单所在目录）作为源码根；省略 `semaRoot` 时清单所在的目录就是源码根。显式的 `--sema-root` 优先于清单；清单无法解析或 `semaRoot` 不是非空字符串时以退出码 3 失败。`jadeer new` / `init` 不会创建它，需要时手写——它只记录源码根，不是包清单。
+
+```text
+myapp\
+  jadeer.json
+  app\main.jde
+  lib\text.jde
+```
+
+```powershell
+jadeer run .\app\main.jde       # 自动发现 jadeer.json，以 myapp 为源码根
+```
+
+这让“把第三方库的源码复制到项目根下”的做法不需要每次都写 `--sema-root`，例如[扩展与可选库](/docs/extensions/)里介绍的库。
 
 ## 查看编译器的中间结果
 

@@ -3,7 +3,7 @@ title: 函数值、lambda 与闭包
 description: 用 Callable 把函数当作值传递，用 lambda 写匿名函数，用闭包捕获局部变量：语法、动态调用、捕获语义与当前边界。
 section: 语言指南
 order: 12
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 `Callable` 是可以被当作值存放和传递的函数句柄。Jadeer 的函数值来自具名函数、静态方法、绑定实例方法，也可以来自 **lambda 字面量**——一个没有名字、可以捕获外层局部变量的匿名函数。调用一个静态类型为 `Callable` 的值叫**动态调用**：结果类型是 `any`，参数在编译期不检查类型，运行期检查个数。
@@ -157,7 +157,7 @@ func main() -> void:
 
 - 文法：`func ( [name: Type, ...] ) -> Type : body`。`body` 可以是 `:` 同一行上的**单个表达式**（等价于 `return expr`；`void` 目标要求表达式是 `void` 类型），也可以是 `:` 后换行缩进的 **block suite**。
 - 块体 lambda 只能写在未处于未闭合括号内的位置；例如不能直接把它写成调用的实参（`apply(func(x: int) -> int:` 后换行块体会报解析错误 `UnexpectedToken`）。表达式体不受这个限制，还可以用括号跨行：`func(x: int) -> int: (` 换行 `x + 1` 换行 `)` 是合法的。
-- 返回类型、参数类型**必填**；参数只能是普通的必填位置参数：没有默认值，没有 `*args`/`**kwargs`，没有 `out`，没有类型参数，没有 `async`。
+- 返回类型、参数类型**必填**；参数只能是普通的必填位置参数：没有默认值，没有 `*args`/`**kwargs`，没有 `out`，没有类型参数，没有 `async`；lambda 体里也不能写 `await`（`InvalidAwaitPlacement`），需要异步时写一个具名的协程函数再取它的函数值。
 - `lambda` **不是**关键字，仍然可以作变量名。命名嵌套函数声明依然不支持。
 - lambda 的体按普通函数体检查：返回值/缺失返回、`break`/`continue` 不能越过 lambda 边界（`BreakOutsideLoop` / `ContinueOutsideLoop`）、`return` 只从 lambda 返回。
 - `const` 初始化器、默认参数表达式里不能出现 lambda（`NotConstantExpression`）。

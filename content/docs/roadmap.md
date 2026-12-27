@@ -3,7 +3,7 @@ title: 路线图与限制
 description: Jadeer 当前能做什么、还不能做什么，以及接下来的开发方向。
 section: 工程与参考
 order: 6
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 本页是 Jadeer 当前能力、已知限制与后续方向的索引。每个领域的具体用法与完整边界见对应页面；这里给出一张可以逐项查阅的总表。
@@ -23,10 +23,12 @@ updated: 2026-12-26
 | 模式匹配 | 语句形式的 `match`/`case`；字面量、通配 `_`、捕获、枚举成员、OR、`as`、数组 `*rest`、固定 Tuple、映射 `**rest`、类字段、接口零字段 `I()` 等模式；守卫、穷尽性与不可达检查 | [模式匹配](/docs/match-case/) |
 | 上下文管理 | 语句形式的 `with` 与 `_enter`/`_exit` 协议；多管理器按逆序退出；异常抑制、替换与进入失败清理；`return`/`break`/`continue` 清理；别名只读 | [上下文管理 with](/docs/with/) |
 | signal（同步） | 类、抽象类、trait、interface 内的 `signal` 声明；`emit`、`connect`、`disconnect`、`is_connected`；顶层/静态函数、绑定方法、lambda 与不透明 `Callable` handler；继承、trait 复制、接口要求、泛型替换与跨模块；同步发射、连接快照与重入 | [signal 信号](/docs/signal/) |
-| 模块与项目 | `from ... import ...`、别名导入、通配符导入、相对导入；`--sema-root` 项目模式；多文件链接为一个 `.jbc` 镜像 | [项目结构](/docs/project-structure/) |
-| 内建函数与标准库 | `print`、`len`、`range`、`assert` 与转换/数学内建；`std.fs`、`std.env`、`std.io`、`std.time`、`std.text`、`std.num`、`std.bytes`、`std.json`、`std.path`、`std.process`（同步 `run`/`run_bytes`）、`std.log`、`std.random`（见下） | [标准库](/docs/stdlib/) |
+| 模块与项目 | `from ... import ...`、别名导入、通配符导入、相对导入；`--sema-root` 项目模式或自动发现的 `jadeer.json` 清单；多文件链接为一个 `.jbc` 镜像 | [项目结构](/docs/project-structure/) |
+| 内建函数与标准库 | `print`、`len`、`range`、`assert` 与转换/数学内建；`std.fs`、`std.env`、`std.io`、`std.time`、`std.text`、`std.num`、`std.bytes`、`std.json`、`std.path`、`std.process`（同步 `run`/`run_bytes`）、`std.log`、`std.random`、`std.async`（见下） | [标准库](/docs/stdlib/) |
 | 工具链 | `jadeer new`/`init`/`build`/`run`/`check`；`jadeer-vm`、`jadeer-jbc`；结构化诊断（`schemaVersion` 1）；退出码与 `--diagnostics-json` | [工具与诊断](/docs/cli-diagnostics/)、[项目命令](/docs/project-commands/) |
 | 编辑器支持 | 仓库根的 `jadeer-language` VS Code 扩展（**0.11.0**）：TextMate 高亮、snippets、本地安全格式化；**默认启用的最小 LSP**（内置零依赖 Node.js 服务器 + 客户端，不用 `vscode-languageclient`）：补全、hover、单文件跳转定义、文档符号、折叠、来自 native `jadeer check --json` 的诊断（精准 UTF-16 range、脏缓冲影子工作区、不写用户树） | [VS Code 工具包与最小 LSP](/docs/vscode-lsp/) |
+| 异步 | 单线程协作式事件循环：协程（函数体含 `await`）、`Task[T]`、`await`、`spawn[T]`、`sleep`（虚拟时钟）、`yield_now`；抽象方法与接口方法可用 `async` 声明协程契约 | [异步：Task、await 与事件循环](/docs/async/) |
+| 扩展与可选库 | 原生扩展机制：`jadeer-extension.json` 清单把一个 DLL 的函数登记为 `std.<模块>`；可选库 `jadeer.godot`（接入 Godot）与 `jadeer-collections`（数据结构） | [扩展与可选库](/docs/extensions/)、[jadeer.godot](/docs/jadeer-godot/)、[jadeer-collections](/docs/jadeer-collections/) |
 
 标准库的当前导出：
 
@@ -44,6 +46,7 @@ updated: 2026-12-26
 | `std.process` | `run`、`run_bytes`（仅同步；无 shell） |
 | `std.log` | `default_logger`、`create`、`set_level`、`log`、`trace`、`debug`、`info`、`warn`、`error`、`close` |
 | `std.random` | `seed`、`randomize`、`next_u64`、`next_int`、`next_range`、`next_float`、`next_bool`、`choice`、`shuffle` |
+| `std.async` | `spawn`、`sleep`、`yield_now` |
 
 各项的详细用法见左侧的[语言指南](/docs/language-overview/)与[教程系列](/docs/tutorial-wordcount/)。
 
@@ -53,20 +56,20 @@ updated: 2026-12-26
 
 | 特性 | 当前边界 |
 |---|---|
-| 异步 | 没有 `async`、`await`、`Task`、`spawn` 或事件循环；`await sig`、协程 handler 与异步上下文管理器都不支持。signal 本身只有同步形式 |
-| 函数签名类型 | 没有 `func(...) -> ...` 这样的函数签名类型；`Callable` 不携带签名、不能参数化。lambda 不能带默认参数、`*args`/`**kwargs`、`out`、自有类型参数或 `async` |
+| 异步的扩展能力 | 没有真实的定时器与异步 I/O、任务取消、超时、任务组（`gather` / `join`）、`await sig`、协程 signal handler、变参协程或 lambda 内的 `await`；`sleep` 只推进虚拟时钟，阻塞调用会卡住整个事件循环 |
+| 函数签名类型 | 没有 `func(...) -> ...` 这样的函数签名类型；`Callable` 不携带签名、不能参数化。lambda 不能带默认参数、`*args`/`**kwargs`、`out`、自有类型参数或 `async`，体内也不能有 `await` |
 | 更丰富的用户异常类 | 用户异常类只支持消息-only 的规范形状，不能添加字段、其它方法、静态成员、常量或泛型组合 |
 | 泛型与抽象类型的扩展 | 不支持类型实参推断、默认类型实参、多上界、变型、高阶泛型、类型别名或 `Object` 根类型；trait 不能带类型参数、`extends`、`_init` 或抽象方法；interface 不能带默认方法体、静态/常量成员或自有类型参数的接口方法 |
 | 模式匹配的扩展 | `match` 不能作表达式；没有位置类模式、常量模式、范围模式、负数字面量模式、非字符串字典键模式或单行臂体；别名值枚举的成员模式、泛型类的类模式头也不支持 |
 | 异步相关的异常与资源管理 | 没有 `CancelledError` 之类的异步异常；没有异步/协程 `with` 上下文管理器或生成器协议 |
-| 网络与系统互操作 | 没有 socket/HTTP、FFI、环境变量写入、线程或真正的并行执行；`std.process` 只能同步地启动一个子进程并等它结束（没有后台进程或进程间管道）；`Task` 这类运行时能力没有语言语法 |
+| 网络与系统互操作 | 没有 socket/HTTP、FFI、环境变量写入、线程或真正的并行执行；`std.process` 只能同步地启动一个子进程并等它结束（没有后台进程或进程间管道）；异步是单线程协作式的，不提供并行 |
 
 ## 尚未支持的工程能力
 
 | 能力 | 当前情况 |
 |---|---|
 | `jadeer test` | 没有内置测试子命令；可以用 `jadeer run` 运行测试程序，或用 `check` 检查静态诊断 |
-| 包管理 | 没有包管理器、依赖清单或远程包解析；项目通过源码目录与相对导入组织 |
+| 包管理 | 没有包管理器、依赖清单或远程包解析；`jadeer.json` 只记录源码根。项目通过源码目录与相对导入组织，第三方库靠复制源码 |
 | 完整 LSP 与调试器 | **最小 LSP** 已随 VS Code 扩展 0.11.0 交付（默认启用：补全/hover/单文件跳转/符号/折叠/诊断；见 [VS Code 工具包与最小 LSP](/docs/vscode-lsp/)）；跨文件/工作区符号、references、rename、codeAction、semanticTokens、LSP formatting、pull diagnostics 与调试器尚未提供 |
 | REPL、watch、独立格式化命令 | 统一 `jadeer` 没有这些子命令；VS Code 扩展内有轻量格式化功能 |
 | 其它平台 | 当前主要在 Windows x64 上验证；Linux 与 macOS 尚未作为正式支持平台 |
@@ -128,7 +131,7 @@ updated: 2026-12-26
 - **类型实参必须显式写出**，不做推断；`id(5)`、`Box.new()`、省略或多余的实参报 `TypeArgumentCount`。每个类型参数至多一个上界；不支持多上界、默认类型实参、变型、高阶泛型或 `Object` 根类型。
 - 类型参数不能作 `is`/`as` 的目标（`is T` 报 `InvalidTypeTest`）或值（`T.new()` 报 `InvalidTypeParamUse`）；`main`、`_init` 与接口方法不能有自有类型参数；静态成员不能使用类级类型参数。
 - trait 只有块式 `trait Name:`；不能有类型参数、`extends`、`_init`、抽象方法或 `enum` 成员。两个 trait 的同名成员冲突报 `TraitMemberConflict`；trait 字段与基类字段同名同型时，继承字段胜出、trait 字段被跳过，当前版本不为此产生诊断。`is TraitName` 只看实际类或任一基类**直接 `uses`** 的 trait，**不沿 trait 自己的 `uses` 传递**。
-- interface 没有默认方法体，不能有 `static`/`const`/`enum`/`async` 成员；接口方法不能有自有类型参数；属性要求名不能以 `_` 开头；接口不能 `.new`。接口的 `signal` 要求是允许的，实现类必须同名且参数逐位相同。
+- interface 没有默认方法体，不能有 `static`/`const`/`enum` 成员；接口方法不能有自有类型参数；属性要求名不能以 `_` 开头；接口不能 `.new()`。无体的接口方法可以写 `async`，表示实现它的方法必须是协程（实现不是协程报 `OverrideCoroutineMismatch`）。接口的 `signal` 要求是允许的，实现类必须同名且参数逐位相同。
 - 泛型被擦除：`Box[int]` 与 `Box[String]` 共用同一个运行期类记录；`is`/`as` 只检查原始类。类型测试目标带实参时，源值必须是 `any`，否则报 `InvalidTypeTest`。
 
 ### 模式匹配（v1 边界）
@@ -156,13 +159,14 @@ updated: 2026-12-26
 | 异常值可以做什么 | 可以打印（`ValueError: boom`）、赋值、比较 `==`/`!=`、作 `is`/`as` 操作数与作为 `match` 的异常类模式；常用只读属性是 `.message` |
 | 可捕获与不可捕获 | `assert(false, msg)` 的 `AssertionError` 和 `Range(..., 0)` 的 `ValueError` 可被 `except` 捕获。数组下标越界、字典缺键、整数除以零等**虚拟机错误**不可捕获且不执行 `finally`（退出码 5）。`int("abc")`、空数组 `pop()`、字符串下标越界等**宿主内建失败**不进入 handler，但 `finally` 会执行（退出码 1，stderr 以 `Uncaught Host<类别>` 开头） |
 | cause 与位置 | `raise X from C` 生成带 cause 的新异常；不带 `from` 的 `raise e` 保留 `e` 原有的 cause；裸重抛时位置指向裸 `raise` 语句。没有 traceback 对象、`__cause__`/`__context__` 属性或堆栈快照；cause 只能从未捕获错误显示中观察 |
+| 异步任务中的异常 | 被 `await` 的任务失败时在 `await` 处重新抛出，可以捕获；用 `spawn` 放到后台、从未被等待的任务失败是静默的；`deadlock` / `step-limit` 是退出码 5 的运行错误，不能捕获、不执行 `finally` |
 
 ### 输出、转换与内建
 
 | 限制 | 说明 |
 |---|---|
 | `print` 支持的实参 | `int`、`float`、`bool`、`String`、`null`、可空形式、`Array`/`Tuple`/`Dictionary`/`Set`（可嵌套）、`any`、`Range`、异常值与 `Callable`。`Callable` 显示为 `<function f>`、`<static method C.m>`、`<bound method C.m>` 或 `<closure main$lambda$N>`；`Range` 显示为 `range(start, stop)` 或 `range(start, stop, step)` |
-| `print` 不支持的实参 | 枚举值与普通类实例仍会被发射器以 `EmitError` 拒绝；`print` 不打印 `Task`（语言没有该值） |
+| `print` 不支持的实参 | 枚举值与普通类实例仍会被发射器以 `EmitError` 拒绝；任务可以打印，显示为 `<task>` |
 | 转换与数学 | `int(x)`、`float(x)`、`bool(x)`、`String(x)`；`abs(x)`、`min(a, b, ...)`、`max(a, b, ...)`；`min`/`max` 至少接受两个参数，且必须同为 `int` 或同为 `float`，不混合类型，也不接受容器 |
 | 运行期失败 | 转换失败等宿主内建错误（含空数组 `pop()` 与字符串下标越界）不可被 `except` 接住（退出码 1）；数组下标越界、字典缺键、整数除以零等虚拟机错误不可被 `except` 接住且不执行 `finally`（退出码 5） |
 
@@ -182,6 +186,7 @@ updated: 2026-12-26
 | 单线程 | 没有抢占、线程或真正的并行；运行时内部的协作式任务没有语言语法 |
 | 没有网络与 FFI | 没有 socket、HTTP、FFI 或环境变量写入；`std.env` 只读 |
 | 系统能力 | 有标准输入读取、文件与目录读写、目录枚举/创建/删除/重命名、临时文件、目录遍历与复制、环境变量读取、时钟、同步子进程、JSON、词法路径、日志与伪随机数；这些接口只在 Windows x64 上作为主要目标验证 |
+| 异步 | 有协作式事件循环、`await` / `spawn` / 虚拟时钟的 `sleep`；没有真实定时器、异步 I/O、取消或并行；协程不能有 `out` 形参与 `*args`/`**kwargs`，`await` 不能出现在 `_init`、初始化器、参数默认值或 lambda 体里 |
 | 垃圾回收 | 默认开启完整的 stop-the-world 标记-清除；暂停与存活集成正比，没有增量、分代、并发、压缩、弱引用、终结器或堆上限。配置见[原生运行时](/docs/native-runtime/#垃圾回收) |
 | 平台 | 当前主要在 Windows x64 上验证；Linux/macOS 尚未作为正式支持平台 |
 
@@ -221,14 +226,14 @@ updated: 2026-12-26
 | 更多平台 | 把 Linux 与 macOS 纳入正式验证与发布范围 |
 | 编辑器体验 | 在已交付的最小 LSP / VS Code 工具包（0.11.0）基础上，继续完善跨文件导航、引用/重命名、代码动作与更多语法支持 |
 | 语言服务器与调试 | 扩展最小 LSP（跨文件/项目符号索引、workspaceSymbol、semanticTokens、pull diagnostics 等）与调试器；补齐 REPL 等交互式工具 |
-| 项目与包管理 | 提供项目配置、依赖管理与包解析；保持 `new`/`init` 模板与统一命令的兼容 |
+| 项目与包管理 | 在 `jadeer.json`（目前只记录源码根）之上提供项目配置、依赖管理与包解析；保持 `new`/`init` 模板与统一命令的兼容 |
 
 ### 远期：更强的语言能力
 
 | 方向 | 内容 |
 |---|---|
 | 函数签名类型 | 参数化 `Callable`、函数类型与变型；lambda 的默认参数、varargs、`out`、类型参数与完整签名绑定 |
-| 异步与任务 | 引入 `async`/`await`、`Task`、`spawn` 与事件循环；同时补齐协程 handler、异步上下文管理器和相关异常类型 |
+| 异步的后续 | 真实的定时器与异步 I/O、任务取消与超时、任务组、`await sig` 与协程 signal handler、异步上下文管理器 |
 | 更丰富的类型系统 | 类型别名、默认类型实参与多上界、接口的默认方法/静态成员、trait 的组合与抽象方法，以及更完整的泛型枚举/异常等组合 |
 | 模式匹配与资源管理扩展 | `match` 表达式、位置类模式、常量/范围/负数字面量模式，以及更多与异常、with 的配合方式 |
 

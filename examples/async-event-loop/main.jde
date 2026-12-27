@@ -1,0 +1,38 @@
+# Jadeer native async v1 example: coroutine main + spawn + sleep + yield_now
+# on the single-threaded cooperative event loop.
+#
+# Time is virtual: sleep(ms) arms a timer, and the loop jumps its virtual
+# clock to the earliest deadline only when no task is ready to run.  The
+# program therefore runs almost instantly; no real thread ever sleeps.
+#
+# Expected stdout (deterministic):
+#   A1
+#   B1
+#   T1
+#   M
+#   T2
+#   B2
+#   A2
+from std.async import spawn, sleep, yield_now
+
+func worker_a() -> void:
+    print("A1")
+    await sleep(30)
+    print("A2")
+
+func worker_b() -> void:
+    print("B1")
+    await sleep(10)
+    print("B2")
+
+func ticker() -> void:
+    print("T1")
+    await yield_now()
+    print("T2")
+
+func main() -> void:
+    spawn[void](worker_a())
+    spawn[void](worker_b())
+    spawn[void](ticker())
+    await yield_now()
+    print("M")

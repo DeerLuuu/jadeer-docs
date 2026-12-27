@@ -1,0 +1,8 @@
+from std.async import yield_now
+
+func shout(text: String) -> String:
+    await yield_now()
+    return text.to_upper()
+
+func main() -> void:
+    print(await shout("hello"))

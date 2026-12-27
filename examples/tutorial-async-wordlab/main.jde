@@ -1,0 +1,46 @@
+from std.async import spawn, sleep
+from std.fs import read_text
+
+func normalize(text: String) -> Array[String]:
+    var words: Array[String] = []
+    for line in text.split("\n"):
+        for word in line.trim().split(" "):
+            if len(word) > 0:
+                words.append(word)
+    return words
+
+func count_file(name: String, ms: int) -> Dictionary[String, int]:
+    var text: String = read_text(name)
+    await sleep(ms)
+    var counts: Dictionary[String, int] = {}
+    for w in normalize(text):
+        if w in counts:
+            counts[w] += 1
+        else:
+            counts[w] = 1
+    print("done", name, len(counts))
+    return counts
+
+func merge(into: Dictionary[String, int], src: Dictionary[String, int]) -> void:
+    for w in src:
+        if w in into:
+            into[w] += src[w]
+        else:
+            into[w] = src[w]
+
+func main() -> void:
+    var names: Array[String] = ["chapter1.txt", "chapter2.txt", "chapter3.txt"]
+    var jobs: Array[Task[Dictionary[String, int]]] = []
+    var i: int = 0
+    while i < len(names):
+        var job: Task[Dictionary[String, int]] = count_file(names[i], 5 * (len(names) - i))
+        spawn[Dictionary[String, int]](job)
+        jobs.append(job)
+        i += 1
+    var total: Dictionary[String, int] = {}
+    for job in jobs:
+        merge(total, await job)
+    var words: Array[String] = total.keys()
+    words.sort()
+    for w in words:
+        print(w, total[w])

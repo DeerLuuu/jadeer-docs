@@ -3,7 +3,7 @@ title: signal 信号（同步 v1）
 description: 在对象上声明事件，用 emit 同步发射，用 connect / disconnect / is_connected 管理 Callable 处理器：声明、语义、组合、生命周期与诊断。
 section: 语言指南
 order: 13
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 signal 是对象上声明的**事件**：别的代码把一个 `Callable`（函数、绑定方法、lambda 或 `Callable` 变量）连接到它；对象 `emit` 这个 signal 时，所有连接的处理器按连接顺序被**同步**调用。
@@ -255,7 +255,7 @@ inside false
 - **重复连接允许**：同一个处理器连接两次，`emit` 会按两个条目各调用一次。`disconnect` 每次只移除**最先**匹配的一个；没有匹配时静默返回。`is_connected` 只要存在任一匹配就返回 `true`。
 - **异常**：任一处理器抛出异常，会立即中止本次 `emit` 剩余的处理器；异常从 `emit` 调用点向外传播，可被包围 `emit` 的 `try`/`except`/`finally` 捕获。`emit` 不捕获、也不转换异常；抛出异常前已经发生的连接表修改会保留下来。
 - **重入与递归**：处理器内可以再次 `connect` / `disconnect` / `emit`（同一对象或其它 signal）。嵌套的 `emit` 会独立取自己的快照并完整执行，然后外层继续执行自己快照中的下一个条目。递归 `emit` 受虚拟机的步数与调用深度限制。
-- 没有处理器时 `emit` 立即返回；没有事件循环、队列、延迟或后台调度，也不会缓存或重放事件。
+- 没有处理器时 `emit` 立即返回；不接入事件循环，没有队列、延迟或后台调度，也不会缓存或重放事件。
 
 ## trait、interface、继承、泛型与跨模块
 
@@ -362,7 +362,7 @@ changed 14
 
 ## 当前边界
 
-- **仅同步**：没有 `async` / `await`、`Task`、事件循环、定时器、协程 handler、`await sig`，也不支持“发射后稍后回调”或多等待者。`emit` 会在返回前完成全部处理器调用。
+- **仅同步**：signal 不接入事件循环——不能 `await sig`（报 `InvalidAwaitTarget`），处理器也不能是协程（静态签名检查要求返回 `void` 的普通函数）；不支持“发射后稍后回调”或多等待者。`emit` 会在返回前完成全部处理器调用。需要在发射时启动后台工作，可以在处理器里 `spawn` 一个任务（见[异步](/docs/async/)）。
 - **处理器检查**：函数/方法直接引用在 `connect` / `disconnect` / `is_connected` 处静态检查；lambda 与 `Callable` 变量只在 `emit` 时检查参数个数，不复查实参类型，也不检查返回类型（返回值被丢弃）。
 - **signal 不是值**：没有 `Signal[T]` 这样的通用类型，不能把 signal 本身存进变量、容器或传参；没有反射、序列化、一次性连接、优先级、过滤或聚合。
 - **没有跨线程能力**：当前语言/运行时未提供线程间共享 signal 的机制。

@@ -21,7 +21,8 @@ content/docs/
 │   ├── tutorial-functions-and-calls.md             教程 3：函数、调用语法与闭包
 │   ├── tutorial-objects-and-errors.md              教程 4：类、抽象与异常处理
 │   ├── tutorial-match-and-signals.md               教程 5：模式匹配与 signal 信号
-│   └── tutorial-project-and-tooling.md             教程 6：多文件项目、标准库与工具链
+│   ├── tutorial-project-and-tooling.md             教程 6：多文件项目、标准库与工具链
+│   └── tutorial-async.md                          教程 7：异步任务与事件循环
 ├── 语言指南
 │   ├── language-overview.md                       语言概览
 │   ├── syntax-basics.md                           基础语法
@@ -35,7 +36,8 @@ content/docs/
 │   ├── with.md                                    上下文管理 with
 │   ├── stdlib.md                                  标准库
 │   ├── closures.md                                函数值、lambda 与闭包
-│   └── signal.md                                  signal 信号（同步 v1）
+│   ├── signal.md                                  signal 信号（同步 v1）
+│   └── async.md                                   异步：Task、await 与事件循环
 └── 工程与参考
     ├── cli-diagnostics.md                         工具与诊断
     ├── runtime.md                                 编译器内部
@@ -43,10 +45,13 @@ content/docs/
     ├── selfhost-compiler.md                       自举编译器
     ├── project-commands.md                        项目命令 new / init
     ├── roadmap.md                                 路线图与限制
-    └── vscode-lsp.md                              VS Code 工具包与最小 LSP
+    ├── vscode-lsp.md                              VS Code 工具包与最小 LSP
+    ├── extensions.md                              扩展与可选库
+    ├── jadeer-godot.md                            jadeer.godot：接入 Godot
+    └── jadeer-collections.md                      jadeer-collections：数据结构库
 ```
 
-共 29 篇：入门 9 篇（总览、快速开始、项目结构与六篇教程）、语言指南 13 篇、工程与参考 7 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
+共 34 篇：入门 10 篇（总览、快速开始、项目结构与七篇教程）、语言指南 14 篇、工程与参考 10 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
 
 每篇文档顶部的 front matter 决定它属于哪个分组、如何排序：
 
@@ -62,7 +67,7 @@ navKey: language         # 可选，指定高亮的顶部导航项
 
 ## 教程体系与示例约定
 
-六篇教程按顺序讲同一个逐步长大的文本分析工具：`wordcount` → `wordreport` → `wordfilter` → 对象化报告器 → 事件驱动分析器 → 多文件 `wordlab`。
+六篇主线教程按顺序讲同一个逐步长大的文本分析工具：`wordcount` → `wordreport` → `wordfilter` → 对象化报告器 → 事件驱动分析器 → 多文件 `wordlab`；教程 7 是异步进阶篇，让多个统计作业并发运行。
 
 | # | 教程文件（同时是 slug） | 主要内容 | 贯穿程序 |
 |---:|---|---|---|
@@ -72,10 +77,11 @@ navKey: language         # 可选，指定高亮的顶部导航项
 | 4 | [tutorial-objects-and-errors.md](content/docs/tutorial-objects-and-errors.md) | 类、继承、枚举、泛型、抽象类、trait/接口、异常与 `with` | 对象化报告器 |
 | 5 | [tutorial-match-and-signals.md](content/docs/tutorial-match-and-signals.md) | `match` 模式、守卫与穷尽性，`signal` 声明、连接与同步发射 | 事件驱动分析器 |
 | 6 | [tutorial-project-and-tooling.md](content/docs/tutorial-project-and-tooling.md) | 多文件项目与导入、统一命令与底层工具、诊断 JSON、退出码、标准库 | `wordlab` |
+| 7 | [tutorial-async.md](content/docs/tutorial-async.md) | 协程、`Task[T]`、`await`、`spawn`、`sleep`、`yield_now`、惰性任务、虚拟时钟、任务失败处理 | 并发统计三个章节 |
 
-- 教程按编号顺序阅读。每篇开头列出前置条件，正文给出学习目标、最终效果、完整程序、运行命令与预期输出，结尾给出小结、练习和下一篇的入口（教程 6 指向参考页与路线图）。
+- 教程按编号顺序阅读。每篇开头列出前置条件，正文给出学习目标、最终效果、完整程序、运行命令与预期输出，结尾给出小结、练习和下一篇的入口（教程 6 指向教程 7，教程 7 指向参考页与路线图）。
 - 教程里的完整程序必须自足，必须是能通过当前 `build/selfhost/stage1.jbc` 编译并实际运行的程序；运行命令后的 `text` 块就是它的期望输出，不能凭推测填写。只展示函数或局部语句时，正文要明确说明它是片段以及接续在哪份完整程序上。
-- 单文件示例的目录约定是 `docs-site/examples/<名称>/main.jde`；教程相关示例使用 `tutorial-<主题>` 命名，已在 `examples/tutorial-wordcount/` 中登记。需要输入文件时，把输入文件放在示例目录里，并在验证用例中复制到运行目录。
+- 单文件示例的目录约定是 `docs-site/examples/<名称>/main.jde`；教程相关示例使用 `tutorial-<主题>` 命名：教程 1 的示例在 `examples/tutorial-wordcount/`，教程 7 的六个示例在 `examples/tutorial-async-*/`；异步参考页的两个示例在 `examples/async-hello/` 与 `examples/async-event-loop/`。教程 2–6 的步骤程序在各自的正文里逐段实测，尚未登记为示例目录。需要输入文件时，把输入文件放在示例目录里，并在验证用例中复制到运行目录。
 - 新增或修改可自动验证的示例时，必须登记到 `scripts/verify-examples.mjs` 的 `cases`（或新增、并由 npm script 调用的等价验证脚本）；`verify-examples` 会把 `examples/` 下未登记的顶层目录报告为问题。
 - 负例不要放进 `examples/`。应放到 `examples/` 之外的独立负例目录（例如 `docs-site/negatives/`），由专门的验证脚本断言 `jadeer check --json` 的退出码和 `diagnostics[].code`；运行期反例还要断言退出码与 stderr。教程 4–6 的多文件项目、标准输入、期望 stderr/退出码等用例，同样要先在验证脚本里增加相应能力并登记。
 - 当前的 `scripts/verify-examples.mjs` 依据自己的 `cases` 表检查单文件示例（程序参数、复制输入文件、`cwd`、stdout 比较）；`scripts/verify-toolchain.mjs` 负责三份自举镜像的一致性，并运行脚本中登记的代表性 fixture 与一个项目模式用例。具体支持的字段与当前覆盖范围以这两个脚本和 npm 命令的实际输出为准。
@@ -149,7 +155,7 @@ npm run verify:toolchain
 ```
 
 - `verify` 用 `stage1.jbc` 经 `jadeer-vm` 编译每个已登记示例，经 `jadeer-jbc validate` 校验镜像，再在隔离的临时目录中运行并比对 stdout。当前脚本对 stdout 做 CRLF→LF、去行尾空白与整段 trim 后比较；stderr 与退出码需要由专门的断言（或扩展后的脚本）检查。
-+- `verify:toolchain` 检查 `build/selfhost/stage1.jbc`、`stage2.jbc`、`stage3.jbc` 三份镜像逐字节一致，并运行脚本中登记的 fixture 代表用例（编译、validate、info、运行）与 `containers_project` 项目用例。登记的范围覆盖语言的各个特性与标准库的每个模块（含 `compiler/fixtures/runtime_foundations/` 下 JSON、路径、文件系统扩展、日志与随机数的自检用例）。它**不是**遍历 `compiler/fixtures/` 的全部文件；fixture 清单以 `scripts/verify-toolchain.mjs` 里的 `cases` 表为准，每条带 `expect` 的用例都会逐字比对 stdout。
+- `verify:toolchain` 检查 `build/selfhost/stage1.jbc`、`stage2.jbc`、`stage3.jbc` 三份镜像逐字节一致，并运行脚本中登记的 fixture 代表用例（编译、validate、info、运行）与 `containers_project` 项目用例。登记的范围覆盖语言的各个特性与标准库的每个模块（含 `compiler/fixtures/runtime_foundations/` 下 JSON、路径、文件系统扩展、日志与随机数的自检用例，以及 `compiler/fixtures/async_t1_tests/` 下协程、`await` 与 `spawn` 的正例）。它**不是**遍历 `compiler/fixtures/` 的全部文件；fixture 清单以 `scripts/verify-toolchain.mjs` 里的 `cases` 表为准，每条带 `expect` 的用例都会逐字比对 stdout。
 - `examples/` 中新增目录或教程示例时，要同步更新 `scripts/verify-examples.mjs` 的用例表（以及必要的验证脚本或 npm script），再更新本 README。未登记的顶层示例目录会让 `verify` 报错。
 
 ### 部署

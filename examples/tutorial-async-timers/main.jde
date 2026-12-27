@@ -1,0 +1,18 @@
+from std.async import spawn, sleep
+
+func report(name: String, ms: int) -> void:
+    print(name, "start")
+    await sleep(ms)
+    print(name, "done")
+
+func main() -> void:
+    var a: Task[void] = report("stats", 30)
+    var b: Task[void] = report("index", 10)
+    await a
+    await b
+    print("---")
+    var c: Task[void] = report("stats", 30)
+    var d: Task[void] = report("index", 10)
+    spawn[void](c)
+    spawn[void](d)
+    await sleep(100)

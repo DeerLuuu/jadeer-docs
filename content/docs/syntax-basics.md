@@ -3,7 +3,7 @@ title: 基础语法
 description: Jadeer 的缩进规则、注释、变量、运算符、控制流与函数。
 section: 语言指南
 order: 2
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 Jadeer 是一门静态类型语言。它的语法接近 Python：用缩进划分代码块，每条语句占一行，没有分号，代码块也不用花括号。
@@ -428,6 +428,10 @@ func main() -> void:
 
 :::warning 不要省略参数类型
 本页与教程中的函数都写全了参数类型。当前编译器对省略类型的形参使用未知类型：个别简单用法（例如把参数原样返回）可能通过检查，但稍一使用就可能编译失败，例如 `func show(x): print(x)` 会得到 `EmitError: print argument type '' is not supported by dynamic print`（错误信息中的空类型表示该形参没有类型）。请始终写明参数类型；返回类型省略时则按 `-> void` 处理。
+:::
+
+:::tip 函数体里可以写 await
+函数体里出现 `await` 的函数是协程：调用它得到一个任务，用 `await` 取结果。`await`、`spawn` 与事件循环的规则见[异步：Task、await 与事件循环](/docs/async/)。
 :::
 
 ## 调用函数时使用参数名
