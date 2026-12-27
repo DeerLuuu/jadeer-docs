@@ -222,7 +222,11 @@ txt-editor: ready
 godot_txt_editor: ok
 ```
 
-✅ **检查点**：能看到一条 Godot 4.8 启动横幅、`txt-editor: ready`，进程自然 exit 0。  
+✅ **检查点**：能看到一条 Godot 4.8 启动横幅、`txt-editor: ready`，进程自然 exit 0。
+
+![第 1 步：打开一个空的 720×480 Godot 4.8 窗口，标题为 Jadeer TXT Editor — Godot 4.8](/assets/tutorial/step01-empty-window.png)
+
+*图 1-1：第 1 步完成后的真实窗口：只有标题栏和一片空白客户区。此时还没有任何控件。*  
 这一步学会了：`ui_init` → `start` → `ui_run` → `shutdown`，以及 `ui_run(on_ready, on_process)` 的回调节奏。
 
 > 从现在开始，为了不让 `main.jde` 越写越乱，我们会把窗口逻辑移到 `TxtEditorWindow` 类，`main.jde` 只负责组装（组合根）。
@@ -301,7 +305,11 @@ txt-editor: clean
 godot_txt_editor: ok
 ```
 
-✅ **检查点**：功能与第 1 步一样，但 `main.jde` 已变成组合根，`TxtEditorWindow` 成为以后扩展的唯一窗口类。  
+✅ **检查点**：功能与第 1 步一样，但 `main.jde` 已变成组合根，`TxtEditorWindow` 成为以后扩展的唯一窗口类。
+
+![第 2 步：重构为 TxtEditorWindow 类后窗口内容不变](/assets/tutorial/step01-empty-window.png)
+
+*图 2-1：第 2 步只是把窗口逻辑搬进 `TxtEditorWindow` 类；界面与第 1 步相同，但 `main.jde` 已成为组合根。*  
 这一步学会了：**类 + 绑定方法作为 Callable**，以及把生命周期交给类管理。
 
 ---
@@ -395,7 +403,11 @@ func build() -> void:
 
 窗口不再一闪而过，而是显示 720×480 的编辑器外壳：顶部工具栏、路径框、空白编辑区与左侧两个空列表。关闭窗口后输出 `godot_txt_editor: ok`。
 
-✅ **检查点**：能看到完整布局、中文标题与“新建/打开/保存/撤销/重做/隐藏侧栏”按钮。  
+✅ **检查点**：能看到完整布局、中文标题与“新建/打开/保存/撤销/重做/隐藏侧栏”按钮。
+
+![第 3 步：默认深色主题下的编辑器外壳：工具栏、路径框、状态栏、左侧空侧栏与右侧 TextEdit](/assets/tutorial/step03-editor-shell.png)
+
+*图 3-1：第 3 步完成后的真实布局（尚未接入业务逻辑与主题）：顶部按钮与路径框、状态栏、左侧最近访问/历史版本/版本预览与右侧 `TextEdit`。*  
 这一步学会了：`Control` 显式布局、`Panel` 嵌套、`TextEdit/ItemList/LineEdit` 的创建与挂接。
 
 ---
@@ -506,7 +518,11 @@ var window: TxtEditorWindow = TxtEditorWindow.new(document)
 - 点击「撤销」/「重做」：文本恢复/重做，状态同步。
 - 点击「新建」：编辑器清空，状态栏归零。
 
-✅ **检查点**：文本编辑、撤销/重做、New 按钮与状态栏联动正常。  
+✅ **检查点**：文本编辑、撤销/重做、New 按钮与状态栏联动正常。
+
+![第 4 步：在编辑区输入文字后状态栏显示未保存 *、行数、字符数、词数](/assets/tutorial/step04-text-editing.png)
+
+*图 4-1：接入 `Document` 与 `text_changed` 后，在编辑区输入内容会立即更新状态栏计数与未保存标记 `*`（此阶段仍是 Godot 默认深色主题）。*  
 这一步学会了：**模型（Document）与视图（TxtEditorWindow）分离**，以及 `ui_on_text_changed`/`ui_on_pressed` 绑定方法。
 
 ---
@@ -582,7 +598,11 @@ ui_on_pressed(self.save_btn, self.on_save_pressed)
 3. 用记事本/编辑器确认文件存在；修改编辑器内容后点「打开」→ 恢复磁盘内容，日志 `txt-editor: loaded ...`。
 4. 输入不存在的路径点「打开」→ 状态栏显示无法打开，不崩溃。
 
-✅ **检查点**：可以新建/编辑/保存/重新加载一个 TXT 文件。  
+✅ **检查点**：可以新建/编辑/保存/重新加载一个 TXT 文件。
+
+![第 5 步：打开/保存文件后，路径与状态栏同步，未保存标记消失](/assets/tutorial/step05-open-save.png)
+
+*图 5-1：`Document.open_file/save_file` 接入后，路径框、状态栏历史/字符统计与编辑区内容一致；打开或保存完成后不再有 `*`。*  
 这一步学会了：`std.fs` 的 `read_text/write_text`、`get_string/set_string` 与 `LineEdit` 路径输入。
 
 ---
@@ -631,7 +651,11 @@ ui_on_input(self.on_input)
 - 按 `Ctrl+N` 清空到新文档。
 - 按住 Ctrl 再按 S 只触发一次（`echo` 过滤）；普通输入文字不会被当成快捷键。
 
-✅ **检查点**：按钮和快捷键调用的是同一个 `on_save_pressed`/`on_open_pressed`，没有重复逻辑。  
+✅ **检查点**：按钮和快捷键调用的是同一个 `on_save_pressed`/`on_open_pressed`，没有重复逻辑。
+
+![第 6 步：快捷键不改变界面，Ctrl+S 与按钮共用同一回调，界面状态与按保存按钮一致](/assets/tutorial/step05-open-save.png)
+
+*图 6-1：快捷键不新增控件：按 Ctrl+S/Ctrl+O/Ctrl+N 后界面与对应按钮操作相同（此图与第 5 步保存后的状态一致）。*  
 这一步学会了：`ui_on_input`、`InputEventKey` 属性读取、修饰键判断与 `keycode/physical_keycode` 双匹配。
 
 ---
@@ -787,7 +811,11 @@ self._refresh_history()
 3. 单击 `v00001.txt` → 下方预览显示 `版本 1`；双击或点「恢复所选版本」→ 编辑区变成 `版本 1`（状态栏出现 `*`）。
 4. 再次保存 → 产生 `v00003.txt`；磁盘文件是 `版本 1`。
 
-✅ **检查点**：历史目录 `<file>.history/vNNNNN.txt` 自动产生；预览不修改编辑区；恢复后只有保存才产生新版本。  
+✅ **检查点**：历史目录 `<file>.history/vNNNNN.txt` 自动产生；预览不修改编辑区；恢复后只有保存才产生新版本。
+
+![第 7 步：保存两版后侧栏历史版本列表出现 v00001.txt/v00002.txt，选择版本在下方预览](/assets/tutorial/step07-history.png)
+
+*图 7-1：接入 `HistoryStore` 后，保存两次产生 `v00001.txt` / `v00002.txt`；历史 `ItemList` 显示版本名，下方预览显示所选 `v00001.txt` 的内容，编辑区仍显示当前第二版。*  
 这一步学会了：**持久化格式独立为 HistoryStore**、`call0(list,"clear")`、`ItemList` 的信号区别（单击选中 vs 双击激活）。
 
 ---
@@ -883,7 +911,15 @@ elif kc == 66 or pkc == 66:   # B
 - 点「隐藏侧栏」：侧栏消失，编辑区从 x=222/w=490 扩到 x=8/w=704，按钮文字变为「显示侧栏」。
 - 再点一次恢复；Ctrl+B 效果相同。
 
-✅ **检查点**：侧栏可隐藏、最近文件可双击打开；没有重新创建控件，只是修改 `visible` 与编辑器几何。  
+✅ **检查点**：侧栏可隐藏、最近文件可双击打开；没有重新创建控件，只是修改 `visible` 与编辑器几何。
+
+![第 8 步：最近访问列表出现多个路径，历史版本仍显示](/assets/tutorial/step08-recent.png)
+
+*图 8-1：`RecentFiles` 接入后，最近访问列表显示最近使用路径；历史版本列表与预览同时保留。*
+
+![第 8 步：隐藏侧栏后按钮变为「显示侧栏」，编辑器扩展为全宽](/assets/tutorial/step08-sidebar-hidden.png)
+
+*图 8-2：按「隐藏侧栏」/Ctrl+B 后，侧栏不可见，编辑器从 x=222、宽 490 扩展为 x=8、宽 704；按钮文字变为「显示侧栏」。*  
 这一步学会了：`Control.visible`、`control_set_position/size` 的显式布局与 MRU 数据分离。
 
 ---
@@ -947,7 +983,9 @@ self.theme.style_sidebar(self.sidebar)
 
 窗口变为浅薄荷色背景、白色卡片侧栏、薄荷绿按钮与白色编辑区，中文按钮和文本清晰显示。
 
-![浅色薄荷主题：白色侧栏、薄荷按钮、近白编辑区](/assets/txt-editor-light-history.png)
+![第 9 步：换上浅色薄荷主题后的编辑器界面：白色卡片侧栏、薄荷按钮、近白编辑区与深色文字](/assets/tutorial/step09-light-theme.png)
+
+*图 9-1：`EditorTheme` 生效后的界面：背景浅薄荷、侧栏白色卡片、按钮薄荷绿、编辑区近白、文字深石板色；历史列表与预览和之前一致。*
 
 ✅ **检查点**：主题颜色生效、按钮 hover/pressed/focus 有层次、侧栏与背景区分明显、中文正常显示。  
 这一步学会了：用 `StyleBoxFlat` + Theme 统一整套 UI，而不是逐控件改颜色；主题/字体资源集中释放。
@@ -1020,6 +1058,10 @@ GODOT_TXT_EDITOR_SMOKE_PASS
 - [screenshot-history.png](https://github.com/DeerLuuu/jadeer-godot/blob/main/examples/godot_txt_editor/screenshot-history.png) — 保存两版后的历史界面
 
 ✅ **检查点**：`GODOT_TXT_EDITOR_SMOKE_PASS`，退出码 0，`live-before-shutdown=0`，历史文件 `v00001.txt` / `v00002.txt` 内容正确。
+
+![第 10 步：完成版 TXT 编辑器初始窗口（浅色主题，真实窗口截图）](/assets/tutorial/step10-final-smoke.png)
+
+*图 10-1：自动演示开始前的完成版窗口（720×480，浅色薄荷主题）；烟雾测试还会保存两版并抓取历史界面 `txt-editor-history.png`，见第 9 步图 9-1 与仓库中的 `screenshot-history.png`。*
 
 ---
 
