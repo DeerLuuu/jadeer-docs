@@ -96,6 +96,8 @@ CLI 扩展清单与 `executable` 是**本地可信配置**。运行扩展命令 
 
 ## 首个示例：`jadeer godot`（`jadeer-godot` CLI 0.1.0）
 
+`godot` 子命令的完整参数、输出、模板与示例已独立成页：[jadeer godot CLI：项目初始化、诊断与信息](/docs/godot-cli/)。
+
 扩展清单在仓库的 `extensions/jadeer-godot/jadeer-cli-extension.json`，`executable` 为 `sys/build/jadeer-godot-cli.exe`（C11 单文件 CLI，源码 `sys/cli/jadeer_godot_cli.c`）。它不加载 adapter/LibGodot DLL、不启动子进程、不联网，只做 init/doctor/info/help。
 
 **洁净 clone 先构建 CLI**（`sys/build/` 是 gitignored 本地产物；只编 CLI，不重建 adapter/LibGodot）：

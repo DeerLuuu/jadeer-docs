@@ -17,7 +17,7 @@ Jadeer 的核心发行版很小：语言、标准库与三个命令行工具。�
 完整实战教程：[示例教程：用 jadeer.godot 写一个 TXT 编辑器](/docs/godot-txt-editor/)（保存/加载、历史版本、可隐藏侧栏、最近访问与 Input 快捷键）。
 
 :::tip CLI 命令扩展
-另一类扩展是**命令行扩展**：独立清单 `jadeer-cli-extension.json` 把 `jadeer <name> ...` 注册进统一 CLI（与本文的运行时清单 `jadeer-extension.json` 完全分离，互不读取）。见 [CLI 命令扩展](/docs/cli-extensions/)：通用发现/帮助/子进程分发/退出码/信任边界，以及 `jadeer godot init/doctor/info/help`。
+另一类扩展是**命令行扩展**：独立清单 `jadeer-cli-extension.json` 把 `jadeer <name> ...` 注册进统一 CLI（与本文的运行时清单 `jadeer-extension.json` 完全分离，互不读取）。见 [CLI 命令扩展](/docs/cli-extensions/)：通用发现/帮助/子进程分发/退出码/信任边界；`godot` 命令完整参考见 [jadeer godot CLI](/docs/godot-cli/)（`init/doctor/info/help`）。
 :::
 
 ## 原生扩展怎样工作
