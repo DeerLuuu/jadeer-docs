@@ -48,10 +48,11 @@ content/docs/
     ├── vscode-lsp.md                              VS Code 工具包与最小 LSP
     ├── extensions.md                              扩展与可选库
     ├── jadeer-godot.md                            jadeer.godot：接入 Godot
-    └── jadeer-collections.md                      jadeer-collections：数据结构库
+    ├── jadeer-collections.md                      jadeer-collections：数据结构库
+    └── godot-txt-editor.md                        示例教程：用 jadeer.godot 写一个 TXT 编辑器
 ```
 
-共 34 篇：入门 10 篇（总览、快速开始、项目结构与七篇教程）、语言指南 14 篇、工程与参考 10 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
+共 35 篇：入门 10 篇（总览、快速开始、项目结构与七篇教程）、语言指南 14 篇、工程与参考 11 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
 
 每篇文档顶部的 front matter 决定它属于哪个分组、如何排序：
 

@@ -14,6 +14,8 @@ Jadeer 的核心发行版很小：语言、标准库与三个命令行工具。�
 | `jadeer-collections` | 可选库 | 十一种数据结构：队列、双端队列、环形缓冲、优先队列、LRU 缓存、前缀树、图、位集合、稀疏集合、并查集 | [jadeer-collections：数据结构库](/docs/jadeer-collections/) |
 | `jadeer-ecs` | 可选库（占位） | 尚未提供 API | — |
 
+完整实战教程：[示例教程：用 jadeer.godot 写一个 TXT 编辑器](/docs/godot-txt-editor/)（保存/加载、历史版本、可隐藏侧栏、最近访问与 Input 快捷键）。
+
 ## 原生扩展怎样工作
 
 一个扩展是一个目录，里面有一份 `jadeer-extension.json` 和它指向的动态库。运行时启动时读取所有清单，把清单里声明的函数登记到它指定的模块名下；编译器看到 `from std.<模块> import ...` 时，按清单里的签名做类型检查。
@@ -90,4 +92,4 @@ jadeer: compilation failed: 1 error(s), 0 warning(s)
 
 `jadeer-collections` 的模块在 `src/` 下，所以写成 `from src.queue import Queue`；`jadeer.godot` 是单个文件 `jadeer/godot.jde`，所以写成 `from jadeer.godot import init`。它内部会 `from std.godot import ...`，因此同时需要对应的原生扩展在查找路径上。
 
-相关页面：[jadeer.godot：接入 Godot](/docs/jadeer-godot/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[项目结构](/docs/project-structure/)、[工具与诊断](/docs/cli-diagnostics/)。
+相关页面：[jadeer.godot：接入 Godot](/docs/jadeer-godot/)、[教程：TXT 编辑器](/docs/godot-txt-editor/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[项目结构](/docs/project-structure/)、[工具与诊断](/docs/cli-diagnostics/)。

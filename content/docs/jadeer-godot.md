@@ -427,4 +427,4 @@ transform:
 - 没有 `await signal` 或 `await frame`：信号回调只在 `ui_run` 的轮询里执行，不能与事件循环组合。
 - 没有完整的 Godot API、通用资源加载器、多线程或 Packed 数组的高级封装；没有实现任何 IDE 应用。
 
-相关页面：[扩展与可选库](/docs/extensions/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[类与继承](/docs/classes/)、[路线图与限制](/docs/roadmap/)。
+相关页面：[教程：用 jadeer.godot 写一个 TXT 编辑器](/docs/godot-txt-editor/)、[扩展与可选库](/docs/extensions/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[类与继承](/docs/classes/)、[路线图与限制](/docs/roadmap/)。
