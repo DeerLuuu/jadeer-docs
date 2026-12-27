@@ -1,15 +1,15 @@
 ---
 title: jadeer.godot：接入 Godot
-description: 可选的 Jadeer × LibGodot 接入：安装 jadeer-godot 扩展与高层库 jadeer.godot，用句柄操作场景树、属性、方法调用与 Variant；窗口模式下用 ui_run、控件与信号搭建界面。完整 API 表与实测示例。
+description: 可选的 Jadeer × LibGodot 4.8 接入：安装 jadeer-godot 扩展与高层库 jadeer.godot，用句柄操作场景树、属性、方法调用与 Variant；窗口模式下用 ui_run、控件与信号、更多 UI 节点、Theme、Input System 与 UI transform/offset 搭建界面。
 section: 工程与参考
 order: 9
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 `jadeer.godot` 让 Jadeer 程序驱动 [Godot](https://godotengine.org/) 引擎：创建节点、读写属性、调用引擎方法、响应控件信号。它由两部分组成：
 
-- **原生扩展 `jadeer-godot`**（适配器 `jadeer-godot-sys.dll`）：把 LibGodot 的 C 接口暴露成模块 `std.godot` 下的 62 个函数。需要 LibGodot 4.6 与 Visual Studio 2022，目前只在 Windows x64 上验证。
-- **高层库 `jadeer.godot`**：一个纯 Jadeer 文件 `jadeer/godot.jde`，把 `std.godot` 的句柄包装成值类、树操作、类型化方法调用和 UI 辅助函数。它不含任何 native 代码，本身也不是扩展——只是一个普通项目模块。
+- **原生扩展 `jadeer-godot`**（适配器 `jadeer-godot-sys.dll`）：把 LibGodot 的 C 接口暴露成模块 `std.godot` 下的 62 个函数（54 exports，manifest 0.4.0）。需要 LibGodot **4.8-stable** 与 Visual Studio 2022，目前只在 Windows x64 上验证。
+- **高层库 `jadeer.godot`**：一个纯 Jadeer 文件 `jadeer/godot.jde`，把 `std.godot` 的句柄包装成值类、树操作、类型化方法调用和 UI 辅助函数；M5 进一步提供更多 UI 节点、Theme、Input System 与 UI transform/offset。它不含任何 native 代码，本身也不是扩展——只是一个普通项目模块。
 
 :::warning 可选组件
 两者都不在核心里，`jadeer.exe`、`jadeer-vm.exe` 与标准库不依赖它们。没有安装扩展时，任何导入 `std.godot` 或 `jadeer.godot` 的程序都会在编译期得到 `MissingExtension`。扩展的发现规则见[扩展与可选库](/docs/extensions/)。
@@ -18,7 +18,7 @@ updated: 2026-12-27
 ## 安装
 
 1. **取得仓库**：扩展与高层库都在 Jadeer 仓库的 `extensions/jadeer-godot/` 下；独立仓库是 [DeerLuuu/jadeer-godot](https://github.com/DeerLuuu/jadeer-godot)。
-2. **构建适配器**（需要 VS 2022 与一份按 `disable_path_overrides=no` 构建的 LibGodot 4.6-stable）：
+2. **构建适配器**（需要 VS 2022 与一份按 `disable_path_overrides=no` 构建的 LibGodot 4.8-stable；`m0/build-libgodot.ps1` 固定 tag `4.8-stable` / commit `6b1d9928…`，并自动应用 4.8 的 Windows cleanup patch）：
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File extensions\jadeer-godot\sys\build.ps1
@@ -28,7 +28,7 @@ updated: 2026-12-27
 3. **让运行时找到扩展**：从 Jadeer 仓库根运行 `jadeer run`（它会查找当前目录下的 `extensions/`），或者设置 `JADEER_EXTENSION_PATH` 指向仓库的 `extensions` 目录。
 4. **把高层库放进项目**：把 `extensions/jadeer-godot/lib/jadeer/` 复制到项目的源码根下，使它成为 `<源码根>/jadeer/godot.jde`，然后用 `from jadeer.godot import ...` 导入。
 
-仓库自带的测试工程可以直接用来试跑：`examples/godot_headless_project`（无窗口）与 `examples/godot_ui_project`（带窗口）。下面所有示例都从仓库根运行，因此工程路径写成相对仓库根的形式。
+仓库自带的测试工程可以直接用来试跑：`examples/godot_headless_project`（无窗口）、`examples/godot_ui_project`（M4.5 窗口）以及 `examples/godot_ui_m5_project`（M5 窗口，含 7 个 InputMap action 与 defensive `accessibility_support=2`）。下面所有示例都从仓库根运行，因此工程路径写成相对仓库根的形式。
 
 ## 无窗口模式
 
@@ -62,7 +62,7 @@ jadeer run .\app\main.jde --sema-root .\app
 ```
 
 ```text
-Godot Engine v4.6.stable.custom_build.89cea1439 (2026-01-25 12:41:41 UTC) - https://godotengine.org
+Godot Engine v4.8.stable.custom_build.6b1d9928d (2026-12-10 10:22:37 UTC) - https://godotengine.org
 
 10.0 20.0
 true
@@ -130,7 +130,7 @@ jadeer run .\app\main.jde --sema-root .\app
 ```
 
 ```text
-Godot Engine v4.6.stable.custom_build.89cea1439 (2026-01-25 12:41:41 UTC) - https://godotengine.org
+Godot Engine v4.8.stable.custom_build.6b1d9928d (2026-12-10 10:22:37 UTC) - https://godotengine.org
 OpenGL API 3.3.0 - Build 32.0.101.6733 - Compatibility - Using Device: Intel - Intel(R) RaptorLake-S Mobile Graphics Controller
 
 等待点击
@@ -279,9 +279,140 @@ ui: subscriptions 0
 
 可以直接从 `jadeer.godot` 导入：
 
-- 事件：`UI_EVENT_READY`（1）、`UI_EVENT_FRAME`（2）、`UI_EVENT_SIGNAL`（3）、`UI_EVENT_QUIT`（4）。
-- 信号：`UI_SIGNAL_BUTTON_PRESSED`（1）、`UI_SIGNAL_TEXT_CHANGED`（2）、`UI_SIGNAL_LINE_EDIT_TEXT_CHANGED`（3）、`UI_SIGNAL_WINDOW_CLOSE_REQUESTED`（4）、`UI_SIGNAL_GUI_INPUT`（5）。
-- `UI_OP_*`：22 个底层操作码，只在直接使用 `std.godot.ui_op` 时需要。
+- 事件：`UI_EVENT_READY`（1）、`UI_EVENT_FRAME`（2）、`UI_EVENT_SIGNAL`（3）、`UI_EVENT_QUIT`（4）、`UI_EVENT_INPUT`（5）。
+- 信号：M4.5 的 `UI_SIGNAL_BUTTON_PRESSED`（1）、`UI_SIGNAL_TEXT_CHANGED`（2）、`UI_SIGNAL_LINE_EDIT_TEXT_CHANGED`（3）、`UI_SIGNAL_WINDOW_CLOSE_REQUESTED`（4）、`UI_SIGNAL_GUI_INPUT`（5）；M5 追加 `UI_SIGNAL_TOGGLED`（6）到 `UI_SIGNAL_SPLIT_DRAG_ENDED`（33）共 28 个新信号（含 Tree/ItemList/Tab/Popup/OptionButton/FileDialog/Scroll/RichText/Split 等）。
+- `UI_OP_*`：既有 22 个底层操作码保持不变；M5 追加 `UI_OP_SINGLETON_GET`（44）、`UI_OP_BORROWED_OBJECT_FROM_VARIANT`（45）、`UI_OP_INPUT_GET_VECTOR`（100），只在直接使用 `std.godot.ui_op` 时需要。
+
+## M5：更多 UI 节点、Theme、Input 与 transform/offset
+
+M5 在 M4.5 之上是 **additive** 扩展：v0 / Phase 1 / M4.5 的签名保持不变；**不增加 manifest 函数或导出**（仍为 0.4.0 / 62 函数 / 54 exports），新能力通过既有 `ui_poll` / `ui_op` 与通用 object 调用实现。本库不包含任何 IDE 应用。
+
+### 更多 UI 节点
+
+M5 新增 22 个节点创建 helper（返回 detached、SHIM-OWNED 句柄，需 `add_child` 挂树），以及 1 个纹理资源 helper：
+
+| 分组 | 函数 |
+|---|---|
+| 列表/树 | `tree_create()`、`item_list_create()`、`tab_container_create()`、`scroll_container_create()` |
+| 对话框/菜单 | `file_dialog_create()`、`popup_menu_create()`、`option_button_create()`、`menu_bar_create()`、`menu_button_create(text)` |
+| 选择/输入 | `check_box_create(text)`、`check_button_create(text)`、`spin_box_create()` |
+| 显示 | `progress_bar_create()`、`rich_text_label_create(text)`、`texture_rect_create()`、`color_rect_create()`、`h_separator_create()`、`v_separator_create()` |
+| 容器 | `h_split_container_create()`、`v_split_container_create()`、`panel_create()`、`panel_container_create()` |
+| 资源 | `placeholder_texture_create(width, height)` |
+
+常用节点操作 helper（完整签名见扩展目录下的 `lib/README.md`）：
+
+```text
+tree_create_item / tree_create_root / tree_get_root / tree_clear
+tree_item_set_text / tree_item_get_text / tree_item_set_checked
+tree_set_selected / tree_get_selected
+item_list_add_item / item_list_get_item_count / item_list_get_item_text / item_list_select
+tab_container_add_page / tab_container_get_tab_count / tab_container_set_current_tab
+popup_menu_add_item / popup_menu_get_item_id / popup_menu_get_item_text
+option_button_add_item / option_button_select / option_button_get_selected
+progress_bar_set_value / progress_bar_get_value
+rich_text_label_append_text / rich_text_label_get_parsed_text / rich_text_label_clear
+split_container_get_split_offset / split_container_set_split_offset
+spin_box_set_value / spin_box_get_value
+texture_rect_set_texture / texture_rect_get_texture
+color_rect_set_color / color_rect_get_color
+menu_bar_get_menu_count / menu_bar_get_menu_title
+```
+
+新增的 28 个信号（6..33）可用通用 `ui_on_signal(target, code, cb)` 或对应的 typed helper（如 `ui_on_toggled`、`ui_on_tab_changed`、`ui_on_tree_item_selected`、`ui_on_item_list_selected`、`ui_on_value_changed`、`ui_on_file_selected`、`ui_on_split_dragged` 等）注册；`ui_run` 的 `on_process`/回调中事件按 `INPUT → SIGNAL → FRAME` 顺序执行。
+
+### Theme
+
+Theme 相关 API 覆盖六类 item：`color`、`constant`、`font`、`font_size`、`stylebox`、`icon`。每个类别提供 `theme_set_*` / `theme_get_*` / `theme_has_*` / `theme_clear_*`。
+
+- defaults：`theme_get/set_default_font`、`theme_get/set_default_font_size`、`theme_get/set_default_base_scale`；`theme_clear(theme)` 清空六类 item 并复位 defaults。
+- `StyleBoxFlat`：`stylebox_flat_new()` 及 `bg_color`、`border_color`、`corner_radius`、`border_width`、`content_margin` 常用属性。
+- 字体：`font_load_dynamic(path)`（失败时释放字体句柄并抛 `HostError`，消息含 `load_dynamic_font`）。
+- 主题来源：`theme_db_get_default_theme()`、`theme_db_get_project_theme()`（无项目主题返回 `0`）。
+- 应用与覆盖：`control_set_theme` / `control_get_theme`；`control_add/remove/has_theme_*_override`；`control_get_theme_*(control, name, theme_type)`。
+- 资源保存/加载：`theme_save(theme, path)` 与 `theme_load(path)` 支持**绝对路径 `.tres`** 的 Theme round-trip；这不是通用资源加载 API。
+
+常用 helper 分组：
+
+```text
+theme_set/get/has/clear_{color,constant,font,font_size,stylebox,icon}
+theme_set/get_default_{font,font_size,base_scale}
+theme_clear
+stylebox_flat_new / stylebox_flat_set/get_bg_color / border_color
+stylebox_flat_set_corner_radius_all / border_width_all / content_margin_all
+font_load_dynamic
+theme_db_get_default_theme / theme_db_get_project_theme
+control_get_theme / control_add/remove/has_theme_*_override
+control_get_theme_{color,constant,font,font_size,stylebox,icon}
+theme_save / theme_load
+```
+
+### Input System
+
+Input System 是本阶段最高优先能力。它提供五类 InputEvent、Input singleton 轮询、InputMap、焦点、Shortcut 与剪贴板 API。
+
+| 类别 | 主要 API |
+|---|---|
+| InputEvent 构造 | `input_event_key_new`、`input_event_mouse_button_new`、`input_event_mouse_motion_new`、`input_event_joypad_button_new`、`input_event_joypad_motion_new` |
+| InputEvent 读取 | `input_event_get_class`、`input_event_get_{bool,i64,f64,string,vector2}`、`input_event_get_modifiers_mask`、`input_event_is_pressed/is_echo`；Key 的 `input_event_keycode/physical_keycode/key_label/unicode` 与 `input_event_ctrl/shift/alt/meta_pressed`；Mouse 的 `button_index/position/global_position/relative/velocity/double_click/button_mask`；Joypad 的 `button_index/pressure/axis/axis_value` |
+| Input 轮询 | `input_action_pressed/just_pressed/just_released(action, exact_match=false)`、`input_action_strength/raw_strength`、`input_axis`、`input_vector`、`input_mouse_button_pressed/mask`、`input_key_pressed`、`input_physical_key_pressed`、`input_connected_joypads`、`input_joy_button_pressed`、`input_joy_axis`、`input_joy_name` |
+| 合成/事件泵 | `input_parse_event(event)`、`input_action_press(action, strength=1.0)`、`input_action_release(action)`、`input_flush_buffered_events()` |
+| InputMap | `input_map_add_action/erase_action/has_action`、`input_map_action_add_event/erase_event/erase_events/has_event/get_events`、`input_map_action_get/set_deadzone`、`input_map_get_actions`、`input_map_load_from_project_settings` |
+| 焦点/快捷键/剪贴板 | `control_grab_focus/release_focus/has_focus`、`control_set/get_focus_mode`、`shortcut_new/add_event/event_count/matches`、`button_set/get_shortcut`、`clipboard_set/get` |
+| 输入事件回调 | `ui_on_input(cb) -> int`、`ui_off_input(id)`、`ui_input_handler_count()`；`cb(event_handle: int)` 收到借用的 InputEvent Object 句柄 |
+
+在 `ui_run` 中，引擎窗口输入会以 `UI_EVENT_INPUT`（5）事件进入 `ui_on_input` handler，顺序为 `INPUT → SIGNAL → FRAME`；内部 `window_input` relay 不会消费事件、不会抢占焦点，也不计入 `ui_subscription_count()`。真实窗口 smoke 已验证中文 Unicode、虚拟键、鼠标、CheckBox、Ctrl+S Shortcut、Clipboard 与合成手柄。
+
+**关于 `just_pressed` / `just_released`：**
+
+Godot 原生 `Input.is_action_just_pressed` / `is_action_just_released` 只在原生 `_process` 迭代内为 true；`ui_run` 的 `on_process` 在 `jadeer-vm` 的轮询返回后执行，恰好已越过这一帧。因此高层库采用纯 Jadeer 的 **一帧边沿检测**：
+
+- `input_action_just_pressed` / `input_action_just_released` 只在 `ui_run` 的 `on_process` 回调（含同步子函数）中有效；
+- 在 `on_ready`、`INPUT`/`SIGNAL`/`gui_input` 回调、`ui_run` 之前或之后调用恒返回 `false`；
+- 每帧首次查询采样 `input_action_pressed`，随后同帧重复调用返回已保存的结果；下一 `on_process` 帧才重新采样；
+- 未查询的帧不会后台采样；用户应每帧在 `on_process` 中查询；
+- 底层 raw `Input.is_action_just_*` 的引擎语义不变；高层不伪造 raw 事件。
+
+### UI transform / offset
+
+高层 API 同时覆盖 Control 布局 offset 与 4.8 的 UI transform / `offset_transform_*`：
+
+```text
+offsets:
+  control_set/get_offset(control, side, value)       # side 0..3
+  control_set_offsets(control, left, top, right, bottom)
+  control_get/set_offset_{left,top,right,bottom}
+geometry:
+  control_set/get_position
+  control_set/get_global_position
+  control_set/get_size
+  control_get/set_custom_minimum_size
+  control_set_min_size
+transform:
+  control_get/set_rotation
+  control_get/set_rotation_degrees
+  control_get/set_scale
+  control_get/set_pivot_offset
+  control_get/set_pivot_offset_ratio
+  control_get_combined_pivot_offset
+  control_get_transform
+  control_get_global_transform
+4.8 offset_transform:
+  control_get/set_offset_transform_{enabled,position,position_ratio,
+    rotation,scale,pivot,pivot_ratio,visual_only}
+```
+
+语义要点：
+
+- Control 的 `offset_left/top/right/bottom` 与 `position` / `size` / `global_position` 会互相影响；放在 Container 中时布局排序会覆盖直接设置的 offset/几何值。
+- `control_get_transform()` / `control_get_global_transform()` 返回六分量 `Transform2D`；Control **没有** `transform` 属性，也**没有** `control_set_transform`。
+- `offset_transform_*` 是 4.8 新增的 8 个属性：
+  - `visual_only=true`：offset transform 只进入视觉/命中画布，不进入 `get_transform()`；
+  - `visual_only=false`：进入 `get_transform()`，命中随视觉变换；
+  - `enabled=false`、`position_ratio` / `pivot_ratio` 等按引擎规则与控件尺寸联动。
+- 子节点继承、`clip_contents`、容器布局稳定性与鼠标命中等均由 4.8 实测验证。
+
+**限制：** 不做 IDE 应用；不提供 `control_set_transform`；不提供 `await signal`/`await frame`、通用资源加载器、完整 Godot API、多线程或跨平台。
 
 ## 低层 `std.godot`
 
@@ -292,8 +423,8 @@ ui: subscriptions 0
 - 引擎与适配器的失败抛出宿主异常 `HostBadArg`、`HostBadState`、`HostIO`、`HostError` 等，消息以 `std.godot.<函数>:` 开头，不能用 `except` 捕获。例如对字符串属性调用 `get_f64` 得到 `HostError`，在 `shutdown` 之后再 `start()` 得到 `HostBadState`。
 - 高层库自己会抛出**可以捕获**的语言异常：`ValueError`（未知的信号编号、重复调用 `ui_run` 等）与 `TypeError`（值类取值器拿到的 Variant 类型不对，例如对根窗口调用 `node2d_get_position`）。
 - 句柄不归垃圾回收管理：丢失句柄变量不会释放原生资源。每次 `node_destroy` / `variant_destroy` / `object_release` 都要自己写。
-- 目前只有 Windows x64 与 LibGodot 4.6-stable 一个组合经过验证；窗口模式使用 OpenGL 3（`gl_compatibility`）。
+- 目前使用 Windows x64 + **LibGodot 4.8-stable**（tag `4.8-stable`，commit `6b1d9928…`）；窗口模式使用 OpenGL 3（`gl_compatibility`）。`jadeer-godot` 构建需要应用仓库内的 4.8 Windows cleanup patch，窗口测试工程带 `accessibility_support=2` 作为防御配置。
 - 没有 `await signal` 或 `await frame`：信号回调只在 `ui_run` 的轮询里执行，不能与事件循环组合。
-- 没有完整的 Godot API、资源加载器、多线程或 Packed 数组的高级封装；Packed*/NodePath 等只能作为 Variant 的 `type_of` / `clone` / `destroy` 对象。
+- 没有完整的 Godot API、通用资源加载器、多线程或 Packed 数组的高级封装；没有实现任何 IDE 应用。
 
 相关页面：[扩展与可选库](/docs/extensions/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[类与继承](/docs/classes/)、[路线图与限制](/docs/roadmap/)。
