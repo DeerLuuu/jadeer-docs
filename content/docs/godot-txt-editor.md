@@ -1,6 +1,6 @@
 ---
 title: 示例教程：用 jadeer.godot 写一个 TXT 编辑器
-description: 用类分层组织一个真实 LibGodot 4.8 窗口应用：Document、HistoryStore、RecentFiles、EditorTheme 与 TxtEditorWindow 各司其职；实现保存/加载、自动历史版本、可隐藏侧边栏、最近访问、版本预览、撤销重做与快捷键。包含界面截图、类设计图、逐类讲解与全部源码。
+description: 用类分层组织一个真实 LibGodot 4.8 窗口应用：Document、HistoryStore、RecentFiles、EditorTheme 与 TxtEditorWindow 各司其职；实现保存/加载、自动历史版本、可隐藏侧边栏、最近访问、版本预览、撤销重做与快捷键，并使用浅色薄荷主题。包含界面截图、类设计图、逐类讲解与全部源码。
 section: 工程与参考
 order: 11
 updated: 2026-12-28
@@ -14,7 +14,7 @@ updated: 2026-12-28
 
 ![Jadeer TXT 编辑器：720×480 窗口，左侧可隐藏侧栏显示最近访问文件与历史版本 v00001/v00002，右侧编辑区显示 Second version 中文](/assets/txt-editor-history.png)
 
-*图 1：真实运行窗口（720×480，DPI-aware 抓图）。演示自测保存两版后，侧栏历史列表出现 `v00001.txt` / `v00002.txt`，最近访问列表记录当前文件；编辑区显示第二版中文内容。*
+*图 1：真实运行窗口（720×480，DPI-aware 抓图，浅色薄荷主题）。演示自测保存两版后，侧栏历史列表出现 `v00001.txt` / `v00002.txt`，最近访问列表记录当前文件；编辑区显示第二版中文内容。*
 
 ![Jadeer TXT 编辑器初始窗口：工具栏、路径框、状态栏、侧栏与编辑区](/assets/txt-editor-window.png)
 
@@ -32,7 +32,7 @@ updated: 2026-12-28
 | 可隐藏侧栏 | `TxtEditorWindow._toggle_sidebar()` 改 `visible`，隐藏时编辑器从 x=222/宽 490 扩展到 x=8/宽 704 |
 | 状态栏统计 | `Document.lines/chars/words` + `TxtEditorWindow._update_status()` |
 | 输入快捷键 | `TxtEditorWindow.on_input(InputEvent)`：Ctrl+S/O/N/B 调绑定方法 |
-| 中文界面 / 内容 | `EditorTheme`：`Theme` + `FontFile.load_dynamic_font(msyh.ttc)` |
+| 中文界面与浅色主题 | `EditorTheme`：浅色薄荷 `Theme`（StyleBoxFlat/颜色/圆角/焦点环）+ `FontFile.load_dynamic_font(msyh.ttc)` |
 | 演示自测 | `TxtEditorWindow` 的 `_demo_step()`：`go.txt` → 保存两版 → `go2.txt` → 加载/侧栏/恢复/退出 |
 
 ## 类设计：不再是一整块脚本
@@ -100,9 +100,10 @@ main.jde
 ```text
 Window (root)
 └── stage Control (720×480)
+    ├── Panel (background, theme.style_background)
     ├── Button ×6 + LineEdit (toolbar)
     ├── Label (status)
-    ├── Panel (sidebar)
+    ├── Panel (sidebar, theme.style_sidebar)
     │   ├── Label / ItemList (recent)
     │   ├── Label / ItemList (history)
     │   ├── Label (preview caption) / Label (preview)
@@ -190,30 +191,58 @@ class RecentFiles:
 
 每次打开或保存都会 `remember`；`TxtEditorWindow._refresh_recent_list()` 用 `call0(recent_list,"clear")` 清空 `ItemList`，再逐个 `item_list_add_item`。双击列表项触发 `on_recent_activated`，将路径写回路径框并调用 `_open_current()`。为了不让“最近访问”依赖原生对话框，示例使用工具栏路径 `LineEdit`。
 
-### 4. EditorTheme：把资源句柄关在类里
+### 4. EditorTheme：把浅色主题和资源句柄关在类里
 
-`app/editor_theme.jde` 管两个 Godot 资源句柄：`theme_handle`、`font_handle`。
+`app/editor_theme.jde` 负责两件事：**一套统一的小清新浅色配色**与两个 Godot 资源句柄（`theme_handle`、`font_handle`）的生命周期。
+
+配色集中定义为模块常量：
+
+```jadeer
+const COL_BG: Color = Color.new(0.953, 0.973, 0.961, 1.0)        # F3F8F5 背景
+const COL_CARD: Color = Color.new(1.0, 1.0, 1.0, 1.0)            # FFFFFF 卡片
+const COL_EDITOR: Color = Color.new(0.992, 0.998, 0.995, 1.0)    # FDFFFE 编辑区
+const COL_TEXT: Color = Color.new(0.18, 0.25, 0.27, 1.0)         # 2E4045 文字
+const COL_ACCENT: Color = Color.new(0.86, 0.95, 0.92, 1.0)       # DBF2EB 按钮
+const COL_ACCENT_HOVER: Color = Color.new(0.77, 0.92, 0.88, 1.0) # C4EBE0
+const COL_ACCENT_PRESS: Color = Color.new(0.66, 0.86, 0.81, 1.0) # A8DBD0
+const COL_BORDER: Color = Color.new(0.74, 0.85, 0.81, 1.0)       # BCD9CF 边框
+const COL_FOCUS: Color = Color.new(0.35, 0.65, 0.59, 1.0)        # 59A697 焦点
+```
+
+`install(stage)` 创建 `Theme`，加载 `msyh.ttc`（失败则退回默认字体），然后用 `StyleBoxFlat` 和 Theme API 设置各控件：
+
+- `Panel` / `PanelContainer`：背景 `F3F8F5`；
+- `Button`：normal / hover / pressed / focus / disabled 五套圆角 8 的 StyleBox，薄荷绿底、深石板色字、2px 焦点环；
+- `LineEdit`：白色圆角输入框 + 焦点描边；
+- `TextEdit`：近白编辑区、深色文字、浅绿色选区与焦点描边；
+- `ItemList`：白色圆角列表、薄荷色选中行、深色文字；
+- `Label`：深石板色文字；
+- 侧栏与背景通过 `control_add_theme_stylebox_override` 分别覆盖为白色卡片 / 浅薄荷底。
 
 ```jadeer
 func install(stage: int) -> void:
-    if not file_exists(FONT_PATH):
-        return
     self.theme_handle = theme_new()
-    self.font_handle = font_load_dynamic(FONT_PATH)
-    theme_set_default_font(self.theme_handle, self.font_handle)
+    if file_exists(FONT_PATH):
+        self.font_handle = font_load_dynamic(FONT_PATH)
+        theme_set_default_font(self.theme_handle, self.font_handle)
     theme_set_default_font_size(self.theme_handle, FONT_SIZE)
+    self.background_sb = self._box(COL_BG, COL_BG, 0, 0, 0.0)
+    self.sidebar_sb = self._box(COL_CARD, COL_BORDER, 10, 1, 8.0)
+    # ... Button / LineEdit / TextEdit / ItemList 的 stylebox 与颜色 ...
     control_set_theme(stage, self.theme_handle)
 
-func release() -> void:
-    if self.theme_handle != 0:
-        object_release(self.theme_handle)
-        self.theme_handle = 0
-    if self.font_handle != 0:
-        object_release(self.font_handle)
-        self.font_handle = 0
+func style_background(panel: int) -> void:
+    if self.theme_handle != 0 and self.background_sb != 0:
+        control_add_theme_stylebox_override(panel, "panel", self.background_sb)
+
+func style_sidebar(panel: int) -> void:
+    if self.theme_handle != 0 and self.sidebar_sb != 0:
+        control_add_theme_stylebox_override(panel, "panel", self.sidebar_sb)
 ```
 
-`Theme` 设置到 `stage` 后由子控件继承；`msyh.ttc` 可用时中文按钮/状态/编辑区都能正确显示（截图 1 即如此），缺失时 install 直接返回、默认主题仍可运行。资源必须在所有节点销毁后释放，`TxtEditorWindow.cleanup()` 负责这个顺序。
+`_box(bg, border, radius, border_width, margin)` 封装 `stylebox_flat_new()` + 四个 setter，并把每个 StyleBoxFlat 句柄记录到 `styleboxes` 数组。`release()` 在所有节点销毁后依次释放 `theme_handle`、`font_handle` 和全部 stylebox。`TxtEditorWindow.build()` 调用 `theme.install(stage)`、加入背景 `Panel` 后调用 `theme.style_background(background)`，并在创建侧栏 `Panel` 后调用 `theme.style_sidebar(sidebar)`；其余控件通过 Theme 继承自动得到样式。
+
+这样 UI 不再使用 Godot 默认深色配色，整体呈现清爽的薄荷浅色主题；同时资源的创建/赋值/释放全部集中在 `EditorTheme` 类里。
 
 ### 5. TxtEditorWindow：视图 + 控制器
 
@@ -544,31 +573,138 @@ class RecentFiles:
 ```
 
 ```jadeer title="examples/godot_txt_editor/app/editor_theme.jde"
-# EditorTheme — programmatic Chinese-capable theme for the TXT editor.
+# EditorTheme — fresh light mint Theme for the TXT editor.
 #
-# Uses the optional jadeer.godot Theme/Font API. If the system font is absent,
-# install() is a no-op and the editor keeps Godot's default theme.
+# All styling lives here: a light mint background, white cards/inputs, soft
+# mint buttons, dark slate text, rounded corners and a visible focus ring.
+# Theme uses only the high-level jadeer.godot Theme/StyleBoxFlat/Font API.
+# If msyh.ttc is absent, the palette still applies and Godot's default font is
+# used.
 
 from std.fs import exists as file_exists
 from jadeer.godot import theme_new, font_load_dynamic, theme_set_default_font
-from jadeer.godot import theme_set_default_font_size, control_set_theme, object_release
+from jadeer.godot import theme_set_default_font_size, theme_set_color, theme_set_font_size
+from jadeer.godot import theme_set_stylebox, stylebox_flat_new
+from jadeer.godot import stylebox_flat_set_bg_color, stylebox_flat_set_border_color
+from jadeer.godot import stylebox_flat_set_corner_radius_all, stylebox_flat_set_border_width_all
+from jadeer.godot import stylebox_flat_set_content_margin_all, control_set_theme
+from jadeer.godot import control_add_theme_stylebox_override, object_release, Color
 
 const FONT_PATH: String = "C:\\Windows\\Fonts\\msyh.ttc"
-const FONT_SIZE: int = 15
+const FONT_SIZE: int = 14
+
+# Fresh light palette (soft mint / ivory / slate)
+const COL_BG: Color = Color.new(0.953, 0.973, 0.961, 1.0)             # F3F8F5
+const COL_CARD: Color = Color.new(1.0, 1.0, 1.0, 1.0)                 # FFFFFF
+const COL_EDITOR: Color = Color.new(0.992, 0.998, 0.995, 1.0)        # FDFFFE
+const COL_TEXT: Color = Color.new(0.18, 0.25, 0.27, 1.0)             # 2E4045
+const COL_MUTED: Color = Color.new(0.40, 0.50, 0.52, 1.0)            # 667F85
+const COL_ACCENT: Color = Color.new(0.86, 0.95, 0.92, 1.0)           # DBF2EB
+const COL_ACCENT_HOVER: Color = Color.new(0.77, 0.92, 0.88, 1.0)     # C4EBE0
+const COL_ACCENT_PRESS: Color = Color.new(0.66, 0.86, 0.81, 1.0)     # A8DBD0
+const COL_BORDER: Color = Color.new(0.74, 0.85, 0.81, 1.0)           # BCD9CF
+const COL_FOCUS: Color = Color.new(0.35, 0.65, 0.59, 1.0)            # 59A697
+const COL_SELECTED: Color = Color.new(0.82, 0.94, 0.90, 1.0)         # D1F0E6
+const COL_DISABLED: Color = Color.new(0.92, 0.94, 0.93, 1.0)         # EBEFED
+const COL_TRANSPARENT: Color = Color.new(0.0, 0.0, 0.0, 0.0)
 
 
 class EditorTheme:
     var theme_handle: int = 0
     var font_handle: int = 0
+    var styleboxes: Array[int] = []
+    var background_sb: int = 0
+    var sidebar_sb: int = 0
+
+    func _box(bg: Color, border: Color, radius: int, border_width: int, margin: float) -> int:
+        var sb: int = stylebox_flat_new()
+        self.styleboxes.append(sb)
+        stylebox_flat_set_bg_color(sb, bg)
+        stylebox_flat_set_border_color(sb, border)
+        stylebox_flat_set_corner_radius_all(sb, radius)
+        stylebox_flat_set_border_width_all(sb, border_width)
+        stylebox_flat_set_content_margin_all(sb, margin)
+        return sb
 
     func install(stage: int) -> void:
-        if not file_exists(FONT_PATH):
-            return
         self.theme_handle = theme_new()
-        self.font_handle = font_load_dynamic(FONT_PATH)
-        theme_set_default_font(self.theme_handle, self.font_handle)
+        if file_exists(FONT_PATH):
+            self.font_handle = font_load_dynamic(FONT_PATH)
+            theme_set_default_font(self.theme_handle, self.font_handle)
         theme_set_default_font_size(self.theme_handle, FONT_SIZE)
+
+        # ---- background / cards -------------------------------------------
+        self.background_sb = self._box(COL_BG, COL_BG, 0, 0, 0.0)
+        self.sidebar_sb = self._box(COL_CARD, COL_BORDER, 10, 1, 8.0)
+        var panel_sb: int = self._box(COL_BG, COL_BG, 0, 0, 0.0)
+        theme_set_stylebox(self.theme_handle, "panel", "Panel", panel_sb)
+        theme_set_stylebox(self.theme_handle, "panel", "PanelContainer", panel_sb)
+
+        # ---- buttons ------------------------------------------------------
+        var btn_normal: int = self._box(COL_ACCENT, COL_BORDER, 8, 1, 5.0)
+        var btn_hover: int = self._box(COL_ACCENT_HOVER, COL_BORDER, 8, 1, 5.0)
+        var btn_press: int = self._box(COL_ACCENT_PRESS, COL_FOCUS, 8, 1, 5.0)
+        var btn_focus: int = self._box(COL_TRANSPARENT, COL_FOCUS, 8, 2, 4.0)
+        var btn_disabled: int = self._box(COL_DISABLED, COL_BORDER, 8, 1, 5.0)
+        theme_set_stylebox(self.theme_handle, "normal", "Button", btn_normal)
+        theme_set_stylebox(self.theme_handle, "hover", "Button", btn_hover)
+        theme_set_stylebox(self.theme_handle, "pressed", "Button", btn_press)
+        theme_set_stylebox(self.theme_handle, "focus", "Button", btn_focus)
+        theme_set_stylebox(self.theme_handle, "disabled", "Button", btn_disabled)
+        theme_set_color(self.theme_handle, "font_color", "Button", COL_TEXT)
+        theme_set_color(self.theme_handle, "font_hover_color", "Button", COL_TEXT)
+        theme_set_color(self.theme_handle, "font_pressed_color", "Button", COL_TEXT)
+        theme_set_color(self.theme_handle, "font_focus_color", "Button", COL_TEXT)
+        theme_set_color(self.theme_handle, "font_disabled_color", "Button", COL_MUTED)
+        theme_set_font_size(self.theme_handle, "font_size", "Button", 14)
+
+        # ---- labels -------------------------------------------------------
+        theme_set_color(self.theme_handle, "font_color", "Label", COL_TEXT)
+        theme_set_font_size(self.theme_handle, "font_size", "Label", 14)
+
+        # ---- LineEdit -----------------------------------------------------
+        var le_normal: int = self._box(COL_CARD, COL_BORDER, 6, 1, 6.0)
+        var le_focus: int = self._box(COL_CARD, COL_FOCUS, 6, 2, 5.0)
+        theme_set_stylebox(self.theme_handle, "normal", "LineEdit", le_normal)
+        theme_set_stylebox(self.theme_handle, "focus", "LineEdit", le_focus)
+        theme_set_color(self.theme_handle, "font_color", "LineEdit", COL_TEXT)
+        theme_set_color(self.theme_handle, "font_placeholder_color", "LineEdit", COL_MUTED)
+        theme_set_color(self.theme_handle, "caret_color", "LineEdit", COL_FOCUS)
+        theme_set_font_size(self.theme_handle, "font_size", "LineEdit", 14)
+
+        # ---- TextEdit -----------------------------------------------------
+        var te_normal: int = self._box(COL_EDITOR, COL_BORDER, 8, 1, 8.0)
+        var te_focus: int = self._box(COL_EDITOR, COL_FOCUS, 8, 2, 7.0)
+        theme_set_stylebox(self.theme_handle, "normal", "TextEdit", te_normal)
+        theme_set_stylebox(self.theme_handle, "focus", "TextEdit", te_focus)
+        theme_set_color(self.theme_handle, "font_color", "TextEdit", COL_TEXT)
+        theme_set_color(self.theme_handle, "font_selected_color", "TextEdit", COL_TEXT)
+        theme_set_color(self.theme_handle, "caret_color", "TextEdit", COL_FOCUS)
+        theme_set_color(self.theme_handle, "selection_color", "TextEdit", Color.new(0.75, 0.90, 0.86, 0.75))
+        theme_set_font_size(self.theme_handle, "font_size", "TextEdit", 15)
+
+        # ---- ItemList (recent files / history versions) -------------------
+        var il_panel: int = self._box(COL_CARD, COL_BORDER, 8, 1, 4.0)
+        var il_focus: int = self._box(COL_CARD, COL_FOCUS, 8, 2, 3.0)
+        var il_selected: int = self._box(COL_SELECTED, COL_BORDER, 5, 0, 3.0)
+        theme_set_stylebox(self.theme_handle, "panel", "ItemList", il_panel)
+        theme_set_stylebox(self.theme_handle, "focus", "ItemList", il_focus)
+        theme_set_stylebox(self.theme_handle, "selected", "ItemList", il_selected)
+        theme_set_stylebox(self.theme_handle, "selected_focus", "ItemList", il_selected)
+        theme_set_color(self.theme_handle, "font_color", "ItemList", COL_TEXT)
+        theme_set_color(self.theme_handle, "font_selected_color", "ItemList", COL_TEXT)
+        theme_set_color(self.theme_handle, "guide_color", "ItemList", COL_BORDER)
+        theme_set_font_size(self.theme_handle, "font_size", "ItemList", 13)
+
         control_set_theme(stage, self.theme_handle)
+
+    func style_background(panel: int) -> void:
+        if self.theme_handle != 0 and self.background_sb != 0:
+            control_add_theme_stylebox_override(panel, "panel", self.background_sb)
+
+    func style_sidebar(panel: int) -> void:
+        if self.theme_handle != 0 and self.sidebar_sb != 0:
+            control_add_theme_stylebox_override(panel, "panel", self.sidebar_sb)
 
     func release() -> void:
         if self.theme_handle != 0:
@@ -577,6 +713,13 @@ class EditorTheme:
         if self.font_handle != 0:
             object_release(self.font_handle)
             self.font_handle = 0
+        var i: int = self.styleboxes.size() - 1
+        while i >= 0:
+            object_release(self.styleboxes[i])
+            i = i - 1
+        self.styleboxes = []
+        self.background_sb = 0
+        self.sidebar_sb = 0
 ```
 
 ```jadeer title="examples/godot_txt_editor/app/txt_editor_window.jde"
@@ -595,6 +738,7 @@ from jadeer.godot import control_create, button_create, label_create, line_edit_
 from jadeer.godot import item_list_create, panel_create
 from jadeer.godot import control_set_position, control_set_size, control_set_custom_minimum_size
 from jadeer.godot import control_get_position, object_set_bool, object_get_bool, set_string, get_string
+from jadeer.godot import object_set_i64
 from jadeer.godot import call0, ui_emit_signal, UI_SIGNAL_BUTTON_PRESSED
 from jadeer.godot import ui_on_pressed, ui_on_text_changed, ui_on_close_requested
 from jadeer.godot import ui_on_item_list_selected, ui_on_item_list_activated, ui_on_input
@@ -965,6 +1109,10 @@ class TxtEditorWindow:
         self._place(self.stage, 0.0, 0.0, WIN_W, WIN_H)
         add_child(self.root, self.stage)
         self.theme.install(self.stage)
+        var background: int = self._n(panel_create())
+        self._place(background, 0.0, 0.0, WIN_W, WIN_H)
+        add_child(self.stage, background)
+        self.theme.style_background(background)
 
         self.new_btn = self._n(button_create("新建"))
         self._place(self.new_btn, 8.0, 8.0, 52.0, 30.0)
@@ -995,6 +1143,7 @@ class TxtEditorWindow:
         self.sidebar = self._n(panel_create())
         self._place(self.sidebar, SIDEBAR_X, EDITOR_Y, SIDEBAR_W, EDITOR_H)
         add_child(self.stage, self.sidebar)
+        self.theme.style_sidebar(self.sidebar)
         var recent_caption: int = self._n(label_create("最近访问文件"))
         self._place(recent_caption, 8.0, 6.0, 190.0, 22.0)
         add_child(self.sidebar, recent_caption)
@@ -1012,6 +1161,7 @@ class TxtEditorWindow:
         add_child(self.sidebar, preview_caption)
         self.preview_label = self._n(label_create("（选择历史版本以预览）"))
         self._place(self.preview_label, 8.0, 294.0, 190.0, 58.0)
+        object_set_i64(self.preview_label, "autowrap_mode", 3)
         add_child(self.sidebar, self.preview_label)
         self.restore_btn = self._n(button_create("恢复所选版本"))
         self._place(self.restore_btn, 8.0, 358.0, 190.0, 32.0)
