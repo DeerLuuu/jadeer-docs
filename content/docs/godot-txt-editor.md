@@ -12,11 +12,11 @@ updated: 2026-12-28
 
 ## 界面截图
 
-![Jadeer TXT 编辑器：720×480 窗口，左侧可隐藏侧栏显示最近访问文件与历史版本 v00001/v00002，右侧编辑区显示 Second version 中文](/assets/txt-editor-history.png)
+![Jadeer TXT 编辑器：720×480 窗口，左侧可隐藏侧栏显示最近访问文件与历史版本 v00001/v00002，右侧编辑区显示 Second version 中文](/assets/txt-editor-light-history.png)
 
 *图 1：真实运行窗口（720×480，DPI-aware 抓图，浅色薄荷主题）。演示自测保存两版后，侧栏历史列表出现 `v00001.txt` / `v00002.txt`，最近访问列表记录当前文件；编辑区显示第二版中文内容。*
 
-![Jadeer TXT 编辑器初始窗口：工具栏、路径框、状态栏、侧栏与编辑区](/assets/txt-editor-window.png)
+![Jadeer TXT 编辑器初始窗口：工具栏、路径框、状态栏、侧栏与编辑区](/assets/txt-editor-light-window.png)
 
 *图 2：刚打开窗口时的布局：顶部工具栏（新建/打开/保存/撤销/重做/隐藏侧栏 + 路径框）、状态栏、左侧最近访问/历史版本/版本预览/恢复按钮与右侧 TextEdit 编辑区。两张截图均来自 `scripts/godot_txt_editor_smoke.ps1` 的真实窗口运行。*
 
