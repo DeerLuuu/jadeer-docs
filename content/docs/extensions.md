@@ -16,6 +16,10 @@ Jadeer 的核心发行版很小：语言、标准库与三个命令行工具。�
 
 完整实战教程：[示例教程：用 jadeer.godot 写一个 TXT 编辑器](/docs/godot-txt-editor/)（保存/加载、历史版本、可隐藏侧栏、最近访问与 Input 快捷键）。
 
+:::tip CLI 命令扩展
+另一类扩展是**命令行扩展**：独立清单 `jadeer-cli-extension.json` 把 `jadeer <name> ...` 注册进统一 CLI（与本文的运行时清单 `jadeer-extension.json` 完全分离，互不读取）。见 [CLI 命令扩展](/docs/cli-extensions/)：通用发现/帮助/子进程分发/退出码/信任边界，以及 `jadeer godot init/doctor/info/help`。
+:::
+
 ## 原生扩展怎样工作
 
 一个扩展是一个目录，里面有一份 `jadeer-extension.json` 和它指向的动态库。运行时启动时读取所有清单，把清单里声明的函数登记到它指定的模块名下；编译器看到 `from std.<模块> import ...` 时，按清单里的签名做类型检查。
@@ -69,6 +73,8 @@ extensions/
 $env:JADEER_EXTENSION_PATH = 'S:\jadeer\extensions'
 jadeer run app\main.jde --sema-root .
 ```
+
+CLI 命令扩展（`jadeer-cli-extension.json`）使用相同的根顺序与全平台 `;` 拆分，但读取的是自己的独立清单，且同样只找直接子目录、不向上搜索；详见 [CLI 命令扩展](/docs/cli-extensions/)。
 
 ### 诊断与退出码
 

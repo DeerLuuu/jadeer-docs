@@ -11,6 +11,10 @@ updated: 2026-12-28
 - **原生扩展 `jadeer-godot`**（适配器 `jadeer-godot-sys.dll`）：把 LibGodot 的 C 接口暴露成模块 `std.godot` 下的 62 个函数（54 exports，manifest 0.4.0）。需要 LibGodot **4.8-stable** 与 Visual Studio 2022，目前只在 Windows x64 上验证。
 - **高层库 `jadeer.godot`**：一个纯 Jadeer 文件 `jadeer/godot.jde`，把 `std.godot` 的句柄包装成值类、树操作、类型化方法调用和 UI 辅助函数；M5 进一步提供更多 UI 节点、Theme、Input System 与 UI transform/offset。它不含任何 native 代码，本身也不是扩展——只是一个普通项目模块。
 
+:::tip CLI 命令扩展（`jadeer godot ...`）
+同一个扩展目录还提供独立 CLI 扩展（CLI 0.1.0）：`jadeer godot init/doctor/info/help` 可创建 Godot 工程（`project.godot` + `main.tscn`，默认 720x480、`gl_compatibility`、`accessibility_support=2`）、诊断平台/manifest/adapter/LibGodot/工程，并查看版本、pin、路径与 SHA-256。发现/信任边界与示例见 [CLI 命令扩展](/docs/cli-extensions/)。
+:::
+
 :::warning 可选组件
 两者都不在核心里，`jadeer.exe`、`jadeer-vm.exe` 与标准库不依赖它们。没有安装扩展时，任何导入 `std.godot` 或 `jadeer.godot` 的程序都会在编译期得到 `MissingExtension`。扩展的发现规则见[扩展与可选库](/docs/extensions/)。
 :::
