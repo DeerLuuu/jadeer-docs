@@ -1,924 +1,1101 @@
 ---
 title: 示例教程：用 jadeer.godot 写一个 TXT 编辑器
-description: 从零实现一个运行在 LibGodot 4.8 窗口中的 Jadeer TXT 编辑器：可保存/加载文件、自动保留历史版本、隐藏侧边栏、最近访问列表、版本预览、撤销重做与输入快捷键。包含完整源码、界面布局、信号与 Input System 用法、历史版本格式与真实窗口自测。
+description: 用类分层组织一个真实 LibGodot 4.8 窗口应用：Document、HistoryStore、RecentFiles、EditorTheme 与 TxtEditorWindow 各司其职；实现保存/加载、自动历史版本、可隐藏侧边栏、最近访问、版本预览、撤销重做与快捷键。包含界面截图、类设计图、逐类讲解与全部源码。
 section: 工程与参考
 order: 11
 updated: 2026-12-28
 ---
 
-本篇是一个**完整可运行的示例教程**：用 `jadeer.godot` 的低层/高层 UI 能力做一个真正的 TXT 编辑器。示例源码位于 `examples/godot_txt_editor.jde`，窗口 fixture 在 `examples/godot_txt_editor_project/`，自测脚本是 `scripts/godot_txt_editor_smoke.ps1`。
+本篇是一个**完整、多文件、按职责分层的可运行示例**：用 `jadeer.godot` 的 UI、Theme、Input System 与 stdlib 写一个真正的 TXT 编辑器。源码在 `examples/godot_txt_editor/`，窗口 fixture 在 `examples/godot_txt_editor_project/`，真实窗口自测是 `scripts/godot_txt_editor_smoke.ps1`。
 
 如果你还没有安装扩展，请先阅读 [jadeer.godot：接入 Godot](/docs/jadeer-godot/) 与 [扩展与可选库](/docs/extensions/)。
 
-## 目标功能
+## 界面截图
 
-| 功能 | 实现方式 |
+![Jadeer TXT 编辑器：720×480 窗口，左侧可隐藏侧栏显示最近访问文件与历史版本 v00001/v00002，右侧编辑区显示 Second version 中文](/assets/txt-editor-history.png)
+
+*图 1：真实运行窗口（720×480，DPI-aware 抓图）。演示自测保存两版后，侧栏历史列表出现 `v00001.txt` / `v00002.txt`，最近访问列表记录当前文件；编辑区显示第二版中文内容。*
+
+![Jadeer TXT 编辑器初始窗口：工具栏、路径框、状态栏、侧栏与编辑区](/assets/txt-editor-window.png)
+
+*图 2：刚打开窗口时的布局：顶部工具栏（新建/打开/保存/撤销/重做/隐藏侧栏 + 路径框）、状态栏、左侧最近访问/历史版本/版本预览/恢复按钮与右侧 TextEdit 编辑区。两张截图均来自 `scripts/godot_txt_editor_smoke.ps1` 的真实窗口运行。*
+
+## 功能清单
+
+| 功能 | 负责类 / 实现 |
 |---|---|
-| 新建 / 打开 / 保存 TXT | 工具栏按钮 + `std.fs` 的 `read_text` / `write_text` |
-| 编辑文本 | `TextEdit`，读取/写入 `text` 属性 |
-| 撤销 / 重做 | 按钮调用 `TextEdit.undo()` / `redo()`，同时保留 TextEdit 自带快捷键 |
-| 历史版本 | 每次保存写入 `<文件路径>.history/vNNNNN.txt` |
-| 查看历史版本 | 侧边栏历史版本 `ItemList`：单击预览、双击或按钮恢复 |
-| 最近访问文件 | 侧边栏最近访问 `ItemList`：双击打开 |
-| 可隐藏侧边栏 | `sidebar` 节点的 `visible` 属性 + 动态调整编辑器位置/宽度 |
-| 状态栏 | 显示文件路径、未保存标记、行数/字符数/词数/历史版本数 |
-| 输入快捷键 | `ui_on_input` + `InputEventKey`：Ctrl+S/O/N/B |
-| 中文界面/内容 | 自动加载 `msyh.ttc` 并设置 Theme 默认字体 |
-| 演示自测 | `--demo <目录>` + `go.txt` 握手，自动完成保存/加载/历史/侧栏测试 |
+| 新建 / 打开 / 保存 TXT | `TxtEditorWindow` 调用 `Document`，`Document` 用 `std.fs.read_text/write_text` |
+| 文本编辑、撤销 / 重做 | `TxtEditorWindow` 持有 `TextEdit`；按钮调用 `TextEdit.undo()/redo()` |
+| 自动历史版本 | `HistoryStore`：每次 `Document.save_file` 写入 `<file>.history/vNNNNN.txt` |
+| 历史版本预览 / 恢复 | `TxtEditorWindow` 的 `HistoryStore` 列表回调调用 `Document.preview_history/restore_history` |
+| 最近访问文件 | `RecentFiles`：MRU 去重列表，`TxtEditorWindow` 侧栏 `ItemList` 展示 |
+| 可隐藏侧栏 | `TxtEditorWindow._toggle_sidebar()` 改 `visible`，隐藏时编辑器从 x=222/宽 490 扩展到 x=8/宽 704 |
+| 状态栏统计 | `Document.lines/chars/words` + `TxtEditorWindow._update_status()` |
+| 输入快捷键 | `TxtEditorWindow.on_input(InputEvent)`：Ctrl+S/O/N/B 调绑定方法 |
+| 中文界面 / 内容 | `EditorTheme`：`Theme` + `FontFile.load_dynamic_font(msyh.ttc)` |
+| 演示自测 | `TxtEditorWindow` 的 `_demo_step()`：`go.txt` → 保存两版 → `go2.txt` → 加载/侧栏/恢复/退出 |
 
-> 示例有意不实现完整 IDE；它是一个单文件 TXT 编辑器，展示如何组合 M4.5/M5 的 UI 节点、Theme、Input System 与 transform/offset 能力。FileDialog、语法高亮、多标签等可以作为扩展练习。
+## 类设计：不再是一整块脚本
 
-## 软件结构
-
-```text
-examples/
-├── godot_txt_editor.jde             示例源码（本篇完整收录）
-└── godot_txt_editor_project/
-    ├── project.godot                960×640 / gl_compatibility / 4.8
-    └── main.tscn                    空 Node 主场景（由示例自行创建 UI 树）
-scripts/
-└── godot_txt_editor_smoke.ps1       真实窗口 demo 自测
-```
-
-运行时高层库仍然来自 `extensions/jadeer-godot/lib/jadeer/godot.jde`（纯 Jadeer，不是 core 标准库）。
-
-### 窗口布局
+示例刻意把**纯模型逻辑**、**持久化格式**、**主题资源**和**Godot UI/控制器**拆成五个类加一个入口文件：
 
 ```text
-960×640
-┌────────────────────────────────────────────────────────────┐
-│ [新建][打开][保存][撤销][重做][隐藏侧栏] [路径 LineEdit] │  y=8..44
-│ 状态：文件 | 行/字符/词 | 历史版本                         │  y=52..76
-├──────────────┬─────────────────────────────────────────────┤
-│ 最近访问     │                                             │
-│ ItemList     │          TextEdit 编辑区                    │
-│              │          x=274（有侧栏）或 12（无侧栏）     │
-│ 历史版本     │          width=674 或 936                   │
-│ ItemList     │                                             │
-│ 版本预览     │                                             │
-│ 恢复按钮     │                                             │
-└──────────────┴─────────────────────────────────────────────┘
+examples/godot_txt_editor/
+├── main.jde                       composition root：解析参数、组装对象、ui_run、shutdown
+├── jadeer.json                    {"semaRoot":"."}，项目模式入口
+└── app/
+    ├── history_store.jde          HistoryStore    版本目录格式与快照
+    ├── document.jde               Document        文档状态与文件/历史用例
+    ├── recent_files.jde           RecentFiles     MRU 最近访问列表
+    ├── editor_theme.jde           EditorTheme     程序化主题/中文字体资源
+    └── txt_editor_window.jde      TxtEditorWindow UI 节点、控件、信号、demo 状态机
 ```
 
-所有控件都放在一个 `Control` 舞台（`stage`）内，使用 `control_set_position` / `control_set_size` 进行显式布局。这样隐藏侧栏时只需要移动/扩展 `editor`，不依赖 Container 的自动排序，也让 offset/transform API 的使用更直观。
-
-## 从零实现：关键步骤
-
-### 1. 导入与状态
-
-源码从 `std.io`、`std.env`、`std.fs`、`std.time` 与 `jadeer.godot` 导入所需 API。没有直接导入 `std.godot`，高层开关 `ui_run`、`ui_on_*` 与 Input helper 就足够完成整个编辑器。
-
-```jadeer
-from std.io import flush as flush_stdout
-from std.env import args as program_args
-from std.fs import exists as file_exists, is_file, is_dir, read_text, write_text, mkdir, list_dir
-from std.time import unix_ms
-
-from jadeer.godot import ui_init, start, shutdown, ui_run, ui_request_quit
-from jadeer.godot import text_edit_create, button_create, label_create, line_edit_create
-from jadeer.godot import item_list_create, panel_create
-```
-
-全局状态分成四类：
-
-1. **句柄**：`root`、`stage`、`editor`、路径框、按钮、侧栏和列表；
-2. **文档状态**：`recent_files`、`history_names`、`version_seq`、`dirty`；
-3. **选择状态**：`selected_history`、`sidebar_visible`；
-4. **demo 状态机**：仅 `--demo <目录>` 时启用，用于真实窗口自动验收。
-
-Jadeer 的 GC 不管理 Godot 句柄；每个创建的节点都记录到 `nodes`，退出前倒序 `node_destroy`，主题/字体句柄用 `object_release`，最后 `shutdown()`。
-
-### 2. 主题与中文字体
-
-示例尝试加载 `C:\Windows\Fonts\msyh.ttc`，创建 `Theme`，设置默认字体与字号，再应用到 `stage`，子控件继承主题。若系统字体不存在，程序仍使用 Godot 默认主题运行：
-
-```jadeer
-if file_exists(FONT_PATH):
-    theme_handle = theme_new()
-    font_handle = font_load_dynamic(FONT_PATH)
-    theme_set_default_font(theme_handle, font_handle)
-    theme_set_default_font_size(theme_handle, 15)
-    control_set_theme(stage, theme_handle)
-```
-
-注意 `font_load_dynamic` 对不存在的路径仍可能由引擎返回 OK；高层 facade 通过空字体检测抛出 `HostError`（见 [jadeer.godot](/docs/jadeer-godot/) 的 E-M5-01 说明），所以正常路径下可安全调用。
-
-### 3. 构建 UI 与信号连接
-
-`_build_ui()` 的顺序是：
-
-1. 设置窗口标题与 960×640 尺寸；
-2. 创建 `stage` 并加入 `root`；
-3. 创建工具栏按钮与路径 `LineEdit`；
-4. 创建状态 `Label`；
-5. 创建侧栏 `Panel`，内部依次放置：最近访问标题、`ItemList`、历史版本标题、历史 `ItemList`、预览标题、预览 `Label`、恢复按钮；
-6. 创建主编`TextEdit`；
-7. 用 `ui_on_pressed` / `ui_on_text_changed` / `ui_on_item_list_selected` / `ui_on_item_list_activated` / `ui_on_close_requested` / `ui_on_input` 注册回调。
-
-示例：
-
-```jadeer
-ui_on_pressed(save_btn, on_save_pressed)
-ui_on_pressed(sidebar_btn, on_sidebar_pressed)
-ui_on_text_changed(editor, on_editor_changed)
-ui_on_item_list_selected(history_list, on_history_selected)
-ui_on_item_list_activated(history_list, on_history_activated)
-ui_on_close_requested(root, on_close_requested)
-ui_on_input(on_input)
-```
-
-回调函数都是顶层 `Callable`，无需 native 代码。`ui_run(on_ready, on_process)` 初始化状态并进入事件循环；`on_process` 每帧调用一次，demo 状态机即挂在这里。
-
-### 4. 文件保存与加载
-
-路径直接来自路径 `LineEdit` 的 `text` 属性。保存前检查空路径，然后用 `std.fs.write_text` 写 UTF-8 文本；加载时用 `exists` / `is_file` 做存在性检查，再 `read_text` 后写入编辑器的 `text`：
-
-```jadeer
-func _open_current() -> void:
-    var path: String = get_string(path_edit, "text").trim()
-    if not file_exists(path) or not is_file(path):
-        set_string(status_label, "text", "无法打开：文件不存在 " + path)
-        return
-    var text: String = read_text(path)
-    set_string(editor, "text", text)
-    dirty = false
-    _remember_recent(path)
-    _refresh_history()
-    _update_status()
-```
-
-打开成功后会更新最近访问列表，并从该路径的历史目录重新扫描版本。
-
-### 5. 历史版本格式
-
-每个 TXT 文件旁边建立同名历史目录：
+依赖方向（无环）：
 
 ```text
-notes.txt
-notes.txt.history/
-├── v00001.txt
-├── v00002.txt
-└── ...
+main.jde
+  ├── Document ───────────────► HistoryStore
+  ├── RecentFiles
+  └── TxtEditorWindow ────────► Document, RecentFiles, EditorTheme
+                                  │
+                                  └── jadeer.godot（高层 UI/Theme/Input 门面）
 ```
 
-每次保存：
+### 为什么这样分
 
-1. `write_text(path, text)` 保存当前文档；
-2. `mkdir(path + ".history", true)` 确保历史目录存在（已存在是 no-op）；
-3. 用递增序号生成 `vNNNNN.txt`（5 位零填充，字典序即时间序）；
-4. `_refresh_history()` 用 `list_dir` 读取目录、筛选 `.txt`、排序并填充 `ItemList`。
+- **Document** 不知道 Godot 控件，也不依赖 `jadeer.godot`；它只描述“当前文件路径、文本、是否未保存、历史版本操作”。可以单独写 headless 测试。
+- **HistoryStore** 不知道编辑器窗口，只管理 `<file>.history` 目录布局、枚举、快照和读取；文件 I/O 全用 `std.fs`。
+- **RecentFiles** 是纯内存 MRU（本次会话）；不接触 UI，也不碰磁盘。
+- **EditorTheme** 把 Godot Theme/Font 句柄和释放责任集中在一个类中；若系统缺少 `msyh.ttc` 则 install 自动降级为默认主题。
+- **TxtEditorWindow** 只做**视图 + 控制器**：创建/布局全部节点、注册信号与 `ui_on_input`、把请求转给模型，并在 demo 中驱动真实按钮信号。
+- **main.jde** 是组合根：解析 `--demo <dir>`，`Document.new`、`RecentFiles.new`、`TxtEditorWindow.new(doc, recent, demo_mode, demo_dir)`，然后 `window.build()` → `ui_run(window.on_ready, window.on_process)` → `window.cleanup()` → `shutdown()`。
 
-```jadeer
-version_seq = version_seq + 1
-var name: String = "v" + _pad5(version_seq) + ".txt"
-write_text(hdir + "\" + name, text)
+入口文件只剩 20 行左右的组装逻辑；每个类都可在教程下方“完整源码”里看到完整实现。
+
+## 界面结构与布局
+
+示例使用显式绝对布局（不用 Container 自动排序），这样隐藏侧栏时只需移动/改宽编辑器，不依赖容器重排，也方便讲解 transform/offset 语义。
+
+```text
+窗口 720×480（viewport 720×480，gl_compatibility，Godot 4.8）
+┌──────────────────────────────────────────────────────────────────────┐
+│ [新建][打开][保存][撤销][重做][隐藏侧栏] [路径 LineEdit 390..712]  y=8│
+│ 状态栏：文件 / 行 / 字符 / 词 / 历史版本                           y=44│
+├───────────────┬──────────────────────────────────────────────────────┤
+│ 最近访问      │                                                      │
+│ ItemList      │                TextEdit 编辑区                       │
+│               │                x=222,w=490（有侧栏）                 │
+│ 历史版本      │                或 x=8,w=704（隐藏侧栏）              │
+│ ItemList      │                y=74,h=398                            │
+│ 版本预览      │                                                      │
+│ Label         │                                                      │
+│ [恢复所选版本]│                                                      │
+└───────────────┴──────────────────────────────────────────────────────┘
+侧栏：x=8,y=74,w=206,h=398；子控件相对侧栏放置
 ```
 
-> 历史版本是普通文件，不占用 Godot 对象句柄；重新打开同一路径时仍可看到之前的版本。示例保留所有版本、不自动清理；可把「保留最近 N 个版本」作为练习。
+节点树（在构建阶段创建并加入 `root Window → stage Control`）：
 
-### 6. 最近访问、版本预览与恢复
-
-- **最近访问**：`recent_files` 是 `Array[String]`，`_remember_recent` 把路径放到最前并去重；列表通过 `item_list_add_item` 填充，`call0(recent_list, "clear")` 清空。
-- **单击预览**：`ui_on_item_list_selected` 回调拿到 index，调用 `_preview_history(index)`，从历史文件读取文本并截断到 500 字符显示在 `preview_label`。
-- **双击/按钮恢复**：`ui_on_item_list_activated` 或「恢复所选版本」按钮调用 `_restore_history(selected_history)`，把历史内容写回 `editor` 并标记为未保存（`dirty=true`）；真正保存时再生成新版本。
-- **注意**：`ItemList.select()` 程序化设置选中项不会发射 `item_selected`；真实点击/双击才会。示例用真实点击回调，并在 demo 中直接调用 `_restore_history`。`Tree.set_selected()` 则会发射 `item_selected`（E-M5-08），不要混淆。
-
-### 7. 可隐藏侧栏
-
-侧栏是一个 `Panel` 节点，`sidebar_visible` 控制它：
-
-```jadeer
-func _toggle_sidebar() -> void:
-    sidebar_visible = not sidebar_visible
-    object_set_bool(sidebar, "visible", sidebar_visible)
-    if sidebar_visible:
-        _place(editor, EDITOR_X_WITH_SIDEBAR, EDITOR_Y, EDITOR_W_WITH_SIDEBAR, EDITOR_H)
-    else:
-        _place(editor, EDITOR_X_NO_SIDEBAR, EDITOR_Y, EDITOR_W_NO_SIDEBAR, EDITOR_H)
-    _update_sidebar_button()
-    _update_status()
+```text
+Window (root)
+└── stage Control (720×480)
+    ├── Button ×6 + LineEdit (toolbar)
+    ├── Label (status)
+    ├── Panel (sidebar)
+    │   ├── Label / ItemList (recent)
+    │   ├── Label / ItemList (history)
+    │   ├── Label (preview caption) / Label (preview)
+    │   └── Button (restore)
+    └── TextEdit (editor)
 ```
 
-隐藏时 `sidebar` 及其全部子控件不可见，编辑器从 x=274 / 宽 674 扩展到 x=12 / 宽 936。按钮文字在「隐藏侧栏」与「显示侧栏」间切换。
+## 逐类实现讲解
 
-### 8. 撤销/重做与状态栏
+### 1. HistoryStore：历史版本的所有权
 
-`TextEdit` 自带撤销/重做功能。示例提供按钮，通过通用单参调用：
+`app/history_store.jde` 只依赖 `std.fs`：
 
 ```jadeer
-call0(editor, "undo")
-call0(editor, "redo")
+from std.fs import exists as file_exists, is_dir, read_text, write_text, mkdir, list_dir
+
+const HISTORY_SUFFIX: String = ".history"
+
+class HistoryStore:
+    var names: Array[String] = []
 ```
 
-状态栏 `_update_status()` 使用 `get_string(editor, "text")` 读取全文，`split("\n")` 计算行数，再逐行 `trim().split(" ")` 统计词数：
+方法职责：
+
+- `refresh(path)`：若 `<path>.history` 存在，`list_dir` 后筛选 `.txt`、排序存入 `names`；每次刷新是权威视图。
+- `snapshot(path, text)`：确保目录（`mkdir(..., true)`），按 `names.size()+1` 生成 `v00001.txt` 形式名字，`write_text` 写入快照后刷新。
+- `read_at(path, index)` / `name_at(index)` / `has_index(index)`：受限索引访问，供预览/恢复使用。
+- `history_dir(path)`：唯一的路径规则入口，避免目录命名散落在 UI 里。
 
 ```jadeer
-var lines_arr: Array[String] = text.split("\n")
-var words: int = 0
-for line in lines_arr:
-    var tokens: Array[String] = line.trim().split(" ")
-    for tok in tokens:
-        if len(tok) > 0:
-            words = words + 1
+func snapshot(path: String, text: String) -> String:
+    self.refresh(path)
+    var hdir: String = self.history_dir(path)
+    mkdir(hdir, true)
+    var next: int = self.names.size() + 1
+    var name: String = "v" + String(100000 + next).substr(1) + ".txt"
+    write_text(hdir + "\\" + name, text)
+    self.refresh(path)
+    return name
 ```
 
-任何 `text_changed` 回调都会更新 `dirty=true` 并刷新状态栏。
+`String(100000 + next).substr(1)` 得到 5 位补零序号，因此字典序即版本序；保存失败时 `std.fs` 抛出错误，不产生半份状态更新。
 
-### 9. 输入快捷键
+### 2. Document：文档状态与用例
 
-`ui_on_input(on_input)` 收到真实窗口输入事件（借用 InputEvent 句柄）。示例只处理按下、非重复、Ctrl 按着的 `InputEventKey`，用 `input_event_keycode` / `input_event_physical_keycode` 判断字母键码：
+`app/document.jde` 导入 `HistoryStore`，拥有文档全部状态：
 
 ```jadeer
-func on_input(event: int) -> void:
-    if input_event_get_class(event) != "InputEventKey":
+class Document:
+    var path: String = "notes.txt"
+    var text: String = ""
+    var dirty: bool = false
+    var history: HistoryStore = HistoryStore.new()
+```
+
+关键方法：
+
+- `set_text(new_text)`：改文本并标脏（用户编辑）。
+- `open_file(path) -> bool`：检查存在且是文件 → `read_text` → 更新路径/文本 → `dirty=false` → 刷新历史。失败返回 `false`，让视图显示状态栏错误。
+- `save_file(path) -> String`：`write_text` → 更新路径/清脏 → `history.snapshot(path,text)` → 返回新版本文件名。
+- `restore_history(index) -> bool`：从 `HistoryStore.read_at` 读回版本写入 `text` 并标脏；只有再次保存才产生新版本。
+- `preview_history(index) -> String`：读取并可截断到 500 字符，专供侧栏预览；不改变文档状态/不标脏。
+- `lines()/chars()/words()`：状态栏统计，按换行和空格做简单近似。
+
+> `Document` 不含任何 Godot 导入；`Document.open_file`/`save_file` 是 headless 可测的逻辑。`restore_history` 读空版本也合法（空 TXT 是有效历史），所以不做“长度 0 即失败”的错误判断。
+
+### 3. RecentFiles：MRU 去重
+
+`app/recent_files.jde`：
+
+```jadeer
+class RecentFiles:
+    var entries: Array[String] = []
+
+    func remember(path: String) -> void:
+        if len(path) == 0:
+            return
+        var next: Array[String] = []
+        next.append(path)
+        for item in self.entries:
+            if item != path:
+                next.append(item)
+        self.entries = next
+```
+
+每次打开或保存都会 `remember`；`TxtEditorWindow._refresh_recent_list()` 用 `call0(recent_list,"clear")` 清空 `ItemList`，再逐个 `item_list_add_item`。双击列表项触发 `on_recent_activated`，将路径写回路径框并调用 `_open_current()`。为了不让“最近访问”依赖原生对话框，示例使用工具栏路径 `LineEdit`。
+
+### 4. EditorTheme：把资源句柄关在类里
+
+`app/editor_theme.jde` 管两个 Godot 资源句柄：`theme_handle`、`font_handle`。
+
+```jadeer
+func install(stage: int) -> void:
+    if not file_exists(FONT_PATH):
         return
-    if not input_event_is_pressed(event) or input_event_is_echo(event):
-        return
-    if not input_event_ctrl_pressed(event):
-        return
-    var kc: int = input_event_keycode(event)
-    var pkc: int = input_event_physical_keycode(event)
-    if kc == 83 or pkc == 83:          # S
-        _save_current()
-    elif kc == 79 or pkc == 79:        # O
-        _open_current()
-    elif kc == 78 or pkc == 78:        # N
-        _new_document()
-    elif kc == 66 or pkc == 66:        # B
-        _toggle_sidebar()
+    self.theme_handle = theme_new()
+    self.font_handle = font_load_dynamic(FONT_PATH)
+    theme_set_default_font(self.theme_handle, self.font_handle)
+    theme_set_default_font_size(self.theme_handle, FONT_SIZE)
+    control_set_theme(stage, self.theme_handle)
+
+func release() -> void:
+    if self.theme_handle != 0:
+        object_release(self.theme_handle)
+        self.theme_handle = 0
+    if self.font_handle != 0:
+        object_release(self.font_handle)
+        self.font_handle = 0
 ```
 
-真实按键测试在 `scripts/godot_txt_editor_smoke.ps1` 的 demo 里主要走按钮/信号；`godot_input_m5_smoke.ps1` 单独验证真实 SendInput 的 Ctrl+S 等输入系统路径。示例同时支持按钮与快捷键，方便鼠标用户与键盘用户。
+`Theme` 设置到 `stage` 后由子控件继承；`msyh.ttc` 可用时中文按钮/状态/编辑区都能正确显示（截图 1 即如此），缺失时 install 直接返回、默认主题仍可运行。资源必须在所有节点销毁后释放，`TxtEditorWindow.cleanup()` 负责这个顺序。
 
-> 如果使用 InputMap action，可以用 `input_map_add_action` / `input_map_action_add_event` 或 `project.godot` 的 `[input]`，再调用 `input_action_pressed` / `input_action_just_pressed`。注意高层 `input_action_just_pressed` 只在 `ui_run` 的 `on_process` 内有效（E-M5-02）。
+### 5. TxtEditorWindow：视图 + 控制器
 
-### 10. 清理与退出
+这是最大的类，但每段方法只做一件事：
 
-`ui_run` 返回后，示例按创建顺序的逆序释放全部 shim 句柄：
+- **构建** `build()`：创建 `stage`、`EditorTheme.install`、工具栏、路径框、状态栏、侧栏（Panel + 两个 ItemList + 预览 Label + 恢复按钮）和 `TextEdit`；使用 `_place()` 统一设置位置/尺寸。
+- **绑定 Callable**：通过 `ui_on_pressed(self.on_*_pressed)`、`ui_on_text_changed(self.editor, self.on_editor_changed)`、`ui_on_item_list_selected/activated(self.history_list, self.on_* )`、`ui_on_close_requested(self.root, self.on_close_requested)`、`ui_on_input(self.on_input)` 注册，**用的是绑定方法 `self.method`，不是全局函数**。
+- **文件操作**：`_open_current` 调 `Document.open_file`，成功才同步编辑器文本与列表；`_save_current` 先把编辑器文本交给 `Document.set_text` 再 `save_file`，因此保存内容永远来自当前编辑器。
+- **历史与最近**：`_refresh_history` 从 `Document.refresh_history` 获取列表并填入 `ItemList`；`on_history_selected` 只预览；`on_history_activated`/恢复按钮才写回编辑器。
+- **侧栏**：`_toggle_sidebar` 改 `visible` 并在 x=222/w=490 与 x=8/w=704 两套几何间切换；按钮文字与状态同步。
+- **输入**：`on_input` 只处理 `InputEventKey` 的按下、非重复、Ctrl 按着的 S/O/N/B，并调用已经存在的私有方法，不重复实现保存逻辑。
+- **demo**：`_demo_step` 通过 `ui_emit_signal(self.save_btn, UI_SIGNAL_BUTTON_PRESSED)` 等真实信号驱动自己，不直接绕过控件；保存第一版/第二版后检查磁盘与历史，再等待 `go2.txt` 让测试脚本抓图。
+
+`ui_on_*` 回调只存在于 `ui_run` 内；`on_close_requested` 调 `ui_request_quit()`；`cleanup()` 倒序 `node_destroy` 自己的全部节点与 root，再 `theme.release()`，最后打印：
+
+```text
+txt-editor: live-before-shutdown=0 subs=0 input_handlers=0
+```
+
+### 6. main.jde：组合根与生命周期
+
+`main.jde` 不包含任何 UI 代码，只负责：
+
+1. 读取 `std.env.args()`：识别 `--demo <dir>`；
+2. `Document.new("notes.txt")`、`RecentFiles.new()`、`TxtEditorWindow.new(document, recent, demo_mode, demo_dir)`；
+3. `ui_init("examples/godot_txt_editor_project")` → `start()`；
+4. `window.build()` → `ui_run(window.on_ready, window.on_process)`；
+5. `window.cleanup()` → `shutdown()`；
+6. demo 模式下确认 `window.demo_completed` 否则抛错；正常/成功都输出末行 `godot_txt_editor: ok`。
 
 ```jadeer
-var i: int = nodes.size() - 1
-while i >= 0:
-    node_destroy(nodes[i])
-    i = i - 1
-node_destroy(root)
-if theme_handle != 0:
-    object_release(theme_handle)
-if font_handle != 0:
-    object_release(font_handle)
+var document: Document = Document.new("notes.txt")
+var recent: RecentFiles = RecentFiles.new()
+var window: TxtEditorWindow = TxtEditorWindow.new(document, recent, demo_mode, demo_dir)
+ui_init(PROJECT)
+start()
+window.build()
+ui_run(window.on_ready, window.on_process)
+window.cleanup()
 shutdown()
 ```
 
-输出 `live-before-shutdown=0 subs=0 input_handlers=0` 后再 `shutdown()`，最后一行打印 `godot_txt_editor: ok`。
+把句柄释放放在 `ui_run` 之后、`shutdown` 之前，保证 `ui_subscription_count()` 和 `ui_input_handler_count()` 已归零，且 `live_handle_count()` 为 0。
 
-### 11. 演示自测握手
+## 关键流程
 
-示例正常启动时打开 `notes.txt`；用 `--demo <目录>` 启动时进入自测模式：
+### 保存
 
-1. 程序创建窗口、打印 `txt-editor: ready demo=true`，等待 `<目录>/go.txt`；
-2. `go.txt` 出现后，`on_process` 逐帧推进：
-   - 设置路径与第一版内容，`ui_emit_signal(save_btn, UI_SIGNAL_BUTTON_PRESSED)` 触发保存；
-   - 检查磁盘文件与历史版本，再保存第二版（含中文）；
-   - 触发打开按钮，检查编辑器内容被磁盘版本覆盖；
-   - 触发侧栏按钮两次，检查隐藏/显示及 `editor.x` 为 12 / 274；
-   - 调用 `_restore_history(0)`，检查恢复到第一版；
-   - 打印 `txt-editor: demo ok` 并 `ui_request_quit()`。
-3. 退出后自测脚本检查所有 marker、文件内容、历史目录与退出码，末行输出 `GODOT_TXT_EDITOR_SMOKE_PASS`。
+```text
+用户点「保存」/ Ctrl+S
+→ ui_on_pressed / ui_on_input 回调 TxtEditorWindow.on_save_pressed / on_input
+→ _save_current
+   → Document.set_text(编辑器当前 text)
+   → Document.save_file(路径)
+       → std.fs.write_text
+       → HistoryStore.snapshot → <path>.history/vNNNNN.txt
+   → RecentFiles.remember
+   → _refresh_recent_list / _refresh_history / _update_status
+```
 
-这种「文件握手 + 分帧状态机」让真实窗口测试不依赖猜测交互坐标，也避免在 `ui_run` 外调用回调。
+### 打开
+
+```text
+路径 LineEdit → 打开按钮 / Ctrl+O
+→ Document.open_file(path) → read_text → 更新 path/text/dirty
+→ 编辑器 set_string(editor,"text", document.text)
+→ RecentFiles.remember → 刷新侧栏/状态栏
+```
+
+### 预览与恢复历史
+
+```text
+单击历史 ItemList → on_history_selected(index)
+→ Document.preview_history(index) → 读取快照并截断 → preview_label
+
+双击 / 「恢复所选版本」/ on_restore_pressed
+→ Document.restore_history(index) → document.text = 快照, dirty=true
+→ 编辑器 text = document.text → 下次保存产生新版本
+```
+
+### 隐藏侧栏
+
+```text
+「隐藏侧栏」按钮 / Ctrl+B
+→ TxtEditorWindow._toggle_sidebar()
+→ object_set_bool(sidebar,"visible", sidebar_visible)
+→ control_set_position/size(editor, 222,74,490,398) 或 (8,74,704,398)
+→ 按钮文字切到「显示侧栏」/「隐藏侧栏」
+```
 
 ## 完整源码
 
-以下是 `examples/godot_txt_editor.jde` 的完整实现（与仓库文件逐字节一致）：
+以下六段分别对应示例目录中的六个源码文件，均与仓库文件一致；第一段是入口，其余为 `app/` 下的类。
 
-```jadeer title="examples/godot_txt_editor.jde"
-# examples/godot_txt_editor.jde — Jadeer TXT Editor (Godot 4.8 / M5 UI platform)
+```jadeer title="examples/godot_txt_editor/main.jde"
+# examples/godot_txt_editor/main.jde — Jadeer TXT Editor entry point.
 #
-# A small, complete desktop TXT editor built with the optional jadeer.godot
-# facade. It demonstrates:
-#   * TextEdit editing with Save / Load / New / Undo / Redo
-#   * a hideable sidebar with Recent files, Version history, and a preview
-#   * automatic history snapshots next to every saved file (<file>.history/)
-#   * Ctrl+S / Ctrl+O / Ctrl+N / Ctrl+B shortcuts through the Input System
-#   * Chinese-capable UI via a programmatic Theme + FontFile
+# AppKit-style separation (all pure Jadeer):
+#   app/history_store.jde    HistoryStore   — <file>.history/vNNNNN.txt snapshots
+#   app/document.jde         Document       — path/text/dirty + open/save/restore
+#   app/recent_files.jde     RecentFiles    — MRU list for the sidebar
+#   app/editor_theme.jde     EditorTheme    — optional Chinese font Theme
+#   app/txt_editor_window.jde TxtEditorWindow — UI nodes, callbacks, demo state
 #
-# Normal use (from a Jadeer repository root, with the 4.8 adapter available):
-#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\godot_txt_editor_smoke.ps1
-#   (or build a staged sema root and run jadeer-vm on the produced .jbc)
+# Normal mode: opens notes.txt. In the UI type a path in the toolbar, then use
+# the buttons or Ctrl+S (save), Ctrl+O (open), Ctrl+N (new), Ctrl+B (sidebar).
 #
-# Demo/self-test mode:
-#   jadeer-vm ... -- --demo <work-directory>
-# writes a note, saves two versions, loads, explores history, toggles the
-# sidebar, then closes cleanly. Default file path in normal mode: notes.txt.
+# Demo/self-test mode (used by scripts/godot_txt_editor_smoke.ps1):
+#   jadeer-vm <built.jbc> -- --demo <work-directory>
+# waits for <work-directory>/go.txt, then saves two versions, loads the file,
+# hides/shows the sidebar, restores v00001, and exits cleanly.
 
-from std.io import flush as flush_stdout
 from std.env import args as program_args
-from std.fs import exists as file_exists, is_file, is_dir, read_text, write_text, mkdir, list_dir
-from std.time import unix_ms
+from std.io import flush as flush_stdout
 
-from jadeer.godot import ui_init, start, shutdown, ui_run, ui_request_quit
-from jadeer.godot import window_set_title, window_set_size, get_root, add_child
-from jadeer.godot import node_destroy, live_handle_count
-from jadeer.godot import object_release, control_set_theme, theme_new, font_load_dynamic
-from jadeer.godot import theme_set_default_font, theme_set_default_font_size
-from jadeer.godot import Vector2, Color
+from jadeer.godot import ui_init, start, shutdown, ui_run
 
-from jadeer.godot import control_create, button_create, label_create, line_edit_create, text_edit_create
-from jadeer.godot import item_list_create, panel_create
-from jadeer.godot import control_set_position, control_set_size, control_set_custom_minimum_size
-from jadeer.godot import control_get_size, control_get_position, object_set_bool, object_get_bool, set_string, get_string
-from jadeer.godot import call0, ui_emit_signal, UI_SIGNAL_BUTTON_PRESSED
-from jadeer.godot import ui_on_pressed, ui_on_text_changed, ui_on_close_requested
-from jadeer.godot import ui_on_item_list_selected, ui_on_item_list_activated
-from jadeer.godot import ui_on_input, ui_subscription_count, ui_input_handler_count
-from jadeer.godot import item_list_add_item, item_list_select, item_list_deselect_all, item_list_get_item_count
-from jadeer.godot import input_event_get_class, input_event_is_pressed, input_event_is_echo
-from jadeer.godot import input_event_keycode, input_event_physical_keycode, input_event_ctrl_pressed
+from app.document import Document
+from app.recent_files import RecentFiles
+from app.txt_editor_window import TxtEditorWindow
 
 const PROJECT: String = "examples/godot_txt_editor_project"
-const WINDOW_TITLE: String = "Jadeer TXT Editor — Godot 4.8"
-const FONT_PATH: String = "C:\\Windows\\Fonts\\msyh.ttc"
-const WIN_W: float = 960.0
-const WIN_H: float = 640.0
-const SIDEBAR_X: float = 12.0
-const SIDEBAR_W: float = 250.0
-const EDITOR_X_WITH_SIDEBAR: float = 274.0
-const EDITOR_W_WITH_SIDEBAR: float = 674.0
-const EDITOR_X_NO_SIDEBAR: float = 12.0
-const EDITOR_W_NO_SIDEBAR: float = 936.0
-const EDITOR_Y: float = 84.0
-const EDITOR_H: float = 540.0
-
-# ---------------------------------------------------------------------------
-# handles / state
-# ---------------------------------------------------------------------------
-var nodes: Array[int] = []
-var root: int = 0
-var stage: int = 0
-var theme_handle: int = 0
-var font_handle: int = 0
-var sidebar: int = 0
-var sidebar_visible: bool = true
-
-var path_edit: int = 0
-var new_btn: int = 0
-var open_btn: int = 0
-var save_btn: int = 0
-var undo_btn: int = 0
-var redo_btn: int = 0
-var sidebar_btn: int = 0
-var restore_btn: int = 0
-
-var editor: int = 0
-var status_label: int = 0
-var recent_list: int = 0
-var history_list: int = 0
-var preview_label: int = 0
-
-var recent_files: Array[String] = []
-var history_names: Array[String] = []
-var version_seq: int = 0
-var selected_history: int = -1
-var dirty: bool = false
-var demo_mode: bool = false
-var demo_dir: String = ""
-var demo_path: String = ""
-var demo_frame: int = 0
-var demo_started: bool = false
-var demo_emitted_save1: bool = false
-var demo_emitted_save2: bool = false
-var demo_emitted_load: bool = false
-var demo_emitted_side1: bool = false
-var demo_emitted_side2: bool = false
-var demo_restored: bool = false
-var demo_checked_save1: bool = false
-var demo_checked_save2: bool = false
-var demo_checked_load: bool = false
-var demo_checked_side1: bool = false
-var demo_checked_side2: bool = false
-var quit_requested: bool = false
-
-
-func _say(line: String) -> void:
-    print(line)
-    flush_stdout()
-
-
-func _n(h: int) -> int:
-    nodes.append(h)
-    return h
-
-
-func _place(h: int, x: float, y: float, w: float, hgt: float) -> void:
-    control_set_position(h, Vector2.new(x, y))
-    control_set_size(h, Vector2.new(w, hgt))
-
-
-func _history_dir(path: String) -> String:
-    return path + ".history"
-
-
-func _pad5(n: int) -> String:
-    return String(100000 + n).substr(1)
-
-
-func _dirty_mark() -> String:
-    if dirty:
-        return " *"
-    return ""
-
-
-# ---------------------------------------------------------------------------
-# status / file/history helpers
-# ---------------------------------------------------------------------------
-func _update_status() -> void:
-    var text: String = get_string(editor, "text")
-    var chars: int = len(text)
-    var lines_arr: Array[String] = text.split("\n")
-    var words: int = 0
-    for line in lines_arr:
-        var tokens: Array[String] = line.trim().split(" ")
-        for tok in tokens:
-            if len(tok) > 0:
-                words = words + 1
-    var p: String = get_string(path_edit, "text").trim()
-    var msg: String = "文件: " + p + _dirty_mark() + "  |  行: " + String(lines_arr.size()) + "  字符: " + String(chars) + "  词: " + String(words) + "  |  历史版本: " + String(history_names.size())
-    set_string(status_label, "text", msg)
-
-
-func _update_sidebar_button() -> void:
-    if sidebar_visible:
-        set_string(sidebar_btn, "text", "隐藏侧栏")
-    else:
-        set_string(sidebar_btn, "text", "显示侧栏")
-
-
-func _remember_recent(path: String) -> void:
-    var next: Array[String] = []
-    next.append(path)
-    for item in recent_files:
-        if item != path:
-            next.append(item)
-    recent_files = next
-    _refresh_recent_list()
-
-
-func _refresh_recent_list() -> void:
-    call0(recent_list, "clear")
-    for item in recent_files:
-        var idx: int = item_list_add_item(recent_list, item)
-        # idx is returned for API completeness; the list displays its items in order.
-
-
-func _refresh_history() -> void:
-    call0(history_list, "clear")
-    history_names = []
-    selected_history = -1
-    var path: String = get_string(path_edit, "text").trim()
-    if len(path) == 0:
-        _update_status()
-        return
-    var hdir: String = _history_dir(path)
-    if file_exists(hdir) and is_dir(hdir):
-        var raw: Array[String] = list_dir(hdir)
-        raw.sort()
-        for name in raw:
-            if name.ends_with(".txt"):
-                history_names.append(name)
-                var hname: String = name
-                var idx: int = item_list_add_item(history_list, hname)
-    version_seq = history_names.size()
-    set_string(preview_label, "text", "（选择历史版本以预览）")
-    _update_status()
-
-
-func _new_document() -> void:
-    set_string(path_edit, "text", "notes.txt")
-    set_string(editor, "text", "")
-    dirty = false
-    _refresh_history()
-    _update_status()
-    _say("txt-editor: new")
-
-
-func _open_current() -> void:
-    var path: String = get_string(path_edit, "text").trim()
-    if len(path) == 0:
-        set_string(status_label, "text", "无法打开：路径为空")
-        return
-    if not file_exists(path) or not is_file(path):
-        set_string(status_label, "text", "无法打开：文件不存在 " + path)
-        _say("txt-editor: open-missing " + path)
-        return
-    var text: String = read_text(path)
-    set_string(editor, "text", text)
-    dirty = false
-    _remember_recent(path)
-    _refresh_history()
-    _update_status()
-    _say("txt-editor: loaded " + path + " chars=" + String(len(text)))
-
-
-func _save_current() -> void:
-    var path: String = get_string(path_edit, "text").trim()
-    if len(path) == 0:
-        set_string(status_label, "text", "无法保存：路径为空")
-        return
-    var text: String = get_string(editor, "text")
-    write_text(path, text)
-
-    var hdir: String = _history_dir(path)
-    mkdir(hdir, true)
-    version_seq = version_seq + 1
-    var name: String = "v" + _pad5(version_seq) + ".txt"
-    write_text(hdir + "\\" + name, text)
-    dirty = false
-    _remember_recent(path)
-    _refresh_history()
-    _update_status()
-    _say("txt-editor: saved " + path + " chars=" + String(len(text)) + " history=" + name)
-
-
-func _restore_history(index: int) -> void:
-    if index < 0 or index >= history_names.size():
-        return
-    var path: String = get_string(path_edit, "text").trim()
-    if len(path) == 0:
-        return
-    var hfile: String = _history_dir(path) + "\\" + history_names[index]
-    if not file_exists(hfile):
-        set_string(status_label, "text", "历史版本不存在: " + history_names[index])
-        return
-    var text: String = read_text(hfile)
-    set_string(editor, "text", text)
-    dirty = true
-    selected_history = index
-    _update_status()
-    _say("txt-editor: restored " + history_names[index] + " chars=" + String(len(text)))
-
-
-func _preview_history(index: int) -> void:
-    if index < 0 or index >= history_names.size():
-        return
-    var path: String = get_string(path_edit, "text").trim()
-    if len(path) == 0:
-        return
-    var hfile: String = _history_dir(path) + "\\" + history_names[index]
-    if not file_exists(hfile):
-        return
-    var text: String = read_text(hfile)
-    var preview: String = text
-    if len(preview) > 500:
-        preview = preview.substr(0, 500) + "\n…"
-    set_string(preview_label, "text", preview)
-
-
-func _toggle_sidebar() -> void:
-    sidebar_visible = not sidebar_visible
-    object_set_bool(sidebar, "visible", sidebar_visible)
-    if sidebar_visible:
-        _place(editor, EDITOR_X_WITH_SIDEBAR, EDITOR_Y, EDITOR_W_WITH_SIDEBAR, EDITOR_H)
-    else:
-        _place(editor, EDITOR_X_NO_SIDEBAR, EDITOR_Y, EDITOR_W_NO_SIDEBAR, EDITOR_H)
-    _update_sidebar_button()
-    _update_status()
-    _say("txt-editor: sidebar=" + String(sidebar_visible))
-
-
-# ---------------------------------------------------------------------------
-# callbacks
-# ---------------------------------------------------------------------------
-func on_new_pressed() -> void:
-    _new_document()
-
-func on_open_pressed() -> void:
-    _open_current()
-
-func on_save_pressed() -> void:
-    _save_current()
-
-func on_undo_pressed() -> void:
-    call0(editor, "undo")
-    _update_status()
-
-func on_redo_pressed() -> void:
-    call0(editor, "redo")
-    _update_status()
-
-func on_sidebar_pressed() -> void:
-    _toggle_sidebar()
-
-func on_restore_pressed() -> void:
-    _restore_history(selected_history)
-
-func on_editor_changed() -> void:
-    dirty = true
-    _update_status()
-
-func on_path_changed(new_text: String) -> void:
-    # LineEdit text_changed carries the new text; keep the path field itself as
-    # the single source of truth and just refresh the current file's history.
-    _refresh_history()
-
-func on_history_selected(index: int) -> void:
-    selected_history = index
-    _preview_history(index)
-
-func on_history_activated(index: int) -> void:
-    _restore_history(index)
-
-func on_recent_selected(index: int) -> void:
-    if index >= 0 and index < recent_files.size():
-        set_string(preview_label, "text", "最近访问: " + recent_files[index])
-
-func on_recent_activated(index: int) -> void:
-    if index >= 0 and index < recent_files.size():
-        set_string(path_edit, "text", recent_files[index])
-        _open_current()
-
-func on_close_requested() -> void:
-    _say("txt-editor: close-requested")
-    if not quit_requested:
-        quit_requested = true
-        ui_request_quit()
-
-func on_input(event: int) -> void:
-    var cls: String = input_event_get_class(event)
-    if cls != "InputEventKey":
-        return
-    if not input_event_is_pressed(event) or input_event_is_echo(event):
-        return
-    if not input_event_ctrl_pressed(event):
-        return
-    var kc: int = input_event_keycode(event)
-    var pkc: int = input_event_physical_keycode(event)
-    if kc == 83 or pkc == 83:
-        _save_current()
-    elif kc == 79 or pkc == 79:
-        _open_current()
-    elif kc == 78 or pkc == 78:
-        _new_document()
-    elif kc == 66 or pkc == 66:
-        _toggle_sidebar()
-
-
-# ---------------------------------------------------------------------------
-# demo / self-test state machine (only when invoked with --demo <dir>)
-# ---------------------------------------------------------------------------
-func _demo_step() -> void:
-    if not demo_mode:
-        return
-    if not demo_started:
-        if not file_exists(demo_dir + "\\go.txt"):
-            return
-        demo_started = true
-    demo_frame = demo_frame + 1
-    if demo_frame == 2 and not demo_emitted_save1:
-        demo_emitted_save1 = true
-        set_string(path_edit, "text", demo_path)
-        set_string(editor, "text", "Hello, Jadeer TXT!\nLine 2\n")
-        ui_emit_signal(save_btn, UI_SIGNAL_BUTTON_PRESSED)
-    elif demo_frame == 5 and not demo_checked_save1:
-        demo_checked_save1 = true
-        if not file_exists(demo_path):
-            _fail_demo("save1 file missing")
-            return
-        var t: String = read_text(demo_path)
-        if t != "Hello, Jadeer TXT!\nLine 2\n":
-            _fail_demo("save1 content mismatch")
-            return
-        _say("txt-editor: demo save1 ok history=" + String(history_names.size()))
-        set_string(editor, "text", "Second version 中文\n")
-        demo_emitted_save2 = true
-        ui_emit_signal(save_btn, UI_SIGNAL_BUTTON_PRESSED)
-    elif demo_frame == 8 and not demo_checked_save2:
-        demo_checked_save2 = true
-        if not file_exists(demo_path) or read_text(demo_path) != "Second version 中文\n":
-            _fail_demo("save2 content mismatch")
-            return
-        if history_names.size() != 2:
-            _fail_demo("expected 2 history versions, got " + String(history_names.size()))
-            return
-        _say("txt-editor: demo save2 ok history=2")
-        set_string(editor, "text", "changed in memory")
-        demo_emitted_load = true
-        ui_emit_signal(open_btn, UI_SIGNAL_BUTTON_PRESSED)
-    elif demo_frame == 11 and not demo_checked_load:
-        demo_checked_load = true
-        if get_string(editor, "text") != "Second version 中文\n":
-            _fail_demo("load did not restore file content")
-            return
-        _say("txt-editor: demo load ok")
-        demo_emitted_side1 = true
-        ui_emit_signal(sidebar_btn, UI_SIGNAL_BUTTON_PRESSED)
-    elif demo_frame == 14 and not demo_checked_side1:
-        demo_checked_side1 = true
-        if object_get_bool(sidebar, "visible"):
-            _fail_demo("sidebar did not hide")
-            return
-        _say("txt-editor: demo sidebar hidden editor_x=" + String(control_get_position(editor).x))
-        demo_emitted_side2 = true
-        ui_emit_signal(sidebar_btn, UI_SIGNAL_BUTTON_PRESSED)
-    elif demo_frame == 17 and not demo_checked_side2:
-        demo_checked_side2 = true
-        if not object_get_bool(sidebar, "visible"):
-            _fail_demo("sidebar did not show")
-            return
-        _say("txt-editor: demo sidebar shown editor_x=" + String(control_get_position(editor).x))
-        if history_names.size() >= 1:
-            _restore_history(0)
-            demo_restored = true
-            if get_string(editor, "text") != "Hello, Jadeer TXT!\nLine 2\n":
-                _fail_demo("history restore content mismatch")
-                return
-            _say("txt-editor: demo history restore ok version=" + history_names[0])
-        else:
-            _fail_demo("no history available to restore")
-            return
-    elif demo_frame == 20 and demo_restored:
-        _say("txt-editor: demo ok")
-        if not quit_requested:
-            quit_requested = true
-            ui_request_quit()
-
-
-func _fail_demo(message: String) -> void:
-    _say("txt-editor: FAIL " + message)
-    raise ValueError.new("txt-editor: FAIL " + message)
-
-
-# ---------------------------------------------------------------------------
-# UI construction
-# ---------------------------------------------------------------------------
-func _build_ui() -> void:
-    root = get_root()
-    window_set_title(root, WINDOW_TITLE)
-    window_set_size(root, 960, 640)
-    stage = _n(control_create())
-    _place(stage, 0.0, 0.0, WIN_W, WIN_H)
-    add_child(root, stage)
-
-    # Optional Chinese-capable theme. If the system font is not present the
-    # editor still runs with Godot's default theme.
-    if file_exists(FONT_PATH):
-        theme_handle = theme_new()
-        font_handle = font_load_dynamic(FONT_PATH)
-        theme_set_default_font(theme_handle, font_handle)
-        theme_set_default_font_size(theme_handle, 15)
-        control_set_theme(stage, theme_handle)
-
-    # Top toolbar: New / Open / Save / Undo / Redo / Sidebar toggle + path.
-    new_btn = _n(button_create("新建"))
-    _place(new_btn, 12.0, 8.0, 68.0, 36.0)
-    add_child(stage, new_btn)
-    open_btn = _n(button_create("打开"))
-    _place(open_btn, 86.0, 8.0, 68.0, 36.0)
-    add_child(stage, open_btn)
-    save_btn = _n(button_create("保存"))
-    _place(save_btn, 160.0, 8.0, 68.0, 36.0)
-    add_child(stage, save_btn)
-    undo_btn = _n(button_create("撤销"))
-    _place(undo_btn, 234.0, 8.0, 68.0, 36.0)
-    add_child(stage, undo_btn)
-    redo_btn = _n(button_create("重做"))
-    _place(redo_btn, 308.0, 8.0, 68.0, 36.0)
-    add_child(stage, redo_btn)
-    sidebar_btn = _n(button_create("隐藏侧栏"))
-    _place(sidebar_btn, 382.0, 8.0, 116.0, 36.0)
-    add_child(stage, sidebar_btn)
-    path_edit = _n(line_edit_create("notes.txt"))
-    _place(path_edit, 510.0, 8.0, 438.0, 36.0)
-    add_child(stage, path_edit)
-
-    status_label = _n(label_create("准备就绪"))
-    _place(status_label, 12.0, 52.0, 936.0, 24.0)
-    add_child(stage, status_label)
-
-    # Sidebar (Panel + children; manually laid out so hiding it is explicit).
-    sidebar = _n(panel_create())
-    _place(sidebar, SIDEBAR_X, EDITOR_Y, SIDEBAR_W, EDITOR_H)
-    add_child(stage, sidebar)
-    var recent_caption: int = _n(label_create("最近访问文件"))
-    _place(recent_caption, 10.0, 8.0, 230.0, 24.0)
-    add_child(sidebar, recent_caption)
-    recent_list = _n(item_list_create())
-    _place(recent_list, 10.0, 34.0, 230.0, 116.0)
-    add_child(sidebar, recent_list)
-    var history_caption: int = _n(label_create("历史版本（双击恢复）"))
-    _place(history_caption, 10.0, 158.0, 230.0, 24.0)
-    add_child(sidebar, history_caption)
-    history_list = _n(item_list_create())
-    _place(history_list, 10.0, 184.0, 230.0, 140.0)
-    add_child(sidebar, history_list)
-    var preview_caption: int = _n(label_create("版本预览"))
-    _place(preview_caption, 10.0, 332.0, 230.0, 24.0)
-    add_child(sidebar, preview_caption)
-    preview_label = _n(label_create("（选择历史版本以预览）"))
-    _place(preview_label, 10.0, 360.0, 230.0, 128.0)
-    add_child(sidebar, preview_label)
-    restore_btn = _n(button_create("恢复所选版本"))
-    _place(restore_btn, 10.0, 496.0, 230.0, 34.0)
-    add_child(sidebar, restore_btn)
-
-    editor = _n(text_edit_create(""))
-    _place(editor, EDITOR_X_WITH_SIDEBAR, EDITOR_Y, EDITOR_W_WITH_SIDEBAR, EDITOR_H)
-    add_child(stage, editor)
-
-    ui_on_pressed(new_btn, on_new_pressed)
-    ui_on_pressed(open_btn, on_open_pressed)
-    ui_on_pressed(save_btn, on_save_pressed)
-    ui_on_pressed(undo_btn, on_undo_pressed)
-    ui_on_pressed(redo_btn, on_redo_pressed)
-    ui_on_pressed(sidebar_btn, on_sidebar_pressed)
-    ui_on_pressed(restore_btn, on_restore_pressed)
-    ui_on_text_changed(editor, on_editor_changed)
-    ui_on_item_list_selected(recent_list, on_recent_selected)
-    ui_on_item_list_activated(recent_list, on_recent_activated)
-    ui_on_item_list_selected(history_list, on_history_selected)
-    ui_on_item_list_activated(history_list, on_history_activated)
-    ui_on_close_requested(root, on_close_requested)
-    ui_on_input(on_input)
-    _refresh_recent_list()
-    _refresh_history()
-    _update_sidebar_button()
-    _update_status()
-
-
-func on_ready() -> void:
-    _say("txt-editor: ready demo=" + String(demo_mode))
-    if demo_mode:
-        set_string(path_edit, "text", demo_path)
-        _refresh_history()
-        _update_status()
-
-
-func on_process() -> void:
-    _demo_step()
 
 
 func main() -> void:
     var argv: Array[String] = program_args()
+    var demo_mode: bool = false
+    var demo_dir: String = ""
     if len(argv) >= 2 and argv[0] == "--demo":
         demo_mode = true
         demo_dir = argv[1]
-        demo_path = demo_dir + "\\demo_note.txt"
+
+    var document: Document = Document.new("notes.txt")
+    var recent: RecentFiles = RecentFiles.new()
+    var window: TxtEditorWindow = TxtEditorWindow.new(document, recent, demo_mode, demo_dir)
+
     ui_init(PROJECT)
     start()
-    _build_ui()
-    ui_run(on_ready, on_process)
-    _say("txt-editor: ui-run done")
-    # Release owned handles before the terminal shutdown.
-    var i: int = nodes.size() - 1
-    while i >= 0:
-        node_destroy(nodes[i])
-        i = i - 1
-    node_destroy(root)
-    if theme_handle != 0:
-        object_release(theme_handle)
-        theme_handle = 0
-    if font_handle != 0:
-        object_release(font_handle)
-        font_handle = 0
-    _say("txt-editor: live-before-shutdown=" + String(live_handle_count()) + " subs=" + String(ui_subscription_count()) + " input_handlers=" + String(ui_input_handler_count()))
+    window.build()
+    ui_run(window.on_ready, window.on_process)
+    window.cleanup()
     shutdown()
-    if demo_mode and not demo_restored:
-        _fail_demo("demo did not complete")
-    _say("godot_txt_editor: ok")
+    if demo_mode and not window.demo_completed:
+        print("txt-editor: FAIL demo did not complete")
+        flush_stdout()
+        raise ValueError.new("txt-editor: demo did not complete")
+    print("godot_txt_editor: ok")
+    flush_stdout()
 ```
 
-## 运行与验证
+```jadeer title="examples/godot_txt_editor/app/history_store.jde"
+# HistoryStore — owns automatic version snapshots for one TXT file history.
+#
+# Layout: <file>.history/v00001.txt, v00002.txt, ...
+# All public methods are pure Jadeer + std.fs; no Godot handles are stored.
 
-### 先准备
+from std.fs import exists as file_exists, is_dir, read_text, write_text, mkdir, list_dir
 
-需要：
+const HISTORY_SUFFIX: String = ".history"
 
-- Jadeer 工具链（`build/Release/jadeer.exe`、`build/Release/jadeer-vm.exe`）
-- `jadeer.godot` 高层库
-- Godot 4.8-stable 的 `jadeer-godot-sys.dll`（adapter 0.4.0 / 62 函数 / 54 exports）与对应 4.8 override DLL
-- fixture：`examples/godot_txt_editor_project/`
 
-### 真实窗口自测
+class HistoryStore:
+    var names: Array[String] = []
+
+    func history_dir(path: String) -> String:
+        return path + HISTORY_SUFFIX
+
+    func refresh(path: String) -> void:
+        self.names = []
+        var hdir: String = self.history_dir(path)
+        if file_exists(hdir) and is_dir(hdir):
+            var raw: Array[String] = list_dir(hdir)
+            raw.sort()
+            for name in raw:
+                if name.ends_with(".txt"):
+                    self.names.append(name)
+
+    func count() -> int:
+        return self.names.size()
+
+    func name_at(index: int) -> String:
+        if index < 0 or index >= self.names.size():
+            return ""
+        return self.names[index]
+
+    func has_index(index: int) -> bool:
+        return index >= 0 and index < self.names.size()
+
+    func read_at(path: String, index: int) -> String:
+        if not self.has_index(index):
+            return ""
+        var hfile: String = self.history_dir(path) + "\\" + self.names[index]
+        if not file_exists(hfile):
+            return ""
+        return read_text(hfile)
+
+    func snapshot(path: String, text: String) -> String:
+        self.refresh(path)
+        var hdir: String = self.history_dir(path)
+        mkdir(hdir, true)
+        var next: int = self.names.size() + 1
+        var name: String = "v" + String(100000 + next).substr(1) + ".txt"
+        write_text(hdir + "\\" + name, text)
+        self.refresh(path)
+        return name
+```
+
+```jadeer title="examples/godot_txt_editor/app/document.jde"
+# Document — the text document model and its persistence/history rules.
+#
+# The UI never touches std.fs directly for document I/O: it asks Document to
+# open, save, create a new document, or restore a snapshot. HistoryStore owns
+# the <file>.history directory format; Document owns path/text/dirty state.
+
+from std.fs import exists as file_exists, is_file, read_text, write_text
+from app.history_store import HistoryStore
+
+
+class Document:
+    var path: String = "notes.txt"
+    var text: String = ""
+    var dirty: bool = false
+    var history: HistoryStore = HistoryStore.new()
+
+    func _init(initial_path: String) -> void:
+        self.path = initial_path
+        self.history.refresh(self.path)
+
+    func set_text(new_text: String) -> void:
+        self.text = new_text
+        self.dirty = true
+
+    func history_count() -> int:
+        return self.history.count()
+
+    func refresh_history() -> void:
+        self.history.refresh(self.path)
+
+    func history_name(index: int) -> String:
+        return self.history.name_at(index)
+
+    func new_document() -> void:
+        self.path = "notes.txt"
+        self.text = ""
+        self.dirty = false
+        self.history.refresh(self.path)
+
+    func open_file(disk_path: String) -> bool:
+        if len(disk_path) == 0:
+            return false
+        if not file_exists(disk_path) or not is_file(disk_path):
+            return false
+        self.path = disk_path
+        self.text = read_text(disk_path)
+        self.dirty = false
+        self.history.refresh(self.path)
+        return true
+
+    func save_file(disk_path: String) -> String:
+        if len(disk_path) == 0:
+            return ""
+        write_text(disk_path, self.text)
+        self.path = disk_path
+        self.dirty = false
+        return self.history.snapshot(disk_path, self.text)
+
+    func restore_history(index: int) -> bool:
+        if not self.history.has_index(index):
+            return false
+        var version_text: String = self.history.read_at(self.path, index)
+        if len(version_text) == 0 and not self.history.has_index(index):
+            return false
+        self.text = version_text
+        self.dirty = true
+        return true
+
+    func has_history(index: int) -> bool:
+        return self.history.has_index(index)
+
+    func preview_history(index: int) -> String:
+        if not self.history.has_index(index):
+            return ""
+        var version_text: String = self.history.read_at(self.path, index)
+        if len(version_text) > 500:
+            return version_text.substr(0, 500) + "\n…"
+        return version_text
+
+    func chars() -> int:
+        return len(self.text)
+
+    func lines() -> int:
+        return self.text.split("\n").size()
+
+    func words() -> int:
+        var count: int = 0
+        var lines_arr: Array[String] = self.text.split("\n")
+        for line in lines_arr:
+            var tokens: Array[String] = line.trim().split(" ")
+            for tok in tokens:
+                if len(tok) > 0:
+                    count = count + 1
+        return count
+```
+
+```jadeer title="examples/godot_txt_editor/app/recent_files.jde"
+# RecentFiles — session-scoped most-recently-used list of opened/saved paths.
+
+class RecentFiles:
+    var entries: Array[String] = []
+
+    func remember(path: String) -> void:
+        if len(path) == 0:
+            return
+        var next: Array[String] = []
+        next.append(path)
+        for item in self.entries:
+            if item != path:
+                next.append(item)
+        self.entries = next
+
+    func count() -> int:
+        return self.entries.size()
+
+    func get(index: int) -> String:
+        if index < 0 or index >= self.entries.size():
+            return ""
+        return self.entries[index]
+```
+
+```jadeer title="examples/godot_txt_editor/app/editor_theme.jde"
+# EditorTheme — programmatic Chinese-capable theme for the TXT editor.
+#
+# Uses the optional jadeer.godot Theme/Font API. If the system font is absent,
+# install() is a no-op and the editor keeps Godot's default theme.
+
+from std.fs import exists as file_exists
+from jadeer.godot import theme_new, font_load_dynamic, theme_set_default_font
+from jadeer.godot import theme_set_default_font_size, control_set_theme, object_release
+
+const FONT_PATH: String = "C:\\Windows\\Fonts\\msyh.ttc"
+const FONT_SIZE: int = 15
+
+
+class EditorTheme:
+    var theme_handle: int = 0
+    var font_handle: int = 0
+
+    func install(stage: int) -> void:
+        if not file_exists(FONT_PATH):
+            return
+        self.theme_handle = theme_new()
+        self.font_handle = font_load_dynamic(FONT_PATH)
+        theme_set_default_font(self.theme_handle, self.font_handle)
+        theme_set_default_font_size(self.theme_handle, FONT_SIZE)
+        control_set_theme(stage, self.theme_handle)
+
+    func release() -> void:
+        if self.theme_handle != 0:
+            object_release(self.theme_handle)
+            self.theme_handle = 0
+        if self.font_handle != 0:
+            object_release(self.font_handle)
+            self.font_handle = 0
+```
+
+```jadeer title="examples/godot_txt_editor/app/txt_editor_window.jde"
+# TxtEditorWindow — view + controller for the Jadeer TXT Editor.
+#
+# Owns all Godot UI node handles and translates signals/input into calls on the
+# pure model classes (Document / HistoryStore / RecentFiles) and EditorTheme.
+# The UI is laid out explicitly; hiding the sidebar moves and widens the editor.
+
+from std.io import flush as flush_stdout
+from std.fs import exists as file_exists, read_text
+from jadeer.godot import window_set_title, window_set_size, get_root, add_child
+from jadeer.godot import node_destroy, live_handle_count, control_set_theme
+from jadeer.godot import Vector2
+from jadeer.godot import control_create, button_create, label_create, line_edit_create, text_edit_create
+from jadeer.godot import item_list_create, panel_create
+from jadeer.godot import control_set_position, control_set_size, control_set_custom_minimum_size
+from jadeer.godot import control_get_position, object_set_bool, object_get_bool, set_string, get_string
+from jadeer.godot import call0, ui_emit_signal, UI_SIGNAL_BUTTON_PRESSED
+from jadeer.godot import ui_on_pressed, ui_on_text_changed, ui_on_close_requested
+from jadeer.godot import ui_on_item_list_selected, ui_on_item_list_activated, ui_on_input
+from jadeer.godot import ui_request_quit, ui_subscription_count, ui_input_handler_count
+from jadeer.godot import item_list_add_item
+from jadeer.godot import input_event_get_class, input_event_is_pressed, input_event_is_echo
+from jadeer.godot import input_event_keycode, input_event_physical_keycode, input_event_ctrl_pressed
+
+from app.document import Document
+from app.recent_files import RecentFiles
+from app.editor_theme import EditorTheme
+
+const WIN_W: float = 720.0
+const WIN_H: float = 480.0
+const SIDEBAR_X: float = 8.0
+const SIDEBAR_W: float = 206.0
+const EDITOR_X_WITH_SIDEBAR: float = 222.0
+const EDITOR_W_WITH_SIDEBAR: float = 490.0
+const EDITOR_X_NO_SIDEBAR: float = 8.0
+const EDITOR_W_NO_SIDEBAR: float = 704.0
+const EDITOR_Y: float = 74.0
+const EDITOR_H: float = 398.0
+
+
+class TxtEditorWindow:
+    var document: Document = Document.new("notes.txt")
+    var recent: RecentFiles = RecentFiles.new()
+    var theme: EditorTheme = EditorTheme.new()
+
+    var nodes: Array[int] = []
+    var root: int = 0
+    var stage: int = 0
+    var sidebar: int = 0
+    var sidebar_visible: bool = true
+
+    var path_edit: int = 0
+    var new_btn: int = 0
+    var open_btn: int = 0
+    var save_btn: int = 0
+    var undo_btn: int = 0
+    var redo_btn: int = 0
+    var sidebar_btn: int = 0
+    var restore_btn: int = 0
+
+    var editor: int = 0
+    var status_label: int = 0
+    var recent_list: int = 0
+    var history_list: int = 0
+    var preview_label: int = 0
+
+    var selected_history: int = -1
+    var quit_requested: bool = false
+
+    var demo_mode: bool = false
+    var demo_dir: String = ""
+    var demo_path: String = ""
+    var demo_frame: int = 0
+    var demo_started: bool = false
+    var demo_await_go2: bool = false
+    var demo_completed: bool = false
+    var demo_emitted_save1: bool = false
+    var demo_emitted_save2: bool = false
+    var demo_emitted_load: bool = false
+    var demo_emitted_side1: bool = false
+    var demo_emitted_side2: bool = false
+    var demo_checked_save1: bool = false
+    var demo_checked_save2: bool = false
+    var demo_checked_load: bool = false
+    var demo_checked_side1: bool = false
+    var demo_checked_side2: bool = false
+    var demo_restored: bool = false
+
+    func _init(doc: Document, recent_files: RecentFiles, demo: bool, demo_work_dir: String) -> void:
+        self.document = doc
+        self.recent = recent_files
+        self.theme = EditorTheme.new()
+        self.demo_mode = demo
+        self.demo_dir = demo_work_dir
+        if self.demo_mode:
+            self.demo_path = self.demo_dir + "\\demo_note.txt"
+
+    func _say(line: String) -> void:
+        print(line)
+        flush_stdout()
+
+    func _n(h: int) -> int:
+        self.nodes.append(h)
+        return h
+
+    func _place(h: int, x: float, y: float, w: float, hgt: float) -> void:
+        control_set_position(h, Vector2.new(x, y))
+        control_set_size(h, Vector2.new(w, hgt))
+
+    func _dirty_mark() -> String:
+        if self.document.dirty:
+            return " *"
+        return ""
+
+    func _update_status() -> void:
+        var p: String = get_string(self.path_edit, "text").trim()
+        var msg: String = "文件: " + p + self._dirty_mark() + "  |  行: " + String(self.document.lines()) + "  字符: " + String(self.document.chars()) + "  词: " + String(self.document.words()) + "  |  历史版本: " + String(self.document.history_count())
+        set_string(self.status_label, "text", msg)
+
+    func _update_sidebar_button() -> void:
+        if self.sidebar_visible:
+            set_string(self.sidebar_btn, "text", "隐藏侧栏")
+        else:
+            set_string(self.sidebar_btn, "text", "显示侧栏")
+
+    func _refresh_recent_list() -> void:
+        call0(self.recent_list, "clear")
+        for i in range(self.recent.count()):
+            var path: String = self.recent.get(i)
+            var idx: int = item_list_add_item(self.recent_list, path)
+
+    func _refresh_history() -> void:
+        call0(self.history_list, "clear")
+        self.selected_history = -1
+        self.document.refresh_history()
+        for i in range(self.document.history_count()):
+            var name: String = self.document.history_name(i)
+            var idx: int = item_list_add_item(self.history_list, name)
+        set_string(self.preview_label, "text", "（选择历史版本以预览）")
+        self._update_status()
+
+    func _new_document() -> void:
+        self.document.new_document()
+        set_string(self.path_edit, "text", "notes.txt")
+        set_string(self.editor, "text", "")
+        self._refresh_history()
+        self._update_status()
+        self._say("txt-editor: new")
+
+    func _open_current() -> void:
+        var path: String = get_string(self.path_edit, "text").trim()
+        if len(path) == 0:
+            set_string(self.status_label, "text", "无法打开：路径为空")
+            return
+        if not self.document.open_file(path):
+            set_string(self.status_label, "text", "无法打开：文件不存在 " + path)
+            self._say("txt-editor: open-missing " + path)
+            return
+        set_string(self.editor, "text", self.document.text)
+        self.recent.remember(path)
+        self._refresh_recent_list()
+        self._refresh_history()
+        self._update_status()
+        self._say("txt-editor: loaded " + path + " chars=" + String(len(self.document.text)))
+
+    func _save_current() -> void:
+        var path: String = get_string(self.path_edit, "text").trim()
+        if len(path) == 0:
+            set_string(self.status_label, "text", "无法保存：路径为空")
+            return
+        self.document.set_text(get_string(self.editor, "text"))
+        var version: String = self.document.save_file(path)
+        self.recent.remember(path)
+        self._refresh_recent_list()
+        self._refresh_history()
+        self._update_status()
+        self._say("txt-editor: saved " + path + " chars=" + String(len(self.document.text)) + " history=" + version)
+
+    func _restore_history(index: int) -> void:
+        if not self.document.restore_history(index):
+            return
+        var name: String = self.document.history_name(index)
+        set_string(self.editor, "text", self.document.text)
+        self.selected_history = index
+        self._update_status()
+        self._say("txt-editor: restored " + name + " chars=" + String(len(self.document.text)))
+
+    func _preview_history(index: int) -> void:
+        if not self.document.has_history(index):
+            return
+        set_string(self.preview_label, "text", self.document.preview_history(index))
+
+    func _toggle_sidebar() -> void:
+        self.sidebar_visible = not self.sidebar_visible
+        object_set_bool(self.sidebar, "visible", self.sidebar_visible)
+        if self.sidebar_visible:
+            self._place(self.editor, EDITOR_X_WITH_SIDEBAR, EDITOR_Y, EDITOR_W_WITH_SIDEBAR, EDITOR_H)
+        else:
+            self._place(self.editor, EDITOR_X_NO_SIDEBAR, EDITOR_Y, EDITOR_W_NO_SIDEBAR, EDITOR_H)
+        self._update_sidebar_button()
+        self._update_status()
+        self._say("txt-editor: sidebar=" + String(self.sidebar_visible))
+
+    # -----------------------------------------------------------------------
+    # bound callbacks (passed to ui_on_* as Callables)
+    # -----------------------------------------------------------------------
+    func on_new_pressed() -> void:
+        self._new_document()
+
+    func on_open_pressed() -> void:
+        self._open_current()
+
+    func on_save_pressed() -> void:
+        self._save_current()
+
+    func on_undo_pressed() -> void:
+        call0(self.editor, "undo")
+        self._update_status()
+
+    func on_redo_pressed() -> void:
+        call0(self.editor, "redo")
+        self._update_status()
+
+    func on_sidebar_pressed() -> void:
+        self._toggle_sidebar()
+
+    func on_restore_pressed() -> void:
+        self._restore_history(self.selected_history)
+
+    func on_editor_changed() -> void:
+        var current: String = get_string(self.editor, "text")
+        if current != self.document.text:
+            self.document.set_text(current)
+        self._update_status()
+
+    func on_history_selected(index: int) -> void:
+        self.selected_history = index
+        self._preview_history(index)
+
+    func on_history_activated(index: int) -> void:
+        self._restore_history(index)
+
+    func on_recent_selected(index: int) -> void:
+        var path: String = self.recent.get(index)
+        if len(path) > 0:
+            set_string(self.preview_label, "text", "最近访问: " + path)
+
+    func on_recent_activated(index: int) -> void:
+        var path: String = self.recent.get(index)
+        if len(path) > 0:
+            set_string(self.path_edit, "text", path)
+            self._open_current()
+
+    func on_close_requested() -> void:
+        self._say("txt-editor: close-requested")
+        if not self.quit_requested:
+            self.quit_requested = true
+            ui_request_quit()
+
+    func on_input(event: int) -> void:
+        if input_event_get_class(event) != "InputEventKey":
+            return
+        if not input_event_is_pressed(event) or input_event_is_echo(event):
+            return
+        if not input_event_ctrl_pressed(event):
+            return
+        var kc: int = input_event_keycode(event)
+        var pkc: int = input_event_physical_keycode(event)
+        if kc == 83 or pkc == 83:
+            self._save_current()
+        elif kc == 79 or pkc == 79:
+            self._open_current()
+        elif kc == 78 or pkc == 78:
+            self._new_document()
+        elif kc == 66 or pkc == 66:
+            self._toggle_sidebar()
+
+    # -----------------------------------------------------------------------
+    # ui_run / demo
+    # -----------------------------------------------------------------------
+    func on_ready() -> void:
+        self._say("txt-editor: ready demo=" + String(self.demo_mode))
+        if self.demo_mode:
+            set_string(self.path_edit, "text", self.demo_path)
+            self._refresh_history()
+            self._update_status()
+
+    func on_process() -> void:
+        if not self.demo_mode:
+            return
+        self._demo_step()
+
+    func _fail_demo(message: String) -> void:
+        self._say("txt-editor: FAIL " + message)
+        raise ValueError.new("txt-editor: FAIL " + message)
+
+    func _demo_step() -> void:
+        if not self.demo_started:
+            if not file_exists(self.demo_dir + "\\go.txt"):
+                return
+            self.demo_started = true
+        if self.demo_await_go2:
+            if not file_exists(self.demo_dir + "\\go2.txt"):
+                return
+            self.demo_await_go2 = false
+            set_string(self.editor, "text", "changed in memory")
+            self.demo_frame = 9
+            self.demo_emitted_load = true
+            ui_emit_signal(self.open_btn, UI_SIGNAL_BUTTON_PRESSED)
+            return
+        self.demo_frame = self.demo_frame + 1
+        if self.demo_frame == 2 and not self.demo_emitted_save1:
+            self.demo_emitted_save1 = true
+            set_string(self.path_edit, "text", self.demo_path)
+            set_string(self.editor, "text", "Hello, Jadeer TXT!\nLine 2\n")
+            ui_emit_signal(self.save_btn, UI_SIGNAL_BUTTON_PRESSED)
+        elif self.demo_frame == 5 and not self.demo_checked_save1:
+            self.demo_checked_save1 = true
+            if not file_exists(self.demo_path) or read_text(self.demo_path) != "Hello, Jadeer TXT!\nLine 2\n":
+                self._fail_demo("save1 content mismatch")
+                return
+            self._say("txt-editor: demo save1 ok history=" + String(self.document.history_count()))
+            set_string(self.editor, "text", "Second version 中文\n")
+            self.demo_emitted_save2 = true
+            ui_emit_signal(self.save_btn, UI_SIGNAL_BUTTON_PRESSED)
+        elif self.demo_frame == 8 and not self.demo_checked_save2:
+            self.demo_checked_save2 = true
+            if not file_exists(self.demo_path) or read_text(self.demo_path) != "Second version 中文\n":
+                self._fail_demo("save2 content mismatch")
+                return
+            if self.document.history_count() != 2:
+                self._fail_demo("expected 2 history versions, got " + String(self.document.history_count()))
+                return
+            self._say("txt-editor: demo save2 ok history=2")
+            self.demo_await_go2 = true
+            return
+        elif self.demo_frame == 11 and not self.demo_checked_load:
+            self.demo_checked_load = true
+            if get_string(self.editor, "text") != "Second version 中文\n":
+                self._fail_demo("load did not restore file content")
+                return
+            self._say("txt-editor: demo load ok")
+            self.demo_emitted_side1 = true
+            ui_emit_signal(self.sidebar_btn, UI_SIGNAL_BUTTON_PRESSED)
+        elif self.demo_frame == 14 and not self.demo_checked_side1:
+            self.demo_checked_side1 = true
+            if object_get_bool(self.sidebar, "visible"):
+                self._fail_demo("sidebar did not hide")
+                return
+            self._say("txt-editor: demo sidebar hidden editor_x=" + String(control_get_position(self.editor).x))
+            self.demo_emitted_side2 = true
+            ui_emit_signal(self.sidebar_btn, UI_SIGNAL_BUTTON_PRESSED)
+        elif self.demo_frame == 17 and not self.demo_checked_side2:
+            self.demo_checked_side2 = true
+            if not object_get_bool(self.sidebar, "visible"):
+                self._fail_demo("sidebar did not show")
+                return
+            self._say("txt-editor: demo sidebar shown editor_x=" + String(control_get_position(self.editor).x))
+            if self.document.history_count() >= 1:
+                self._restore_history(0)
+                self.demo_restored = true
+                if get_string(self.editor, "text") != "Hello, Jadeer TXT!\nLine 2\n":
+                    self._fail_demo("history restore content mismatch")
+                    return
+                self._say("txt-editor: demo history restore ok version=" + self.document.history_name(0))
+            else:
+                self._fail_demo("no history available to restore")
+                return
+        elif self.demo_frame == 20 and self.demo_restored:
+            self._say("txt-editor: demo ok")
+            self.demo_completed = true
+            if not self.quit_requested:
+                self.quit_requested = true
+                ui_request_quit()
+
+    # -----------------------------------------------------------------------
+    # building and cleanup
+    # -----------------------------------------------------------------------
+    func build() -> void:
+        self.root = get_root()
+        window_set_title(self.root, "Jadeer TXT Editor — Godot 4.8")
+        window_set_size(self.root, 720, 480)
+        self.stage = self._n(control_create())
+        self._place(self.stage, 0.0, 0.0, WIN_W, WIN_H)
+        add_child(self.root, self.stage)
+        self.theme.install(self.stage)
+
+        self.new_btn = self._n(button_create("新建"))
+        self._place(self.new_btn, 8.0, 8.0, 52.0, 30.0)
+        add_child(self.stage, self.new_btn)
+        self.open_btn = self._n(button_create("打开"))
+        self._place(self.open_btn, 64.0, 8.0, 52.0, 30.0)
+        add_child(self.stage, self.open_btn)
+        self.save_btn = self._n(button_create("保存"))
+        self._place(self.save_btn, 120.0, 8.0, 52.0, 30.0)
+        add_child(self.stage, self.save_btn)
+        self.undo_btn = self._n(button_create("撤销"))
+        self._place(self.undo_btn, 176.0, 8.0, 52.0, 30.0)
+        add_child(self.stage, self.undo_btn)
+        self.redo_btn = self._n(button_create("重做"))
+        self._place(self.redo_btn, 232.0, 8.0, 52.0, 30.0)
+        add_child(self.stage, self.redo_btn)
+        self.sidebar_btn = self._n(button_create("隐藏侧栏"))
+        self._place(self.sidebar_btn, 288.0, 8.0, 94.0, 30.0)
+        add_child(self.stage, self.sidebar_btn)
+        self.path_edit = self._n(line_edit_create("notes.txt"))
+        self._place(self.path_edit, 390.0, 8.0, 322.0, 30.0)
+        add_child(self.stage, self.path_edit)
+
+        self.status_label = self._n(label_create("准备就绪"))
+        self._place(self.status_label, 8.0, 44.0, 704.0, 22.0)
+        add_child(self.stage, self.status_label)
+
+        self.sidebar = self._n(panel_create())
+        self._place(self.sidebar, SIDEBAR_X, EDITOR_Y, SIDEBAR_W, EDITOR_H)
+        add_child(self.stage, self.sidebar)
+        var recent_caption: int = self._n(label_create("最近访问文件"))
+        self._place(recent_caption, 8.0, 6.0, 190.0, 22.0)
+        add_child(self.sidebar, recent_caption)
+        self.recent_list = self._n(item_list_create())
+        self._place(self.recent_list, 8.0, 28.0, 190.0, 98.0)
+        add_child(self.sidebar, self.recent_list)
+        var history_caption: int = self._n(label_create("历史版本（双击恢复）"))
+        self._place(history_caption, 8.0, 132.0, 190.0, 22.0)
+        add_child(self.sidebar, history_caption)
+        self.history_list = self._n(item_list_create())
+        self._place(self.history_list, 8.0, 154.0, 190.0, 112.0)
+        add_child(self.sidebar, self.history_list)
+        var preview_caption: int = self._n(label_create("版本预览"))
+        self._place(preview_caption, 8.0, 272.0, 190.0, 22.0)
+        add_child(self.sidebar, preview_caption)
+        self.preview_label = self._n(label_create("（选择历史版本以预览）"))
+        self._place(self.preview_label, 8.0, 294.0, 190.0, 58.0)
+        add_child(self.sidebar, self.preview_label)
+        self.restore_btn = self._n(button_create("恢复所选版本"))
+        self._place(self.restore_btn, 8.0, 358.0, 190.0, 32.0)
+        add_child(self.sidebar, self.restore_btn)
+
+        self.editor = self._n(text_edit_create(""))
+        self._place(self.editor, EDITOR_X_WITH_SIDEBAR, EDITOR_Y, EDITOR_W_WITH_SIDEBAR, EDITOR_H)
+        add_child(self.stage, self.editor)
+
+        ui_on_pressed(self.new_btn, self.on_new_pressed)
+        ui_on_pressed(self.open_btn, self.on_open_pressed)
+        ui_on_pressed(self.save_btn, self.on_save_pressed)
+        ui_on_pressed(self.undo_btn, self.on_undo_pressed)
+        ui_on_pressed(self.redo_btn, self.on_redo_pressed)
+        ui_on_pressed(self.sidebar_btn, self.on_sidebar_pressed)
+        ui_on_pressed(self.restore_btn, self.on_restore_pressed)
+        ui_on_text_changed(self.editor, self.on_editor_changed)
+        ui_on_item_list_selected(self.recent_list, self.on_recent_selected)
+        ui_on_item_list_activated(self.recent_list, self.on_recent_activated)
+        ui_on_item_list_selected(self.history_list, self.on_history_selected)
+        ui_on_item_list_activated(self.history_list, self.on_history_activated)
+        ui_on_close_requested(self.root, self.on_close_requested)
+        ui_on_input(self.on_input)
+        self._refresh_recent_list()
+        self._refresh_history()
+        self._update_sidebar_button()
+        self._update_status()
+
+    func cleanup() -> void:
+        self._say("txt-editor: ui-run done")
+        var i: int = self.nodes.size() - 1
+        while i >= 0:
+            node_destroy(self.nodes[i])
+            i = i - 1
+        node_destroy(self.root)
+        self.theme.release()
+        self._say("txt-editor: live-before-shutdown=" + String(live_handle_count()) + " subs=" + String(ui_subscription_count()) + " input_handlers=" + String(ui_input_handler_count()))
+```
+
+## 运行与自测
+
+### 前置条件
+
+- Jadeer 工具链：`build/Release/jadeer.exe`、`build/Release/jadeer-vm.exe`
+- `extensions/jadeer-godot/lib/jadeer/godot.jde` 高层库
+- Godot 4.8-stable 的 `jadeer-godot-sys.dll`（adapter 0.4.0 / 62 函数 / 54 exports）和 4.8 override DLL
+- window fixture：`examples/godot_txt_editor_project/`，以及示例目录中的 `jadeer.json`、`main.jde` 和 `app/`
+
+### 真实窗口 smoke
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\godot_txt_editor_smoke.ps1
 ```
 
-成功时末行：
+脚本会：
+
+1. 把示例入口、`app/` 与高层库组装成一个 sema root；
+2. `jadeer build` 生成 `build/godot-m5/txt-editor-smoke/txt_editor.jbc`；
+3. 启动 `jadeer-vm <jbc> -- --demo <workdir>`；
+4. 等窗口可见、标题正确、`txt-editor: ready demo=true`；截图初始界面 `txt-editor-window.png`；
+5. 写 `go.txt`，demo 保存两版 → 等 `txt-editor: demo save2 ok history=2` → 截图 `txt-editor-history.png` → 写 `go2.txt`；
+6. demo 加载/隐藏侧栏/显示侧栏/恢复 v00001/退出；
+7. 校验 exit 0、markers、最终文件与 `demo_note.txt.history/v00001.txt`、`v00002.txt` 内容；末行 `GODOT_TXT_EDITOR_SMOKE_PASS`。
+
+实际结果（2026-12-28）：
 
 ```text
+built ...txt_editor.jbc (151756 bytes)
+started jadeer-vm pid=...
+window title confirmed; screenshot colours=74
+godot_txt_editor_smoke: ok; exit=0; history=2; screenshotColours=74
 GODOT_TXT_EDITOR_SMOKE_PASS
 ```
 
-证据默认写入 `build/godot-m5/txt-editor-smoke/evidence/`：
+两张截图保存在：
 
 ```text
-run.stdout.log
-run.stderr.log
-txt-editor-window.png
-summary.json
+build/godot-m5/txt-editor-smoke/evidence/txt-editor-window.png
+build/godot-m5/txt-editor-smoke/evidence/txt-editor-history.png
 ```
 
-stdout 关键 marker：
+截图尺寸 720×480（`EnableDpiAwareness()` + `Save-M5ClientShot`）；图 1 是保存两版后的历史界面，图 2 是初始窗口。
+
+stdout 关键 marker（顺序）：
 
 ```text
 txt-editor: ready demo=true
@@ -928,8 +1105,8 @@ txt-editor: saved ... chars=18 history=v00002.txt
 txt-editor: demo save2 ok history=2
 txt-editor: loaded ... chars=18
 txt-editor: demo load ok
-txt-editor: demo sidebar hidden editor_x=12.0
-txt-editor: demo sidebar shown editor_x=274.0
+txt-editor: demo sidebar hidden editor_x=8.0
+txt-editor: demo sidebar shown editor_x=222.0
 txt-editor: restored v00001.txt chars=26
 txt-editor: demo history restore ok version=v00001.txt
 txt-editor: demo ok
@@ -937,54 +1114,41 @@ txt-editor: live-before-shutdown=0 subs=0 input_handlers=0
 godot_txt_editor: ok
 ```
 
-实际运行示例（2026-12-28）：
+### 正常模式运行
 
-```text
-window title confirmed; screenshot colours=146
-godot_txt_editor_smoke: ok; exit=0; history=2; screenshotColours=146
-GODOT_TXT_EDITOR_SMOKE_PASS
-```
-
-证据摘要：`txt-editor-window.png`（真实窗口 960×640），`demo_note.txt` 最终内容为 `Second version 中文\n`，`demo_note.txt.history/` 下有两个版本 `v00001.txt` / `v00002.txt`，历史 v00001 内容为 `Hello, Jadeer TXT!\nLine 2\n`。
-
-### 正常窗口模式运行
-
-1. 把 `examples/godot_txt_editor.jde` 与 `jadeer/godot.jde` 放入一个 sema root；
+1. 把 `examples/godot_txt_editor/` 复制到项目/或直接以某 sema root 组装：`main.jde`、`app/`、`jadeer/godot.jde` 位于同一源码根；
 2. 编译：
 
    ```powershell
-   build\Release\jadeer.exe build .\editor_sema\main.jde --sema-root .\editor_sema -o .\txt_editor.jbc
+   build\Release\jadeer.exe build .\sema\main.jde --sema-root .\sema -o .\txt_editor.jbc
    ```
 
-3. 从包含 `examples/godot_txt_editor_project/` 的仓库根启动：
+3. 从包含 `examples/godot_txt_editor_project/` 的仓库根运行：
 
    ```powershell
    build\Release\jadeer-vm.exe .\txt_editor.jbc
    ```
 
-正常模式默认路径 `notes.txt`；在工具栏路径框输入相对/绝对 TXT 路径，点击「打开」或「保存」。窗口标题为 `Jadeer TXT Editor — Godot 4.8`。
+正常模式默认路径 `notes.txt`；在工具栏路径框输入相对/绝对 TXT 路径后点击「打开」或「保存」。支持 Ctrl+S 保存、Ctrl+O 打开、Ctrl+N 新建、Ctrl+B 切换侧栏。
 
-> 示例使用项目路径 `examples/godot_txt_editor_project`，所以正常运行时工作目录必须是包含 `examples/` 的仓库根；自测脚本会自动从仓库根启动并准备 sema root。
+## 可以继续练习的方向
 
-## 可扩展练习
-
+- 给 `Document` 增加 `mark_dirty()/is_dirty()` 和“关闭未保存提示”状态机
 - 增加「另存为」与 FileDialog（`file_dialog_create` / `ui_on_file_selected`）
-- 自动保存定时器（用 `on_process` 帧计数或真实时间判断）
-- 历史版本保留策略（仅保留最近 N 个版本）
-- 多标签编辑（`TabContainer` / `tab_container_add_page`）
-- 查找/替换（`TextEdit` 搜索/高亮 API + 输入框）
-- 新建文件时使用 `std.fs.mkdir` 创建父目录、错误状态展示
-- 将最近访问列表持久化到 `recent_files.txt`
-- 使用 `control_set_scale` / `rotation` 做小动画提示保存成功
+- 把 `RecentFiles` 持久化到 `recent_files.txt`
+- 历史保留策略（只保留最近 N 个版本），在 `HistoryStore.snapshot` 内实现
+- 多标签编辑：`TabContainer` + 多个 `Document` 实例
+- 将状态栏统计类 `DocumentStats` 独立出来，便于单元测试
 
 ## 注意事项与限制
 
-- 当前运行组合：**Windows x64 + Godot 4.8-stable + jadeer-godot adapter 0.4.0**；窗口使用 OpenGL 3 `gl_compatibility`。
-- 示例不包含完整 IDE、LSP、语法高亮或文件对话框；它是 TXT 编辑器的教学实现。
-- 每次保存都写入一个新历史文件，不自动清理；历史目录 `<file>.history/` 与源文件在同一目录。
-- `TextEdit` 的 `text_changed` 回调可能在每次文本变化时触发，状态栏统计是简单近似（按空格分词）。
-- 没有 `await signal` / `await frame`；全部逻辑通过 `ui_run` 的 `on_process`、信号回调与 `ui_on_input` 驱动。
-- 没有直接访问 `std.godot`；如需扩展低层能力，请先阅读 [jadeer.godot：接入 Godot](/docs/jadeer-godot/) 与 [扩展与可选库](/docs/extensions/)。
-- 示例源码与 fixture 在 Jadeer 主仓库的 `examples/` 与独立 `jadeer-godot` 仓库的 `examples/` 中同步维护。
+- 真实验证环境：**Windows x64 + Godot 4.8-stable + jadeer-godot adapter 0.4.0**；OpenGL 3 `gl_compatibility`。
+- 示例是 TXT 编辑器教学实现，不含完整 IDE/LSP/语法高亮/文件对话框/语法检查。
+- `RecentFiles` 为本次会话的内存列表；历史版本写入磁盘，因此重开同一路径仍能看到历史。
+- 每次保存都新增历史文件，不自动清理；历史目录位于 `<file>.history/`。
+- 路径由文本输入提供，支持中文路径；若目录不存在，`write_text` 会失败——示例状态栏会记录打开错误，保存前请确保父目录存在（可练习用 `std.fs.mkdir` 增加父目录创建）。
+- 回调中 `on_editor_changed` 只在文本与 `Document.text` 不同时标脏，避免程序化加载/恢复被误判为用户编辑。
+- `ui_run` 每个进程只调用一次；`input_action_just_pressed` 一类高层边沿语义只在 `on_process` 中有效；示例的快捷键直接使用 `ui_on_input` 的 `InputEventKey`，不依赖 `just_*`。
+- `TxtEditorWindow.cleanup()` 必须在 `shutdown()` 之前调用，且倒序释放节点和主题/字体句柄。
 
 相关页面：[jadeer.godot：接入 Godot](/docs/jadeer-godot/)、[扩展与可选库](/docs/extensions/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[工具与诊断](/docs/cli-diagnostics/)。
