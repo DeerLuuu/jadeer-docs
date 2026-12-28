@@ -38,7 +38,7 @@ from std.bytes import concat as join_bytes
 
 ## 错误约定
 
-内建函数与标准库在运行期的失败通过宿主异常报告。这类失败**不是**可以用 `raise` 抛出、用 `except` 接住的语言异常：
+内建函数与标准库在运行期的失败通过宿主异常报告。这类失败不是 `raise` 抛出的语言异常，但当有 `except Host*`（或基类 `HostError`）处理器时**可以**被捕获：
 
 | 类别 | 典型来源 |
 |---|---|
@@ -48,7 +48,7 @@ from std.bytes import concat as join_bytes
 | `HostInvalidUtf8` | `read_text`、`read_all`、`read_line` 读到非法 UTF-8，或环境变量值不是合法 UTF-8 |
 | `HostRange` | 字符串放大操作或 stdin 超过 16 MiB、字节数组元素不在 `0..255`、`Array` 的 `pop`/`insert`/`pop_at` 位置越界、字符串下标越界或为负（`str.at`） |
 
-未捕获时输出 `Uncaught Host<类别>: <来源>: <原因>`，进程以**退出码 1**终止；已经进入的 `finally` 仍会执行。`assert(false)` 抛出的 `AssertionError` 是例外：它是普通的可捕获异常，见下文 [assert](#assert)。两类运行期失败的完整对照见[异常处理](/docs/exceptions/#两种运行期失败)。
+可用 `except HostBadArg` 等具体类型或 `except HostError` 兜底捕获（`except Exception` / `except BaseException` 接不住它们）；未捕获时输出 `Uncaught Host<类别>: <来源>: <原因>`，进程以**退出码 1**终止；已经进入的 `finally` 仍会执行。`assert(false)` 抛出的 `AssertionError` 是普通语言异常（`Exception` 的后代），见下文 [assert](#assert)。两类运行期失败的完整对照见[异常处理](/docs/exceptions/#两种运行期失败)。
 
 ## 内置函数
 
@@ -133,7 +133,7 @@ print(String(12), String(1.5))               # 12 1.5
 - `bool(String)` 不解析内容：`bool("false")`、`bool("0")` 都是 `true`，只有 `bool("")` 是 `false`。`bool(float("nan"))` 是 `true`。
 - `String(float)` 不添加多余的数字：`String(-0.0)` 是 `"-0.0"`，`String(float("inf"))` 是 `"inf"`，`String(float("nan"))` 是 `"NaN"`。
 
-解析失败（例如 `int("abc")`、`float("1e")`）或 `int(NaN/Inf)` 是**运行期失败**：stderr 输出 `Uncaught HostBadArg: conv.int: bad-arg`（或 `conv.float: bad-arg`），退出码 1。这类内建函数的失败不能用 `except ValueError` 接住，详见[异常处理](/docs/exceptions/#两种运行期失败)。`assert(false)` 抛出的 `AssertionError` 则是可捕获的例外。
+解析失败（例如 `int("abc")`、`float("1e")`）或 `int(NaN/Inf)` 是**运行期失败**：未捕获时 stderr 输出 `Uncaught HostBadArg: conv.int: bad-arg`（或 `conv.float: bad-arg`），退出码 1。这类内建函数的失败不能用 `except ValueError` 接住，但可用 `except HostBadArg` / `except HostError` 捕获，详见[异常处理](/docs/exceptions/#两种运行期失败)。`assert(false)` 抛出的 `AssertionError` 则是普通可捕获异常。
 
 ### 数学函数
 
@@ -250,7 +250,7 @@ from std.fs import temp_dir, temp_file, temp_directory, walk, copy_file, copy_tr
 
 - 路径相对于**运行程序时所在的目录**，而不是 `.jde` 文件所在的目录。路径必须是 1–4096 字节的合法 UTF-8 且不能含 NUL；否则报 `HostBadArg`。
 - `write_text` / `write_bytes` 在文件不存在时创建它，覆盖原有内容，但不会创建父目录（父目录缺失报 `HostNotFound`）。`write_bytes` 的元素若有不在 `0..255` 范围内的值，会在打开文件之前报 `HostRange`，不会留下部分写入。
-- 读写失败、链接目标问题等经宿主异常报告：`HostBadArg`、`HostNotFound`、`HostIO`、`HostInvalidUtf8`、`HostRange`；它们未捕获时退出码为 1，不能用 `except` 接收。详见[异常处理](/docs/exceptions/#两种运行期失败)。
+- 读写失败、链接目标问题等经宿主异常报告：`HostBadArg`、`HostNotFound`、`HostIO`、`HostInvalidUtf8`、`HostRange`；它们可用 `except Host*` / `except HostError` 捕获，未捕获时退出码为 1。详见[异常处理](/docs/exceptions/#两种运行期失败)。
 
 ```jadeer
 from std.fs import read_text, write_text
@@ -425,7 +425,7 @@ from std.io import read_line, read_all, read_all_bytes, write, write_line, write
 - `read_line` 遇到 `\r\n` 才去掉行尾的 `\r`；单独的 `\r` 保留。`read_all` 与 `read_all_bytes` 不做任何换行转换。
 - 单行与整段读取的上限都是 16 MiB（16,777,216 字节）：超过时以 `HostRange` 失败。`read_line` 与 `read_all` 读到非法 UTF-8 时以 `HostInvalidUtf8` 失败；`read_all_bytes` 不校验 UTF-8。
 - 文本写入（`write*` / `write_err*` 的文本版本）与 `print` 共用底层输出通道；`write_bytes` / `write_err_bytes` 绕过文本转换、逐字节写出，元素不在 `0..255` 时在写出前报 `HostRange`。在 Windows 上，第一次二进制写入会把对应流切换到二进制模式；此后本进程对该流的文本写入也不再经过文本模式的新行转换。
-- 失败经 `HostBadArg` / `HostIO` / `HostInvalidUtf8` / `HostRange` 报告；未捕获时退出码为 1，不能用 `except` 接收。
+- 失败经 `HostBadArg` / `HostIO` / `HostInvalidUtf8` / `HostRange` 报告；可用 `except Host*` / `except HostError` 捕获，未捕获时退出码为 1。
 
 下面这个程序会调用 `std.io` 的全部 11 个函数。假设标准输入是 `first`、换行、`ABC`（末尾没有换行）：
 

@@ -95,7 +95,7 @@ build\Release\jadeer.exe build build\ecs-particles-sema\main.jde --sema-root bui
 build\Release\jadeer-vm.exe build\ecs_particles.jbc --max-steps unlimited
 ```
 
-> **必须加 `--max-steps unlimited`。** `jadeer-vm` 默认的总指令预算只有 10,000,000 步，这个示例每帧大约消耗几千步，按 60fps 跑二三十秒就会耗尽，报 `runtime error step-limit at app.move_system::MoveSystem.update:0`，窗口随即卡住不再刷新。窗口程序只要开着就会一直跑帧，所以要解除预算；`jadeer run` 目前不会透传这个参数，请用 `jadeer-vm` 启动。
+> **直接运行 `jadeer-vm` 时必须加 `--max-steps unlimited`。** `jadeer-vm` 默认的总指令预算只有 10,000,000 步，这个示例每帧大约消耗几千步，按 60fps 跑二三十秒就会耗尽，报 `runtime error step-limit at app.move_system::MoveSystem.update:0`，窗口随即卡住不再刷新。从 0.5.0 起 `jadeer run` 默认以 `--max-steps unlimited` 运行程序（也接受显式 `--max-steps <n|unlimited>`），所以用 `jadeer run` 启动不会撞到预算；直接调用 `jadeer-vm` 时仍要自己加这个选项。
 
 嫌手动拼命令麻烦，也可以直接用示例自带的启动脚本：它会自动拼好 sema root、编译，并带上 `--max-steps unlimited` 启动：
 
@@ -793,7 +793,7 @@ scripts/godot_ecs_particles_smoke.ps1   真实窗口烟雾测试与截图
 第 1、2 步的 `on_process` 直接调用 `ui_request_quit()`；从第 4 步起窗口会持续运行，只有 demo 模式完成后才自动退出。
 
 **运行二三十秒后报 `runtime error step-limit` 并卡住？**  
-`jadeer-vm` 默认有 10,000,000 步的总指令预算，交互式窗口每帧都在消耗预算，跑一会儿就会耗尽。启动时加上 `--max-steps unlimited`：`jadeer-vm.exe build\ecs_particles.jbc --max-steps unlimited`。`jadeer run` 不会自动加这个参数，所以长期运行的窗口程序用 `jadeer-vm` 启动。
+`jadeer-vm` 默认有 10,000,000 步的总指令预算，交互式窗口每帧都在消耗预算，跑一会儿就会耗尽。直接运行 `jadeer-vm` 时启动要加上 `--max-steps unlimited`：`jadeer-vm.exe build\ecs_particles.jbc --max-steps unlimited`。从 0.5.0 起 `jadeer run` 默认就以 `--max-steps unlimited` 运行程序（显式 `--max-steps <n|unlimited>` 可覆盖），所以长期运行的窗口程序也可以直接用 `jadeer run` 启动。
 
 **粒子会跑出白色竞技场？**  
 检查 `Bounds` 用的是哪套坐标。粒子挂在竞技场 `Panel` 下，`Position` 与 `control_set_position` 都是相对竞技场的局部坐标；`Bounds.new(0.0, 0.0, 684.0, 366.0)` 才是正确范围（704×386 减去粒子 20×20）。填屏幕绝对坐标会让粒子整体偏移并越过右下边界。
@@ -808,7 +808,7 @@ scripts/godot_ecs_particles_smoke.ps1   真实窗口烟雾测试与截图
 检查是不是用了带 `alive_count() < target` 上限的 `spawn_initial`。池子满时它一个也不会加；用 `add_particles(5)` 先抬高 `target` 再生成。
 
 **暂停后按钮没反应/窗口像卡住？**  
-先确认启动命令带了 `--max-steps unlimited`（否则二十多秒后 VM 步数耗尽会冻结窗口）；再确认没有先点「重置」把系统清空。示例的自动演示会用真实按钮信号验证 `frozen=true` 与 `advanced=true`。
+先确认直接启动的 `jadeer-vm` 命令带了 `--max-steps unlimited`（`jadeer run` 自 0.5.0 起默认不限；显式传了 `--max-steps <n>` 则仍可能耗尽）；再确认没有先点「重置」把系统清空。示例的自动演示会用真实按钮信号验证 `frozen=true` 与 `advanced=true`。
 
 **切到别的窗口一会儿，回来标题栏显示“（未响应）”、粒子却还在动？**  
 这是 Windows 的窗口幽灵化（ghosting）：失焦几秒后系统把窗口替换成“（未响应）”幽灵窗口，幽灵窗口会吞掉点回来的点击，窗口就卡在失焦状态。Godot 官方入口 `widechar_main()` 会先调用 `DisableProcessWindowsGhosting()` 避免它，但 LibGodot 嵌入路径不走那个入口。适配器 `jadeer-godot-sys` 现在在 `jg_init` 里、创建窗口之前补上了这个调用；如果仍遇到，重新构建 `extensions\jadeer-godot\sys\build\jadeer-godot-sys.dll` 即可（构建脚本已补 `user32.lib` 链接）。

@@ -21,7 +21,7 @@ jadeer new <path>            # 新建项目目录 + main.jde（仅 -h/--help）
 jadeer init [path]           # 初始化已有目录（默认当前目录；仅 -h/--help）
 jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]
 jadeer check <entry.jde> [--sema-root <dir>] [--json] [--diagnostics-json <path>]
-jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>] [-- <program args>...]
+jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>] [--max-steps <n|unlimited>] [-- <program args>...]
 
 jadeer --help | -h
 jadeer --version            # jadeer 1.0.0
@@ -65,11 +65,12 @@ cd .\demo; ..\build\Release\jadeer.exe run main.jde; cd ..
 | `--sema-root <dir>` | `build` / `check` / `run` | 项目模式：把 `<dir>` 作为模块根加载并链接整个导入图。入口必须位于 `<dir>` 之下，否则报 `EntryOutsideSemaRoot`（退出码 4）。省略时从入口所在目录向上查找最近的 `jadeer.json`（见下方「项目清单」）；都没有则按单文件模式编译 |
 | `--json` | `check` | 把编译器的原始诊断 JSON 文档写到 stdout，除文档外不打印其它内容；`ok=true` 时退出 0，`ok=false` 时退出 4 |
 | `--diagnostics-json <path>` | `build` / `check` / `run` | 在编译得出结论时把 schemaVersion 1 诊断文档写到 `<path>`：`ok=true` 写成功文档，`ok=false` 写失败文档。退出码 2/3 不写。父目录必须存在，路径不能是目录，也不能等于入口文件；`run` 编译成功后即使程序随即失败（退出 1/5），文档也已经写出 |
+| `--max-steps <n\|unlimited>` | `run` | VM 的步数预算，**缺省为 `unlimited`**（与编译阶段一致）。显式给 `n` 可限制长循环（超出时以 `step-limit` 退出 5）；`0` 等同 `jadeer-vm` 的默认值 10,000,000。只接受十进制非负数或 `unlimited`；缺值、重复、非法值或用于其它子命令是用法错误（退出码 2）。直接调用 `jadeer-vm` 不带此选项时仍默认 10,000,000 |
 | `-- <program args>...` | `run` | `--` 之后的参数原样、按顺序交给程序（可以为 0 个，也可以包含空字符串、选项或另一个 `--`）；`jadeer` 与 VM 不再解释它们 |
 | `--help` / `-h` | 全部子命令 | 打印对应子命令的帮助并退出 0 |
 | `--version` | 仅顶层 | 打印 `jadeer 1.0.0` 并退出 0；`jadeer new --version` 是未知选项（退出码 2） |
 
-选项可以出现在入口之前或之后。选项值必须是独立的参数（写 `--opt value`，不支持 `--opt=value`，后者会被当成未知选项）；同一个选项重复出现是用法错误；一次只能给一个入口。`-o` 只能用于 `build`，`--json` 只能用于 `check`，`--` 只能用于 `run`。选项值可以是 `-`：它是一个普通文件名，不是标准输入/输出（实测 `build hello.jde -o -` 会生成名为 `-` 的文件）。
+选项可以出现在入口之前或之后。选项值必须是独立的参数（写 `--opt value`，不支持 `--opt=value`，后者会被当成未知选项）；同一个选项重复出现是用法错误；一次只能给一个入口。`-o` 只能用于 `build`，`--json` 只能用于 `check`，`--max-steps` 与 `--` 只能用于 `run`。选项值可以是 `-`：它是一个普通文件名，不是标准输入/输出（实测 `build hello.jde -o -` 会生成名为 `-` 的文件）。
 
 `new` / `init` 没有其它选项：`--name`、`--template`、`--force`、`--no-git`、`--quiet`、`--json`、`--sema-root` 等均不识别；`--` 也不是它们的选项终止符。只要在 `run` 的 `--` 之前（或其它子命令的任意位置）出现 `-h` / `--help`，它就优先于其它用法错误：例如 `check --bogus --help` 仍打印帮助并退出 0；而 `run ... -- --help` 中的 `--help` 属于程序参数。
 
@@ -540,7 +541,7 @@ Uncaught HostRange: str.at: range
   at main:0
 ```
 
-并以 **1** 退出（`jadeer-vm` 与统一 `jadeer run` 结果相同）。这是字符串内建抛出的宿主异常，不能被 `except` 接住（`finally` 仍会执行），详见下方「宿主异常」。
+并以 **1** 退出（`jadeer-vm` 与统一 `jadeer run` 结果相同）。这是字符串内建抛出的宿主异常：可用 `except HostRange` / `except HostError` 捕获（`finally` 仍会执行）；未捕获时退出码 1。详见下方「宿主异常」。
 :::
 
 ### 未捕获的语言异常
@@ -556,7 +557,7 @@ Uncaught ValueError: boom
 
 ### 宿主异常
 
-内建函数与字符串等宿主操作的失败是另一类通道：它们抛出的**宿主异常**不能被 `except` 接住（`assert(false)` 抛出的 `AssertionError` 是例外，可以被捕获）。它们直接终止程序；`jadeer-vm` 与统一 `jadeer run` 都以 **1** 退出。格式为 `Uncaught Host<类别>: <来源>: <原因>`，下一行同样是 `  at <fn>:<line>`：
+内建函数与字符串等宿主操作的失败是另一类通道：它们抛出**宿主异常**（`HostBadArg`、`HostRange`、`HostNotFound`、`HostIO`、`HostInvalidUtf8` 等），基类是 `HostError`。它们**可以**被 `except Host*` / `except HostError` 捕获；若未被捕获，`jadeer-vm` 与统一 `jadeer run` 都以 **1** 退出。格式为 `Uncaught Host<类别>: <来源>: <原因>`，下一行同样是 `  at <fn>:<line>`：
 
 ```text
 Uncaught HostBadArg: conv.int: bad-arg
@@ -579,7 +580,7 @@ Uncaught HostNotFound: fs.read_text: not-found
 | `HostNotFound` | 读取不存在的文件 → `fs.read_text: not-found` |
 | `HostInvalidUtf8` | 读取内容不是合法 UTF-8 的文件 → `fs.read_text: invalid-utf8` |
 
-宿主异常即使发生在 `try` 里也会执行 `finally`，但不会进入 `except`。例如把 `int("abc")` 放进 `try`、`except ValueError` 并在 `finally` 打印，实测 stdout 只有 `finally`，随后仍以 `Uncaught HostBadArg: conv.int: bad-arg` 和退出码 1 结束；字符串下标越界放进 `try`、`except Exception` 也同样跳过 `except`（stdout 只有 `finally`），并以 `Uncaught HostRange: str.at: range` 和退出码 1 结束。详见[异常处理](/docs/exceptions/)。
+宿主异常进入 `try` 时同样执行 `finally`，并可由 `except Host*`（如 `except HostBadArg`）或基类 `except HostError` 接住；`except ValueError` / `except Exception` 接不住它们。例如把 `int("abc")` 放进 `try`、`except ValueError` 并在 `finally` 打印，实测 stdout 只有 `finally`，随后仍以 `Uncaught HostBadArg: conv.int: bad-arg` 和退出码 1 结束；把它换成 `except HostError as e` 就会进入处理器（打印 `宿主异常: conv.int: bad-arg`），`finally` 后程序继续执行、退出码 0。字符串下标越界放进 `try`、`except Exception` 也同样跳过 `except`（stdout 只有 `finally`），写 `except HostRange` 才能接住。详见[异常处理](/docs/exceptions/)。
 
 :::tip 两种格式的区别
 看到 `jadeer-vm: runtime error …` 说明是虚拟机检查出的问题（`jadeer-vm` 退出码 5）；看到 `Uncaught …` 说明是程序抛出的语言异常或内建抛出的宿主异常（退出码 1）。两者的原因名称可能相同（例如 `range` 与 `not-found`）：数组越界是 VM 的 `range`（退出 5），字符串下标越界是宿主 `HostRange`（退出 1）；字典缺键是 VM 的 `not-found`（退出 5），读不到文件是宿主 `HostNotFound`（退出 1）。经统一 `jadeer run` 运行时，编译失败是 4，这两类运行期失败仍是 5 与 1。

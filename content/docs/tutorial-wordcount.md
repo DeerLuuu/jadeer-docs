@@ -184,7 +184,7 @@ the end
 - `print(text)`：内建函数 `print` 把各实参用空格连接、末尾换行。传入一个字符串时就原样输出。
 
 :::note 文件读不到时会怎样
-文件不存在、路径写错，或当前目录不在 `wordcount` 时，程序会以宿主异常终止：终端显示 `Uncaught HostNotFound: fs.read_text: not-found`（下一行是 `  at main:0`），退出码为 1。这类错误来自运行时与操作系统的交互，当前版本不能用 `except` 接住；先检查文件名和当前目录。
+文件不存在、路径写错，或当前目录不在 `wordcount` 时，程序抛出宿主异常：未捕获时终端显示 `Uncaught HostNotFound: fs.read_text: not-found`（下一行是 `  at main:0`），退出码为 1。这类错误来自运行时与操作系统的交互，属于宿主异常：可写 `except HostNotFound` / `except HostError` 捕获（本教程的 `main` 没有捕获它，所以程序以退出码 1 终止）；先检查文件名和当前目录。
 
 `read_text` 还要求文件是合法的 UTF-8 文本；如果文件是别的编码，读取会失败。
 :::
@@ -510,7 +510,7 @@ jadeer run main.jde
 - 第二个参数是「最少次数」：2 表示至少出现 2 次。阈值大于所有计数时程序什么也不打印，这是正常的结果。
 
 :::warning 非数字的阈值
-`jadeer run main.jde -- sample.txt abc` 会走到 `int("abc")`，程序以宿主异常 `Uncaught HostBadArg: conv.int: bad-arg` 终止（退出码 1），并且当前不能用 `except` 接住。想让程序友好地提示，需要先检查字符串里的字符（见练习）。
+`jadeer run main.jde -- sample.txt abc` 会走到 `int("abc")`，抛出宿主异常 `HostBadArg`；未捕获时程序以 `Uncaught HostBadArg: conv.int: bad-arg` 终止（退出码 1）。它可被 `except HostBadArg` / `except HostError` 捕获；想让程序友好地提示，也可以先检查字符串里的字符（见练习）。
 :::
 
 **检查点**：`-- sample.txt 2` 只输出 `the 3`；`-- sample.txt` 输出全部 7 行；无参数只输出用法。
@@ -747,13 +747,13 @@ CallArgumentCount
 
 | 症状 | 原因 | 修复 | 诊断或退出码 |
 |---|---|---|---|
-| 运行时出现 `Uncaught HostNotFound: fs.read_text: not-found` | 文件不存在，或当前目录不是 `wordcount`，相对路径找不到文件 | 在 `wordcount` 目录运行，或把 `sample.txt` 放到 `read_text` 路径解析到的地方 | 宿主异常，退出码 1 |
+| 运行时出现 `Uncaught HostNotFound: fs.read_text: not-found` | 文件不存在，或当前目录不是 `wordcount`，相对路径找不到文件 | 在 `wordcount` 目录运行，或把 `sample.txt` 放到 `read_text` 路径解析到的地方 | 宿主异常（可 `except HostNotFound` / `HostError`），未捕获退出码 1 |
 | 结果里多出一个带不可见字符的词，`the` 的计数变成 2 | `sample.txt` 带 UTF-8 BOM；`read_text` 不剥离 BOM | 用 `[IO.File]::WriteAllText(..., [Text.UTF8Encoding]::new($false))` 写无 BOM 文件 | 没有报错，输出却不对 |
 | 运行时出现 `jadeer-vm: runtime error not-found at main:0` | 对不存在的字典键读取，或写了 `counts[w] += 1` 但 `w` 不在字典中 | 用 `counts.get(w, 0) + 1`，或先用 `in` 判断 | 虚拟机运行错误，退出码 5 |
 | `CallArgumentCount` | 调用函数时实参个数不对；给只接受位置参数的内建函数写了关键字，例如 `int(text = "2")` | 按函数签名补齐或去掉实参；内建函数只按位置传参 | 编译错误，退出码 4 |
 | `CallArgumentType` | 实参类型与形参类型不符，例如把 `"2"` 传给 `int` 形参 | 把值转成需要的类型再传，例如先 `int("2")` 再传给 `int` 形参 | 编译错误，退出码 4 |
 | `UnknownKeywordArgument` | 关键字实参的名字不是该函数的参数名，例如 `print("x", sep = ",")` | 去掉关键字；`print`、`int` 等内建函数不接受关键字实参，多个值用位置参数传入 | 编译错误，退出码 4 |
-| `Uncaught HostBadArg: conv.int: bad-arg` | `int(...)` 的文本不是十进制整数，例如 `int("abc")` | 先检查输入字符串再转换（见练习）；不要指望 `except` 接住它 | 宿主异常，退出码 1 |
+| `Uncaught HostBadArg: conv.int: bad-arg` | `int(...)` 的文本不是十进制整数，例如 `int("abc")` | 先检查输入字符串再转换（见练习），或用 `except HostBadArg` / `except HostError` 捕获 | 宿主异常（可 `except HostError`），未捕获退出码 1 |
 | `jadeer: usage error: unexpected argument 'sample.txt': only one entry file may be given` | 运行程序时忘了写 `--` | 写成 `jadeer run main.jde -- sample.txt` | 用法错误，退出码 2 |
 
 ### 复现例子 1：参数个数不对
@@ -833,7 +833,7 @@ Uncaught HostBadArg: conv.int: bad-arg
   at main:2
 ```
 
-退出码为 1。`int` 的失败来自宿主转换，不是可以用 `except` 接住的语言异常；写命令行工具时，要么在调用前校验字符串，要么让程序明确地失败。
+退出码为 1。`int` 的失败来自宿主异常 `HostBadArg`，不是 `raise` 抛出的语言异常，但可被 `except HostBadArg` / `except HostError` 捕获（`except ValueError` 接不住）；写命令行工具时，要么在调用前校验字符串，要么捕获后给出提示，或者让程序明确地失败。
 
 ### 复现例子 5：对缺失的字典键做 `+=`
 

@@ -616,7 +616,7 @@ jadeer-vm: runtime error range at main:0
 ```
 
 - 第一种是未捕获的语言异常：`Uncaught <类>: <message>` 加 `at` 行与（如果有）`Caused by:`，退出码 1。`except` 能接住。
-- 第二种是宿主异常：`int("abc")` 抛 `HostBadArg`，格式是 `Uncaught Host<类别>: <来源>: <原因>`，退出码仍是 1；`except` 接不住，但 `finally` 仍执行（T4-11）。`HostNotFound`、`HostRange`、`HostIO`、`HostInvalidUtf8` 等都属于这一类。
+- 第二种是宿主异常：`int("abc")` 抛 `HostBadArg`，格式是 `Uncaught Host<类别>: <来源>: <原因>`；可以用 `except Host*`（基类 `HostError`）捕获，未捕获时退出码仍是 1，`finally` 仍执行（T4-11）。`HostNotFound`、`HostRange`、`HostIO`、`HostInvalidUtf8` 等都属于这一类。`except ValueError` / `except Exception` 接不住它们。
 - 第三种是虚拟机错误：`jadeer-vm: runtime error range at main:0`，退出码 5；`except` 接不住，`finally` 也不执行。`not-found`、`div-zero`、`step-limit`、`vm-stack-overflow` 等是同类。越界时当前实现可能显示 `main:0`，不要用行号定位。
 
 **分阶段调试选项。** 这些选项属于编译器，不属于统一 `jadeer` 命令；只能在用 `jadeer-vm` 运行 stage1 时放在 `--` 之后。在 `hello6` 目录里：
@@ -649,13 +649,13 @@ AST: imports 0 decls 1 parse_errors 0
 
 例如在 PowerShell 中设置 `$env:JADEER_GC_DEBUG = '1'` 再运行镜像，会在 stderr 末尾看到一行以 `jadeer_rt: gc collections=…` 开头的统计；其中的数字随程序、分配时序和版本变化，只是诊断，不是语言语义。用完可以 `Remove-Item Env:JADEER_GC_DEBUG`。不要把 GC 阈值、回收时刻或这行统计当作验证断言；当前默认 GC 是自动的，不要依赖它在某个语句后立刻发生。
 
-**检查点**：三个运行期示例的退出码应分别是 1、1、5；`--parse` 应能看到 `AST: imports 0 decls 1 parse_errors 0`，`--sema` 应看到 `SEMA: diagnostics 0`；`jadeer-vm` 缺少镜像文件是退出码 3，找不到 `--entry` 是退出码 4；`jadeer-jbc validate` 对截断的镜像返回 4。删除 `finally` 或把宿主异常写进 `except` 都不能改变这些分类，只有改用正确的错误处理结构。
+**检查点**：三个运行期示例的退出码应分别是 1、1、5；`--parse` 应能看到 `AST: imports 0 decls 1 parse_errors 0`，`--sema` 应看到 `SEMA: diagnostics 0`；`jadeer-vm` 缺少镜像文件是退出码 3，找不到 `--entry` 是退出码 4；`jadeer-jbc validate` 对截断的镜像返回 4。`finally` 不改变这些分类；把 `int("abc")` 的 `except` 写成 `except HostError` 时只有宿主异常那一例变成“捕获后继续执行、退出码 0”，虚拟机错误仍是 5。
 
 ---
 
 ## T6-7 标准库总览、内置函数与转换
 
-**目标**：分清“不需要导入的内建函数”和需要 `from std.* import ...` 的标准库；能正确转换数值与字符串，知道哪些失败不能被 `except` 捕获。
+**目标**：分清“不需要导入的内建函数”和需要 `from std.* import ...` 的标准库；能正确转换数值与字符串，知道哪些失败可用 `except Host*` 捕获、哪些（虚拟机错误）不能。
 
 内建函数不需要任何 `import`：`print`、`int`、`float`、`bool`、`String`、`abs`、`min`、`max`、`assert`、`len`、`range`。把下面的程序保存到 `wordlab` 目录的 `t6-07-builtins.jde`：
 
@@ -704,7 +704,7 @@ assert2 assertion failed
 | `bool(x)` | `bool`、`int`、`float`、`String` | 非零整数 / 非零浮点 → true，非空字符串 → true；`bool(0)` 与 `bool("")` 是 false |
 | `String(x)` | `String`、`int`、`bool`、`float` | 转成文本；浮点文本与 `print(float)` 相同 |
 
-字符串解析失败（`int("abc")`、`float("1e")`）是**宿主异常** `HostBadArg`，退出码 1，`except ValueError` 接不住；`int(3.9)` 这类已接受类型的转换则正常。转换函数不是类型转换魔法：类对象转字符串要自己写方法（T4-1 的 `intro()`），枚举要自己写映射（T4-3）。
+字符串解析失败（`int("abc")`、`float("1e")`）是**宿主异常** `HostBadArg`：`except ValueError` 接不住，但 `except HostBadArg` / `except HostError` 可以捕获；未捕获时退出码 1。`int(3.9)` 这类已接受类型的转换则正常。转换函数不是类型转换魔法：类对象转字符串要自己写方法（T4-1 的 `intro()`），枚举要自己写映射（T4-3）。
 
 - **数学函数**：`abs(x)` 接受一个 `int` 或 `float`，结果与实参同型（`abs(-3)` → 3，`abs(-1.5)` → 1.5）；`min(a, b, ...)` 与 `max(a, b, ...)` 接受至少 2 个**同为 `int` 或同为 `float`** 的实参（`min(2, 1)`、`max(1, 9, 4)`、`min(3.0, 2.5)` 都可以）。不混合 `int` 和 `float`，也不接受容器或字符串。
 - **`assert(cond[, msg])`**：条件必须是 `bool`，可选消息必须是 `String`；条件为 true 时什么也不做，条件为 false 时抛出可捕获的 `AssertionError`，消息为 `assertion failed` 或 `assertion failed: <msg>`。`msg` 只在条件为假时才求值——程序里的 `assert(true, noisy())` 没有打印 `noisy`，证明它没有求值。`assert(false)` 之后的代码执行不到，但 `assert` 不被当作返回语句：非 `void` 函数末尾只写 `assert(false, …)` 仍会因为可能返回路径而报错。`assert(false, "demo failure")` 的 `except AssertionError as e` 得到消息 `assertion failed: demo failure`。
@@ -791,7 +791,7 @@ env-path true true
 | `remove(path)` | 删除文件、**空目录**或链接本身；不递归，非空目录会失败。程序最后依次删文件、子目录、空目录，`gone false` |
 
 - 路径都相对于**运行程序时的当前目录**，不是源码文件所在目录。统一 `jadeer run` 用调用者的 cwd；`--sema-root` 不会改变运行时的 cwd。
-- 读取不存在的路径、对非目录调用 `list_dir`、写入不可写位置、内容不是合法 UTF-8、字节越界、`mkdir` 的目标冲突、删除非空目录、跨卷 `rename` 等失败，都会以**宿主异常**（`HostNotFound`、`HostIO`、`HostBadArg`、`HostInvalidUtf8`、`HostRange` 等）报告；未捕获时退出码 1，`except` 接不住（T4-11 的规则）。因此要在调用前用 `exists`、`is_dir` 等检查预期。
+- 读取不存在的路径、对非目录调用 `list_dir`、写入不可写位置、内容不是合法 UTF-8、字节越界、`mkdir` 的目标冲突、删除非空目录、跨卷 `rename` 等失败，都会以**宿主异常**（`HostNotFound`、`HostIO`、`HostBadArg`、`HostInvalidUtf8`、`HostRange` 等）报告；可用 `except Host*`（基类 `HostError`）捕获，未捕获时退出码 1（T4-11 的规则）。也可以调用前用 `exists`、`is_dir` 等检查预期。
 - `std.fs` 没有 `read_line` / `write` / `flush` 这类标准流函数——它们在 `std.io`（T6-9）。上面这张表就是本篇覆盖的 `std.fs` 公开函数；不要假设还有未列出的文件系统 API。
 
 **`std.env.args()`。** 程序参数是 `--` 之后的 token，原样按顺序传入；`args()` 不包含程序名。示例里的 `jadeer run ... -- alpha beta` 让 `args()` 得到 `["alpha", "beta"]`，所以打印 `args 2`、`arg alpha`、`arg beta`。没有 `--` 时 `args()` 是空数组；不带参数的 `jadeer run` 不会把 `jadeer` 自己的选项混进去。
@@ -921,7 +921,7 @@ tail [65, 66, 67]
 - `read_all() -> String` 读取 stdin 的**剩余**全部内容，按 UTF-8 校验，**不转换换行**。第一次 `read_line()` 已经消费 `one\n`，剩下 `two\nthree` 长度 9，所以 `rest 9 true`；之后再 `read_all_bytes()` 已到 EOF，得到空数组 `tail []`。示例里的 `rest == "two\nthree"` 为 true 也说明换行未被转换。
 - `read_all_bytes() -> Array[int]` 读取剩余原始字节，不校验 UTF-8；第二个程序读 `first\n` 这一行后剩余 `ABC`，得到 `[65, 66, 67]`（`tail [65, 66, 67]`）。
 - 三个读取函数共享同一个 stdin 字节流：每次调用都从上次读到的位置继续，**不会各自从头开始**。所以同一段输入由不同组合读出的结果不同；这由调用顺序决定。
-- 上限：一次读取超过 16 MiB 会得到宿主 `HostRange`；非法 UTF-8 文本读取得到 `HostInvalidUtf8`。这些错误不能 `except`，未捕获退出码为 1；在调用前自己限制输入规模，或用字节读取后自行校验（当前没有“分段读取”的额外 API，别假设存在）。
+- 上限：一次读取超过 16 MiB 会得到宿主 `HostRange`；非法 UTF-8 文本读取得到 `HostInvalidUtf8`。这些是宿主异常（可用 `except HostRange` / `except HostInvalidUtf8` / `except HostError` 捕获），未捕获时退出码为 1；可以在调用前自己限制输入规模，或用字节读取后自行校验（当前没有“分段读取”的额外 API，别假设存在）。
 - `cmd /c` 的 `<` 是 Windows 的输入重定向。在 PowerShell 里用 `Get-Content -Raw ... | ...` 可能在不同版本上多附加一个换行，进而改变长度与 `rest` 的结果；本教程用 `cmd /c` 精确喂入。其他 shell 用对应的输入重定向即可（`jadeer run ... < stdin-text.txt`）。如果 `jadeer` 不在 PATH，把 `cmd /c` 里的命令换成完整路径。
 
 :::note 标准输入与标准错误是不同的
@@ -974,7 +974,7 @@ bytes 18027876433081418475 14695981039346656037
 - **`std.num.float_bits(f) -> Array[int]`**：返回浮点数的 8 字节小端 IEEE 754 位模式。`float_bits(1.0)` 是 `[0, 0, 0, 0, 0, 0, 240, 63]`，长度恒为 8；示例打印完整数组并验证 `len(bits) == 8`。不要把它当成可移植的文本序列化格式；它只是位视图。
 - **`std.bytes.concat(parts: Array[Array[int]]) -> Array[int]`**：把多个字节数组按顺序拼成一个**新数组**，不修改输入。示例传入 `[[65, 66], [], [67]]`，得到 `[65, 66, 67]`，同时原数组 `[65, 66]` 和 `[67]` 保持不变（输出里一并打印）。空片段合法；每个字节元素必须在 0–255 之间。
 - **`std.bytes.fnv1a64(data) -> int`**：对字节数组计算 FNV-1a 64 位哈希，结果是 `int`。示例中 `[65, 66, 67]` 得到 `18027876433081418475`，空数组得到 `14695981039346656037`。同一内容总是同一结果，可用于内容校验，但它不是加密哈希，不适合安全用途。
-- 这些函数都是只读或纯计算（`write_*` 只在 `std.fs` / `std.io`）；它们没有网络、进程或环境写入能力。调用错误（例如字节越界）仍是宿主 `HostRange`，不能 `except`。
+- 这些函数都是只读或纯计算（`write_*` 只在 `std.fs` / `std.io`）；它们没有网络、进程或环境写入能力。调用错误（例如字节越界）仍是宿主异常 `HostRange`（可用 `except Host*` 捕获）。
 
 **检查点**：应看到 `time true true`、`utf8 [65, 228, 184, 173] 4`、`bits [0, 0, 0, 0, 0, 0, 240, 63] 8`、`concat [65, 66, 67] [65, 66] [67]`、`bytes 18027876433081418475 14695981039346656037`。时间行只有 true/true，不含具体时间值；如果你打印了 `unix_ms()` 的返回值，它当然会随运行时刻变化，不能写进固定输出断言。
 
@@ -1022,7 +1022,7 @@ report.json .json
 - **写出**：`stringify_pretty(config, 2)` 把一个 `Dictionary[String, any]` 写成带缩进的 JSON，`stringify` 写紧凑形式。能放进去的只有标量、`null`、`Array[any]` 和 `Dictionary[String, any]`；路径用 `std.path.join` 拼出来，Windows 上得到 `out\report.json`。
 - **读回**：`parse` 返回 `any`。顶层是对象，用 `as_object` 取成 `Dictionary[String, any]`，再按字段取值；数字用 `as_int`，数组用 `as_array`。数组元素仍然是 `any`，所以 `stop[0]` 还要再 `as_string` 一次。
 - **类型是严格的**：`as_int` 只接受整数（`4.0` 不行），`as_string` 只接受字符串。取错类型会报宿主异常 `HostBadArg`。
-- **先判断再解析**：`is_valid` 只返回 `true` / `false`；`parse` 遇到不合法的 JSON 会抛出不能用 `except` 接住的宿主异常。配置来自外部时，先 `is_valid(text)` 再 `parse(text)`。
+- **先判断再解析**：`is_valid` 只返回 `true` / `false`；`parse` 遇到不合法的 JSON 会抛出宿主异常（`HostBadArg` / `HostRange`，可用 `except HostError` 捕获；`except ValueError` 接不住）。配置来自外部时，先 `is_valid(text)` 再 `parse(text)`。
 - **`any` 要先取类型再用**：`obj["output"]` 的静态类型是 `any`，不能直接传给 `basename`，所以示例里写了 `as_string(obj["output"])`。
 - JSON 文本会把 `\` 转义成 `\\`，所以最后一行输出 `out\\report.json`；读回内存之后它仍然是 `out\report.json`（第二行）。
 
@@ -1128,7 +1128,7 @@ true ['report.json']
 - **遍历**：`walk(root)` 返回相对 `root` 的路径，不包含 `root` 自己；每一层目录内按名字排序，所以输出顺序稳定。`walk(root, 1)` 只列直接子项。
 - **复制**：`copy_tree` 递归复制整个目录，目标已存在时合并。`list_dir` 的顺序取决于操作系统，需要确定顺序就先 `sort`。
 - **调用工具**：`run` 的第一个参数是 `Array[String]`，没有 shell，所以路径里的空格和特殊字符不需要转义。返回的四元组是「退出码、是否超时、stdout、stderr」；`check` 发现有错时退出码是 4，这是正常结果而不是异常。
-- **读诊断**：`--json` 的输出是 T6-5 见过的诊断文档，用 `parse` 加访问器取出 `ok` 与第一条诊断的 `code`。程序不存在的 `HostNotFound`、参数不合法的 `HostBadArg` 仍然是不能捕获的宿主异常。
+- **读诊断**：`--json` 的输出是 T6-5 见过的诊断文档，用 `parse` 加访问器取出 `ok` 与第一条诊断的 `code`。程序不存在的 `HostNotFound`、参数不合法的 `HostBadArg` 是宿主异常，可用 `except Host*` / `except HostError` 捕获。
 - `run` 之后的三个参数可以省略；它们依次是工作目录、环境变量字典与标准输入，`null` 表示继承或不提供。最后一个参数是超时毫秒数，`0` 表示一直等待。
 - 这个程序会在系统临时目录里留下 `wordlab-` 开头的目录；用 `std.fs.remove` 可以删掉文件和空目录（没有递归删除）。
 
@@ -1373,7 +1373,7 @@ app.main
 | 运行 | 从项目根运行镜像（或 `jadeer run`）输出上面的 10 行，退出码 0 | 逐字比较 stdout；确认 cwd 是项目根、`sample.txt` 存在 |
 | 目录隔离 | `wordlab6` 之外的反例/单文件练习没有被纳入本项目 | 只有项目根内的 `.jde` 参与 `--sema-root`；反例放在独立目录 |
 | 失败保护 | 再次 `jadeer build` 在源码出错时退出码 4，旧 `.\app\main.jbc` 字节不变 | T6-14 的验证方法；先用成功构建保存一份镜像，再制造错误重新构建 |
-| 错误分类 | 你知道哪些错误是 `Host*`（不能 `except`，exit 1）、哪些是 VM 错误（exit 5）、哪些是编译失败（exit 4） | T6-6 的三个例子与 T4-11；不要用 `try` 捕获宿主/VM 错误 |
+| 错误分类 | 你知道哪些错误是 `Host*`（可用 `except Host*` / `HostError` 捕获，未捕获 exit 1）、哪些是 VM 错误（不可捕获，exit 5）、哪些是编译失败（exit 4） | T6-6 的三个例子与 T4-11；不要用 `try` 捕获 VM 错误 |
 
 **如何演示三种失败。** 这些已经在不同小节实测过，这里给出对应关系，方便发布前抽查：
 
@@ -1510,7 +1510,7 @@ jadeer build .\hello.jde -o .\hello.jbc   # 退出码 4，stderr 是诊断，hel
 | 未知子命令/选项、缺值、重复选项、`--opt=value` | 2，`jadeer: usage error: …` + try 提示 | 对照 `jadeer <cmd> --help` |
 | 编译诊断（`UnreachableMatchArm`、`UnresolvedImportName`、`ImportCycle` 等） | 4；JSON 有 `diagnostics` | 按 `code` 修源码 |
 | 未捕获语言异常 | 1，stderr `Uncaught …` | `try` / `except` 或修正逻辑 |
-| 宿主异常（`HostBadArg`、`HostNotFound` 等） | 1，stderr `Uncaught Host…`；`finally` 执行但 `except` 不接 | 调用前检查；不能 `except` |
+| 宿主异常（`HostBadArg`、`HostNotFound` 等） | 未捕获时 1，stderr `Uncaught Host…`；`finally` 执行；`except Host*` / `HostError` 可捕获 | 调用前检查，或用 `except HostError` 处理 |
 | 虚拟机错误（`range`、`not-found`、`div-zero`、`step-limit` 等） | 5，`jadeer-vm: runtime error …` | 修正越界/除零/预算；不能 `except` |
 | `jadeer-jbc` 读不到文件 | 3，`cannot read …: file not found` | 检查镜像路径 |
 | `jadeer-jbc validate` 发现截断或改坏的镜像 | 4，`invalid bytecode image '…'` | 重新构建镜像 |
@@ -1536,17 +1536,17 @@ jadeer build .\hello.jde -o .\hello.jbc   # 退出码 4，stderr 是诊断，hel
 - 统一命令是 `new` / `init` / `build` / `run` / `check`——没有 `jadeer compile` 或 `jadeer build --emit-jbc`。`check` 不写镜像；`build` 原子发布到默认路径或 `-o`；`run` 以调用者 cwd 运行并在 `--` 后透传程序参数；选项值用空格分隔。
 - 底层编译是 `jadeer-vm stage1.jbc --entry main --max-* unlimited -- <entry> --emit-jbc <out> [--sema-root <root>] [--diagnostics-json <file>]`；编译失败不改变 VM 的退出码，要看 `JBC: wrote` 或诊断 `ok`。`jadeer-jbc validate/info/dump` 只读；`jadeer-vm` 与 `jadeer-jbc` 各自的 0–5 退出码不要与统一命令混用。
 - 诊断人类模式是 `<file>:<line>:<col>: error[<phase>:<code>]: <message>` 加汇总；JSON 是 schemaVersion 1，`ok`/`summary`/`diagnostics[]`；判断用 `phase` 与 `code`。`ImportCycle` 无 span，`EntryOutsideSemaRoot` 无 file/span；I/O 错误没有 schema 文档，退出码 3。
-- 内建 `int` / `float` / `bool` / `String` / `abs` / `min` / `max` / `assert` / `len` / `range` 与标准库 `std.fs` / `std.env` / `std.io` / `std.time` / `std.text` / `std.num` / `std.bytes` / `std.json` / `std.path` / `std.log` / `std.random` / `std.process` 的每个函数族都在本篇出现过。`std.json` 用 `any` 树加类型化访问器；`run` 返回「退出码、是否超时、stdout、stderr」；宿主异常（含 `parse`、`run`、`walk` 的失败）都不能 `except`。
+- 内建 `int` / `float` / `bool` / `String` / `abs` / `min` / `max` / `assert` / `len` / `range` 与标准库 `std.fs` / `std.env` / `std.io` / `std.time` / `std.text` / `std.num` / `std.bytes` / `std.json` / `std.path` / `std.log` / `std.random` / `std.process` 的每个函数族都在本篇出现过。`std.json` 用 `any` 树加类型化访问器；`run` 返回「退出码、是否超时、stdout、stderr」；宿主异常（含 `parse`、`run`、`walk` 的失败）可用 `except Host*` / `except HostError` 捕获（`except Exception` 接不住），VM 错误不能捕获。
 - `wordlab6` 用五个模块、相对/绝对/别名/通配导入和一个跨模块 signal 完成最终项目；构建前确认项目根、cwd、隔离与诊断文档。GC 调试变量只影响运行时，与工具链定位变量分开。
 
 **练习**（都可以在 `wordlab6` 的独立副本上做，别污染最终项目）：
 
 1. **让入口支持参数。** 修改 `app/main.jde`：如果 `args()` 有一个文件名参数，就 `read_text(argv[0])`，否则仍读 `sample.txt`；缺参数时打印用法。验收：`jadeer run .\app\main.jde --sema-root . -- sample.txt` 输出不变；传另一个文本文件时结果对应变化；无参数走 `sample.txt`。
 2. **从 stdin 读。** 把报告输入改成 `std.io.read_all()`（或逐行 `read_line()`），用输入重定向喂 `sample.txt`。验收：`cmd /c "jadeer run .\app\main.jde --sema-root . < sample.txt"` 得到相同的词频报告；不要再用 `read_text("sample.txt")`。
-3. **把报告写到文件。** 用 `std.fs.write_text(path, text)` 把 `report_lines` 拼成文本写出；路径来自 `args()`，默认 `report.txt`。验收：写出文件的行与打印内容一致；父目录不存在时能理解为什么 `HostNotFound`/`HostIO` 不可被 `except`（先在代码里用 `exists` 检查或使用已有目录）。
+3. **把报告写到文件。** 用 `std.fs.write_text(path, text)` 把 `report_lines` 拼成文本写出；路径来自 `args()`，默认 `report.txt`。验收：写出文件的行与打印内容一致；父目录不存在时会得到宿主异常 `HostNotFound`/`HostIO`（可用 `except HostError` 捕获，也可先在代码里用 `exists` 检查或使用已有目录）。
 4. **给 Job 加计时。** 用 `std.time.monotonic_ms()` 在 `run` 前后取差，把耗时毫秒传给新的 signal 参数（或打印一个非负整数）。验收：输出中的耗时是非负整数，但不写死具体值；`unix_ms()` 不要拿来算持续时间。
 5. **加第二个入口。** 新建 `tools/dump.jde`（独立目录，不要放进同一个 `wordlab6` 根），`from lib.report import report_lines` 并做一个小工具；为它单独 `jadeer build .\tools\dump.jde --sema-root . -o .\tools\dump.jbc`。验收：两个入口各自构建成功、各自成为镜像入口；不要把两个入口放在同一个 `--sema-root` 根里期望一个镜像。
-6. **把错误检查变成用户可读的提示。** 在入口里先检查 `sample.txt` 是否存在（`std.fs.exists`），不存在就打印用法式提示并正常退出（退出码 0），不要让它走到宿主异常。验收：删掉 `sample.txt` 后运行会看到你的提示；把文件放回后正常输出。这个练习帮助你记住“宿主异常不可捕获，能预检就预检”。
+6. **把错误检查变成用户可读的提示。** 在入口里先检查 `sample.txt` 是否存在（`std.fs.exists`），不存在就打印用法式提示并正常退出（退出码 0），不要让它走到未捕获的宿主异常。验收：删掉 `sample.txt` 后运行会看到你的提示；把文件放回后正常输出。这个练习帮助你记住“能预检就预检；忘了预检时，宿主异常可用 `except HostError` 捕获”。
 7. **做一份验证记录。** 按 T6-13 的清单，把 `jadeer check`、`jadeer build`、`jadeer-jbc validate`、`jadeer-vm`、诊断 JSON 检查的输出收集到一个文本文件（格式自定）。验收：每个检查都有命令、退出码、关键输出；`jadeer build` 的失败保护能用两次构建演示。
 8. **用 JSON 配置驱动 wordlab6。** 在项目根放一个 `config.json`（最少包含 `min_len` 与 `stop` 两个字段），让入口先 `is_valid` 再 `parse`，用 `min_len` 过滤短词、用 `stop` 里的词跳过停用词；日志用 `std.log` 写到 stderr。验收：改 `config.json` 里的数字后报告随之变化；把文件改成不合法的 JSON 时，程序打印一句可读的提示并以退出码 0 结束，而不是抛出宿主异常。
 

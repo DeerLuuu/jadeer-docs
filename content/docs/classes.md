@@ -160,7 +160,7 @@ true true
 ```
 
 :::warning 先判断，再转换
-把 `any` 里保存的对象用 `as` 转成不相关的类而失败时，当前程序会走宿主错误通道（stderr 为 `Uncaught HostRange: str.at: range`，退出码 1），不会被 `except TypeError` 捕获。不确定实际类型时，先用 `is` 确认，再写 `as`。
+把 `any` 里保存的对象用 `as` 转成不相关的类而失败时，当前程序会走宿主异常通道（stderr 为 `Uncaught HostRange: str.at: range`，退出码 1），不会被 `except TypeError` 捕获；要用 `except HostError`（或具体子类 `HostRange`）才能接住。不确定实际类型时，先用 `is` 确认，再写 `as`。
 :::
 
 ## 字段中的容器

@@ -77,7 +77,7 @@ print("Jade" in s)               # true
 字符串的方法不会修改原字符串：返回新字符串的方法与 `String` 不可变一致，`split` 返回新数组。
 
 :::warning 字符串下标越界或为负
-`s[i]` 只接受 `0 <= i < len(s)`。越界（如 `"abc"[5]`）或负数（如 `"abc"[-1]`）都会以 `Uncaught HostRange: str.at: range` 终止，退出码 1，不能被 `except` 捕获。`s[-1]` 不是“最后一个字符”。
+`s[i]` 只接受 `0 <= i < len(s)`。越界（如 `"abc"[5]`）或负数（如 `"abc"[-1]`）都会抛出宿主异常 `HostRange`：未捕获时以 `Uncaught HostRange: str.at: range` 终止（退出码 1），可用 `except HostRange` / `except HostError` 捕获。`s[-1]` 不是“最后一个字符”。
 :::
 
 :::warning 内建方法只接受位置实参
@@ -148,7 +148,7 @@ print("a,b,c".split(","))          # ['a', 'b', 'c']
 :::
 
 :::note 字符串放大操作的上限
-`replace`、`repeat`、`join` 的结果超过 16 MiB（16,777,216 字节 UTF-8）时，会以 `HostRange` 终止，退出码 1，不能捕获。`split`、`trim` 系列、`substr`、`left` / `right` 与大小写转换不会生成比输入更大的文本，不受这个上限影响。
+`replace`、`repeat`、`join` 的结果超过 16 MiB（16,777,216 字节 UTF-8）时，会抛出宿主异常 `HostRange`（可用 `except HostRange` / `except HostError` 捕获；未捕获时退出码 1）。`split`、`trim` 系列、`substr`、`left` / `right` 与大小写转换不会生成比输入更大的文本，不受这个上限影响。
 :::
 
 ### 去除首尾
@@ -244,7 +244,7 @@ xs.clear()              # xs 现在是 []
 | `xs.clear()` | `void` | 删除全部元素 |
 
 :::warning 位置越界与空数组 pop
-`insert` 的 `pos` 必须是 `0..len(xs)`，`pop_at` 的 `pos` 必须是 `0..len(xs)-1`；越界或负数会以 `HostRange` 终止（退出码 1，不能捕获）。对空数组调用 `pop()` 也以 `HostRange` 失败。
+`insert` 的 `pos` 必须是 `0..len(xs)`，`pop_at` 的 `pos` 必须是 `0..len(xs)-1`；越界或负数会抛出宿主异常 `HostRange`（可用 `except HostRange` / `except HostError` 捕获；未捕获时退出码 1）。对空数组调用 `pop()` 也抛出 `HostRange`。
 :::
 
 ### 数组的查找与判断

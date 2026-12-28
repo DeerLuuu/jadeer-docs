@@ -294,7 +294,7 @@ caught: bad input: x
 没有裸 `except:`（catch-all 写 `except BaseException:`）；未捕获的异常以 `Uncaught <类>: <message>` + `at <函数>:<行>` 终止程序，退出码 1。
 
 :::warning 转换失败不是 ValueError
-`int("abc")` 这类转换失败走宿主异常通道：程序以 `Uncaught HostBadArg: conv.int: bad-arg` 失败（退出码 1），`except ValueError` 接不住它，`finally` 仍会执行。先校验输入，再调用转换函数；或者把校验失败写成自己的 `raise ValueError`，就像上面的 `parse` 那样。
+`int("abc")` 这类转换失败抛出宿主异常 `HostBadArg`：若未捕获，程序以 `Uncaught HostBadArg: conv.int: bad-arg` 失败（退出码 1），`except ValueError` 接不住它，但 `except HostBadArg` / `except HostError` 可以接住，`finally` 仍会执行。先校验输入，再调用转换函数；或者把校验失败写成自己的 `raise ValueError`，就像上面的 `parse` 那样。
 :::
 
 运行期故障（除零、越界等）、`assert` 的 `AssertionError` 与宿主异常的边界见[异常处理](/docs/exceptions/)；实践见[教程 4：类、抽象与异常处理](/docs/tutorial-objects-and-errors/)。

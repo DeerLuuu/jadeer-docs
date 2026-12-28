@@ -157,7 +157,7 @@ updated: 2026-12-27
 | 用户异常类的形状 | 只支持只带消息的规范形状：类体中恰好一个可选 `_init(message: String) -> void`，函数体恰好一条 `super._init(message)`；额外字段、其它方法、静态成员、常量或泛型/抽象组合会产生 `UnsupportedExceptionClass` |
 | `raise` 的操作数 | 只能抛出异常类的实例；`raise BaseException.new(...)`、可空异常或 `any` 报 `InvalidRaiseOperand`；直接把类型名当值用（如 `raise BaseException`）报 `TypeNameValue` |
 | 异常值可以做什么 | 可以打印（`ValueError: boom`）、赋值、比较 `==`/`!=`、作 `is`/`as` 操作数与作为 `match` 的异常类模式；常用只读属性是 `.message` |
-| 可捕获与不可捕获 | `assert(false, msg)` 的 `AssertionError` 和 `Range(..., 0)` 的 `ValueError` 可被 `except` 捕获。数组下标越界、字典缺键、整数除以零等**虚拟机错误**不可捕获且不执行 `finally`（退出码 5）。`int("abc")`、空数组 `pop()`、字符串下标越界等**宿主内建失败**不进入 handler，但 `finally` 会执行（退出码 1，stderr 以 `Uncaught Host<类别>` 开头） |
+| 可捕获与不可捕获 | `assert(false, msg)` 的 `AssertionError`、`Range(..., 0)` 的 `ValueError` 以及宿主函数/扩展失败抛出的 `Host*` 异常（`HostBadArg`、`HostRange`、`HostBadState` 等，基类 `HostError`）都可被 `except` 捕获，且 `finally` 会执行。数组下标越界、字典缺键、整数除以零等**虚拟机错误**不可捕获且不执行 `finally`（退出码 5）。未捕获的宿主异常退出码为 1，stderr 以 `Uncaught Host<类别>` 开头 |
 | cause 与位置 | `raise X from C` 生成带 cause 的新异常；不带 `from` 的 `raise e` 保留 `e` 原有的 cause；裸重抛时位置指向裸 `raise` 语句。没有 traceback 对象、`__cause__`/`__context__` 属性或堆栈快照；cause 只能从未捕获错误显示中观察 |
 | 异步任务中的异常 | 被 `await` 的任务失败时在 `await` 处重新抛出，可以捕获；用 `spawn` 放到后台、从未被等待的任务失败是静默的；`deadlock` / `step-limit` 是退出码 5 的运行错误，不能捕获、不执行 `finally` |
 
@@ -168,7 +168,7 @@ updated: 2026-12-27
 | `print` 支持的实参 | `int`、`float`、`bool`、`String`、`null`、可空形式、`Array`/`Tuple`/`Dictionary`/`Set`（可嵌套）、`any`、`Range`、异常值与 `Callable`。`Callable` 显示为 `<function f>`、`<static method C.m>`、`<bound method C.m>` 或 `<closure main$lambda$N>`；`Range` 显示为 `range(start, stop)` 或 `range(start, stop, step)` |
 | `print` 不支持的实参 | 枚举值与普通类实例仍会被发射器以 `EmitError` 拒绝；任务可以打印，显示为 `<task>` |
 | 转换与数学 | `int(x)`、`float(x)`、`bool(x)`、`String(x)`；`abs(x)`、`min(a, b, ...)`、`max(a, b, ...)`；`min`/`max` 至少接受两个参数，且必须同为 `int` 或同为 `float`，不混合类型，也不接受容器 |
-| 运行期失败 | 转换失败等宿主内建错误（含空数组 `pop()` 与字符串下标越界）不可被 `except` 接住（退出码 1）；数组下标越界、字典缺键、整数除以零等虚拟机错误不可被 `except` 接住且不执行 `finally`（退出码 5） |
+| 运行期失败 | 转换失败等宿主内建错误（含空数组 `pop()` 与字符串下标越界）抛出 `Host*` 异常，可用 `except Host*` / `except HostError` 捕获，未捕获时退出码 1；数组下标越界、字典缺键、整数除以零等虚拟机错误不可被 `except` 接住且不执行 `finally`（退出码 5） |
 
 ### 命令行与诊断
 
@@ -202,7 +202,7 @@ updated: 2026-12-27
 | `std.log` | 固定的记录格式；没有 `Logger` 类、异步写入、轮转或自定义布局；同时存活的日志器最多 64 个 |
 | `std.random` | 不是密码学安全的随机源，不能用于密钥、令牌等安全用途 |
 
-这些模块的失败与其它内建一样走宿主异常（`HostBadArg`、`HostRange`、`HostNotFound`、`HostIO`、`HostInvalidUtf8`、`HostUnserializable`），不能用 `except` 捕获。用法与完整限制见[标准库](/docs/stdlib/)。
+这些模块的失败与其它内建一样走宿主异常（`HostBadArg`、`HostRange`、`HostNotFound`、`HostIO`、`HostInvalidUtf8`、`HostUnserializable`），可以用 `except Host*` / `except HostError` 捕获。用法与完整限制见[标准库](/docs/stdlib/)。
 
 ## 接下来的方向
 

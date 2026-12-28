@@ -10,7 +10,7 @@ Jadeer 的核心发行版很小：语言、标准库与三个命令行工具。�
 
 | 名称 | 类型 | 提供什么 | 详见 |
 |---|---|---|---|
-| `jadeer-godot` | 原生扩展 + 可选库 | 经 LibGodot 4.8 接入 Godot 引擎：低层 `std.godot` 模块（62 函数 / 54 exports），以及纯 Jadeer 高层门面 `jadeer.godot`（更多 UI 节点、Theme、Input System、transform/offset） | [jadeer.godot：接入 Godot](/docs/jadeer-godot/) |
+| `jadeer-godot` | 原生扩展 + 可选库 | 经 LibGodot 4.8 接入 Godot 引擎：低层 `std.godot` 模块（0.5.0：82 函数 / 74 exports），以及纯 Jadeer 高层门面 `jadeer.godot`（更多 UI 节点、Theme、Input System、transform/offset，Batch 1 类型桥与生成绑定） | [jadeer.godot：接入 Godot](/docs/jadeer-godot/) |
 | `jadeer-collections` | 可选库 | 十一种数据结构：队列、双端队列、环形缓冲、优先队列、LRU 缓存、前缀树、图、位集合、稀疏集合、并查集 | [jadeer-collections：数据结构库](/docs/jadeer-collections/) |
 | `jadeer-ecs` | 可选库 | Entity / ComponentStore[T] / Query / System / ResourceStore[T]，纯 Jadeer 实现 | [jadeer-ecs：实体组件系统](/docs/jadeer-ecs/) |
 
@@ -39,7 +39,7 @@ extensions/
 {
   "manifest_version": 1,
   "name": "jadeer-godot-sys",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "abi_version": 1,
   "module": "std.godot",
   "library": "sys/build/jadeer-godot-sys.dll",
@@ -90,7 +90,7 @@ C:\work\demo\main.jde:1:23: error[sema:MissingExtension]: extension module 'std.
 jadeer: compilation failed: 1 error(s), 0 warning(s)
 ```
 
-扩展函数在运行期失败时抛出的是宿主异常（`HostBadArg`、`HostBadState`、`HostIO` 等），与标准库一样不能用 `except` 捕获；适配器把 `JExtStatus` 映射到这些类。
+扩展函数在运行期失败时抛出的是宿主异常（`JExtStatus` 映射到 `HostBadArg`、`HostBadState`、`HostError` 三类），可以用 `except Host*`（或基类 `HostError`）捕获；适配器把 `JExtStatus` 映射到这些类。宿主异常不属于 `BaseException` 层级，`except BaseException` 接不住它们。
 
 ## 可选库怎样使用
 

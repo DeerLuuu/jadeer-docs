@@ -280,7 +280,7 @@ Caused by: ValueError: inner
 | 限制 | 说明 |
 |---|---|
 | 没有裸 `except:` | 写 `except BaseException:` 捕获全部；`except:` 是解析错误 `ExpectedType` |
-| 运行期故障不可捕获 | 虚拟机检测到的错误与宿主的错误都**不进入 handler**，详见下文“两种运行期失败”。**例外**：`assert(false)` 抛出的 `AssertionError` 可以捕获（见上） |
+| 虚拟机运行错误不可捕获 | 虚拟机检测到的错误（除零、下标越界、缺键等）**不进入 handler**，详见下文“两种运行期失败”。宿主函数与扩展失败抛出的 `Host*` 异常**可以**用 `except Host*` / `except HostError` 捕获；`assert(false)` 的 `AssertionError` 也可以捕获（见上） |
 | 用户异常类形状 | 只支持只带消息的规范形状（见上）；额外字段、其他方法、static、泛型、abstract/trait/interface 以及任意 `_init` 体都不支持 |
 | cause 附着 | `raise X from C` 会产生一个新的异常值（类名与消息不变，但与原来的 `X` 不是同一个对象）；不带 `from` 的 `raise e` 保留 `e` 原有的 cause |
 | 无 traceback 对象 | 没有 `__cause__`/`__context__` 属性、无 traceback 对象或堆栈快照；cause 只能从未捕获显示块观察 |
@@ -288,12 +288,14 @@ Caused by: ValueError: inner
 
 ### 两种运行期失败
 
-`try` / `except` 只能接住由 `raise` 抛出的异常。程序运行中出现的其他问题分两类，它们都不会进入 `except`，但退出码和 `finally` 的行为不同：
+`try` / `except` 能接住由 `raise` 抛出的异常，也能接住宿主函数与扩展失败抛出的宿主异常；虚拟机自身的运行错误则不能捕获：
 
-| 类型 | 例子 | 输出 | 退出码 | 执行 `finally` |
-|---|---|---|---|---|
-| 虚拟机错误 | 整数除零、数组下标越界、读取字典中不存在的键 | `jadeer-vm: runtime error <名称> at <函数>:<行>` | **5** | **否** |
-| 宿主错误（内建函数） | `int("abc")`、`float("1e")`、空数组 `pop()`（`HostRange`） | `Uncaught Host<类别>: <来源>: <原因>` | **1** | **是** |
+| 类型 | 例子 | 输出 | 退出码 | 进入 `except` | 执行 `finally` |
+|---|---|---|---|---|---|
+| 虚拟机错误 | 整数除零、数组下标越界、读取字典中不存在的键 | `jadeer-vm: runtime error <名称> at <函数>:<行>` | **5** | 否 | 否 |
+| 宿主异常（内建函数/扩展） | `int("abc")`、`float("1e")`、空数组 `pop()`（`HostRange`）、`std.godot.*` 调用失败 | `Uncaught Host<类别>: <来源>: <原因>` | **1** | **是**（`Host*` 类型，含其基类 `HostError`） | **是** |
+
+宿主异常类是一个独立的层级：`HostError` 是基类，下面有 `HostBadArg`、`HostRange`、`HostBadState`、`HostNotFound`、`HostIO`、`HostInvalidUtf8`、`HostUnserializable` 等；可以用 `except HostBadArg` 精确捕获，也可以 `except HostError` 兜底。它们**不**继承 `BaseException`，所以 `except BaseException` 接不住宿主异常；反之，`Host*` 也接不住 `raise` 抛出的语言异常。
 
 例如：
 
@@ -303,26 +305,25 @@ func main() -> void:
         var n: int = int("abc")
     except ValueError:
         print("接住了")        # 不会执行
-    except BaseException:
-        print("兜底")          # 不会执行
+    except HostError as e:
+        print("宿主异常: " + e.message)   # 会执行
     finally:
         print("finally")       # 会执行
-    print("结束")              # 不会执行
+    print("结束")              # 会执行（异常已处理）
 ```
 
 ```text
 stdout:
+宿主异常: conv.int: bad-arg
 finally
-stderr:
-Uncaught HostBadArg: conv.int: bad-arg
-  at main:3
-退出码：1
+结束
+退出码：0
 ```
 
-程序以 `Uncaught HostBadArg: conv.int: bad-arg`（stderr）结束，退出码为 1；`finally` 执行了，但两个 handler 与最后的 `print("结束")` 都没有执行。
+如果没有 `except Host*`，程序以 `Uncaught HostBadArg: conv.int: bad-arg`（stderr）结束，退出码为 1；`finally` 仍会执行。
 
-:::tip 需要处理这些情况时
-既然 `except` 接不住它们，就只能在调用之前自己检查：做整数除法前判断除数是否为零，取下标前用 `len` 检查范围，读字典前用 `in` 判断键是否存在，调用 `pop` 前确认数组非空，解析数字前先确认字符串的格式。
+:::tip 虚拟机错误仍要提前检查
+虚拟机错误（除零、越界、缺键）不能捕获：做整数除法前判断除数是否为零，取下标前用 `len` 检查范围，读字典前用 `in` 判断键是否存在。
 :::
 
 ## 编译期诊断

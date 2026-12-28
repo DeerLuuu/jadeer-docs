@@ -114,7 +114,7 @@ func main() -> void:
 三类失败的处理路径不同：
 
 - 由 `raise` 抛出的语言异常走异常表，可以由 `except` 捕获。在协程体里未捕获的异常向外传播时，错误位置里的函数名是协程体的合成名（如 `main$async`）。
-- 宿主内建函数失败（例如 `int("abc")`、空数组上的 `pop()`、字符串下标越界）走宿主异常通道：`finally` 仍会执行，但 `except` 不接收它，退出码 1，stderr 以 `Uncaught Host<类别>` 开头（例如 `Uncaught HostRange`、`Uncaught HostBadArg`）。
+- 宿主内建函数失败（例如 `int("abc")`、空数组上的 `pop()`、字符串下标越界）抛出宿主异常 `Host*`（基类 `HostError`）：可被 `except Host*` / `except HostError` 捕获，`finally` 仍会执行；未捕获时退出码 1，stderr 以 `Uncaught Host<类别>` 开头（例如 `Uncaught HostRange`、`Uncaught HostBadArg`）。
 - 虚拟机运行错误（类型错误、栈溢出、超出限制、整数除以零、数组下标越界、字典缺键等）整次 unwind，不查阅异常表，也不执行 `finally`，退出码 5。区分这两种情况的关键是错误由哪一层检测：字符串下标与空数组 `pop()` 走宿主内建，数组下标与字典查找由虚拟机指令完成。
 
 语言层的使用方式见[异常处理](/docs/exceptions/)。
@@ -265,7 +265,7 @@ func main() -> void:
 - **日志**：运行时状态里有一张日志器句柄表，默认日志器是 1，新句柄单调递增且不复用，同时存活的上限是 `J_LOG_MAX_LOGGERS`（64）。stdout / stderr 日志器复用程序的标准流；文件日志器在运行时状态释放时关闭。
 - **随机数**：运行时状态里保存 32 字节的 xoshiro256** 状态，由 SplitMix64 播种；`next_u64` 返回无符号的 64 位整数（超过有符号 64 位范围时是大整数），参数错误不会改变状态。
 
-这些内建的失败与其它宿主内建一样，以 `Host*` 异常报告（未捕获时退出码 1，`except` 接不到）。语言层面的用法见[标准库](/docs/stdlib/)。
+这些内建的失败与其它宿主内建一样，以 `Host*` 异常报告（可用 `except Host*` / `except HostError` 捕获；未捕获时退出码 1）。语言层面的用法见[标准库](/docs/stdlib/)。
 
 ## 当前边界
 

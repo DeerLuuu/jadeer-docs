@@ -8,8 +8,8 @@ updated: 2026-12-28
 
 `jadeer.godot` 让 Jadeer 程序驱动 [Godot](https://godotengine.org/) 引擎：创建节点、读写属性、调用引擎方法、响应控件信号。它由两部分组成：
 
-- **原生扩展 `jadeer-godot`**（适配器 `jadeer-godot-sys.dll`）：把 LibGodot 的 C 接口暴露成模块 `std.godot` 下的 62 个函数（54 exports，manifest 0.4.0）。需要 LibGodot **4.8-stable** 与 Visual Studio 2022，目前只在 Windows x64 上验证。
-- **高层库 `jadeer.godot`**：一个纯 Jadeer 文件 `jadeer/godot.jde`，把 `std.godot` 的句柄包装成值类、树操作、类型化方法调用和 UI 辅助函数；M5 进一步提供更多 UI 节点、Theme、Input System 与 UI transform/offset。它不含任何 native 代码，本身也不是扩展——只是一个普通项目模块。
+- **原生扩展 `jadeer-godot`**（适配器 `jadeer-godot-sys.dll`）：把 LibGodot 的 C 接口暴露成模块 `std.godot` 下的 82 个函数（manifest 0.5.0，ABI 1）。需要 LibGodot **4.8-stable** 与 Visual Studio 2022，目前只在 Windows x64 上验证。
+- **高层库 `jadeer.godot`**：一个纯 Jadeer 文件 `jadeer/godot.jde`，把 `std.godot` 的句柄包装成值类、树操作、类型化方法调用和 UI 辅助函数；M5 提供更多 UI 节点、Theme、Input System 与 UI transform/offset；0.5.0 批次 1 补上 StringName/NodePath、9 种 `Packed*Array`、`Basis`/`Projection`/`RID`、`Callable` 回调、`call_variant` 的 0..16 参可变参数调用、Node 句柄转换与属性转换。另有一个**生成**模块 `jadeer/godot_app_bindings.jde`，为常用应用类提供类型化的属性/方法包装（见下文“生成的类型化绑定”）。它不含任何 native 代码，本身也不是扩展——只是普通项目模块。
 
 :::tip CLI 命令扩展（`jadeer godot ...`）
 同一个扩展目录还提供独立 CLI 扩展（CLI 0.1.0）：`jadeer godot init/doctor/info/help` 可创建 Godot 工程（`project.godot` + `main.tscn`，默认 720x480、`gl_compatibility`、`accessibility_support=2`）、诊断平台/manifest/adapter/LibGodot/工程，并查看版本、pin、路径与 SHA-256。命令完整参考见 [jadeer godot CLI](/docs/godot-cli/)；通用发现/信任边界见 [CLI 命令扩展](/docs/cli-extensions/)。
@@ -80,7 +80,7 @@ true
 - **一切都是句柄**。节点、Variant、Object 都是普通的 `int`；`get_root()`、`node2d_create()` 返回句柄，`add_child`、`set_string` 等接收句柄。
 - **值类只是数据**。`Vector2`、`Color`、`Transform3D` 等是纯 Jadeer 类，字段全是 `float`；传给引擎时按值复制，取回时得到新的实例。使用时记得把类名一起导入；它们是类实例，不能直接 `print`，要打印具体的字段。
 - **名字会被缓存**。`get_node(root, "Player")` 返回的句柄与 `n` 相等：同一个引擎对象对应同一个句柄。
-- **句柄要显式释放**。Jadeer 的垃圾回收不跟踪 Godot 对象。`node_destroy(n)` 销毁节点并释放句柄；根节点的 `node_destroy(root)` 只释放句柄，引擎的根仍然存在。退出前用 `live_handle_count()` 确认它是 0，再 `shutdown()`。
+- **句柄要显式释放**。Jadeer 的垃圾回收不跟踪 Godot 对象。`node_destroy(n)` 对脱离树的 SHIM-OWNED 节点销毁并释放句柄，对树内 TREE-OWNED 节点只释放句柄（节点保留，真正销毁用 `free_node` / `queue_free`）；根节点的 `node_destroy(root)` 只释放句柄，引擎的根仍然存在。退出前用 `live_handle_count()` 确认它是 0，再 `shutdown()`。
 
 ## 窗口模式
 
@@ -188,7 +188,7 @@ ui: subscriptions 0
 | 函数 | 说明 |
 |---|---|
 | `node_create(class_name: String) -> int` | 按类名创建一个尚未挂到树上的节点 |
-| `node_destroy(h)` | 销毁节点并释放句柄；对根节点只释放句柄 |
+| `node_destroy(h)` | 释放句柄；对脱离树的 SHIM-OWNED 节点销毁子树，对树内 TREE-OWNED 节点与根只退句柄、不销毁节点 |
 | `set_f64` / `get_f64`、`set_i64` / `get_i64`、`set_bool` / `get_bool`、`set_string` / `get_string` | 按名字读写节点的属性，形式是 `(h, prop[, value])` |
 | `get_f64(h, prop) -> float` 等 | 读取属性；属性不是该类型时抛宿主异常 `HostError`（例如对 `name` 调用 `get_f64`） |
 
@@ -274,7 +274,7 @@ ui: subscriptions 0
 |---|---|
 | `array_new() -> int` / `array_size(vh)` / `array_get(vh, index) -> int` / `array_set(vh, index, value)` / `array_push(vh, value) -> int` | 引擎 `Array`（句柄是 Variant）；`array_get` 返回需要释放的新句柄 |
 | `dict_new()` / `dict_size(vh)` / `dict_get(vh, key) -> int` / `dict_set(vh, key, value)` / `dict_has(vh, key) -> bool` | 引擎 `Dictionary`，键是 `String` |
-| `object_from_variant(variant) -> int` / `object_to_variant(object) -> int` / `object_release(object)` | Object 句柄与 Variant 互转；每个 Object 句柄持有一个强引用 |
+| `object_from_variant(variant) -> int` / `object_to_variant(object) -> int` / `object_release(object)` | Object 句柄与 Variant 互转；RefCounted 对象句柄持有一个强引用；Node 句柄按 TREE-OWNED / SHIM-OWNED 语义释放 |
 | `resource_new(class_name) -> int` | 创建资源（如 `"Theme"`、`"FontFile"`） |
 
 缺键、越界与类型不符分别抛 `HostBadArg` 与 `HostError`。
@@ -283,13 +283,13 @@ ui: subscriptions 0
 
 可以直接从 `jadeer.godot` 导入：
 
-- 事件：`UI_EVENT_READY`（1）、`UI_EVENT_FRAME`（2）、`UI_EVENT_SIGNAL`（3）、`UI_EVENT_QUIT`（4）、`UI_EVENT_INPUT`（5）。
+- 事件：`UI_EVENT_READY`（1）、`UI_EVENT_FRAME`（2）、`UI_EVENT_SIGNAL`（3）、`UI_EVENT_QUIT`（4）、`UI_EVENT_INPUT`（5）、`UI_EVENT_CALLBACK`（6，0.5.0 自定义 Callable 回调）。
 - 信号：M4.5 的 `UI_SIGNAL_BUTTON_PRESSED`（1）、`UI_SIGNAL_TEXT_CHANGED`（2）、`UI_SIGNAL_LINE_EDIT_TEXT_CHANGED`（3）、`UI_SIGNAL_WINDOW_CLOSE_REQUESTED`（4）、`UI_SIGNAL_GUI_INPUT`（5）；M5 追加 `UI_SIGNAL_TOGGLED`（6）到 `UI_SIGNAL_SPLIT_DRAG_ENDED`（33）共 28 个新信号（含 Tree/ItemList/Tab/Popup/OptionButton/FileDialog/Scroll/RichText/Split 等）。
 - `UI_OP_*`：既有 22 个底层操作码保持不变；M5 追加 `UI_OP_SINGLETON_GET`（44）、`UI_OP_BORROWED_OBJECT_FROM_VARIANT`（45）、`UI_OP_INPUT_GET_VECTOR`（100），只在直接使用 `std.godot.ui_op` 时需要。
 
 ## M5：更多 UI 节点、Theme、Input 与 transform/offset
 
-M5 在 M4.5 之上是 **additive** 扩展：v0 / Phase 1 / M4.5 的签名保持不变；**不增加 manifest 函数或导出**（仍为 0.4.0 / 62 函数 / 54 exports），新能力通过既有 `ui_poll` / `ui_op` 与通用 object 调用实现。本库不包含任何 IDE 应用。
+M5 在 M4.5 之上是 **additive** 扩展：v0 / Phase 1 / M4.5 的签名保持不变；M5 本身**不增加 manifest 函数或导出**（当时仍为 0.4.0 / 62 函数 / 54 exports），新能力通过既有 `ui_poll` / `ui_op` 与通用 object 调用实现。0.5.0 批次 1 之后 manifest 为 **0.5.0 / 82 函数 / 74 exports**（旧 62 个函数签名不变，新增 20 个）。本库不包含任何 IDE 应用。
 
 ### 更多 UI 节点
 
@@ -420,17 +420,124 @@ transform:
 
 ## 低层 `std.godot`
 
-高层库的每个函数都是对 `std.godot` 中一个函数的薄包装。只有写新绑定或调试时才需要直接导入它，例如 `from std.godot import node_create, node_set_property_string`。低层函数用类型编号区分属性：`node_create(class_name, parent)`、`node_set_property_f64(h, prop, value)`、`node_get_property_string(h, prop)`；通用调用是 `object_call_method0..4`（参数是 Variant 句柄）与 `object_call0` / `object_call_f64` 等类型化版本。完整列表见扩展目录下 `jadeer-extension.json` 的 `functions`。
+高层库的每个函数都是对 `std.godot` 中一个函数的薄包装。只有写新绑定或调试时才需要直接导入它，例如 `from std.godot import node_create, node_set_property_string`。低层函数用类型编号区分属性：`node_create(class_name, parent)`、`node_set_property_f64(h, prop, value)`、`node_get_property_string(h, prop)`；通用调用是 `object_call_method0..4`（参数是 Variant 句柄）、`object_call_method_args`（ARRAY Variant 实参数组，最多 16 个）与 `object_call0` / `object_call_f64` 等类型化版本。完整列表见扩展目录下 `jadeer-extension.json` 的 `functions`。
+
+## 0.5.0 批次 1：类型、数组与回调
+
+0.5.0 保持既有函数签名不变（manifest 函数数由 62 增至 82；旧 62 个函数索引/签名不变，新增 20 个函数），在高层库补上应用开发最常用的 Variant 类型与调用能力；本轮**不**改变信号编号。
+
+| 能力 | 高层 API |
+|---|---|
+| StringName / NodePath | `variant_from_string_name` / `variant_as_string_name`、`variant_from_node_path` / `variant_as_node_path`；属性侧 `object_get_string_name` / `object_set_string_name` |
+| 9 种 `Packed*Array`（Byte/Int32/Int64/Float32/Float64/String/Vector2/Vector3/Color） | `variant_packed_new`、`variant_packed_from_array`、`variant_packed_size`、`variant_packed_get`/`set`、`variant_packed_append`、`variant_packed_resize`、`variant_packed_to_array`，以及 `variant_array_from_strings`、`variant_array_from_ints`、`packed_string_array_from_strings`、`packed_int32_array_from_ints` |
+| Basis / Projection / RID | `Basis`、`Projection` 值类与 `variant_from_basis`/`as_basis`、`variant_from_projection`/`as_projection`、`variant_is_rid`；RID 只作为 Variant 传递与判型 |
+| Callable（自定义回调） | `callback_register(fn)` / `callback_unregister(id)`、`callback_new(fn) -> int`（直接返回 Callable Variant）、`variant_from_callable_id(id)`、`variant_from_callable(cb_id)`；回调是 fire-and-forget（引擎始终观察到 `Nil`，返回值被忽略），最多 8 个参数；`callback_unregister` 后迟到的 CALLBACK 事件被静默忽略（payload 照常释放），已开始执行的回调不可取消 |
+| Signal（只读识别） | `variant_signal_name(vh) -> String`、`variant_signal_object(vh) -> int`；Signal 不能从零构造，`variant_type_of` 返回 `VK_SIGNAL` |
+| 可变参数调用 | `call_variant(h, method, args) -> int` 支持 0..16 个实参：0..4 走既有固定参数包装，5..16 走 `object_call_method_args`；超过 16 抛 `ValueError`（不静默截断）。底层 `object_call_method_args` 同样最多 16 个参数，17 个起返回 `HostBadArg` |
+| Node ↔ Object 句柄 | `node_from_variant(vh)`（= `object_from_variant`）、`borrowed_node_from_variant(vh)`（= `borrowed_object_from_variant`）仍返回 **Object 命名空间**句柄：树内 Node 为 TREE-OWNED，脱离树 Node 为 SHIM-OWNED。`object_release` 与 `node_destroy` 对 TREE 只退句柄、对 SHIM 销毁子树；`node_free` 对所有这类句柄都立即销毁子树（TREE 节点也会从树中摘除）并退役子树内两套命名空间句柄；`node_queue_free` 入引擎删除队列，下一轮 `iteration()` / `ui_poll` 后两命名空间句柄一起失效；其它 `jg_node_*` API 仍只接受 Node 命名空间句柄 |
+| 属性转换与类型化读写 | `set_property_variant_convert(h, prop, vh)` 支持 STRING↔STRING_NAME、NODE_PATH↔STRING/STRING_NAME、INT↔FLOAT（无损：INT→FLOAT 仅 `|i|≤2^53`，FLOAT→INT 仅有限整数值）、Vector2↔Vector2i / Vector3↔Vector3i / Vector4↔Vector4i / Rect2↔Rect2i；其余返回 `TYPE_MISMATCH`（`HostError`）。`object_get_*` / `object_set_*` 覆盖 bool/int/float/String/StringName/Vector2/3/4/Color/Rect2/Transform2D/3D/Quat/AABB |
+| 变体键 Dictionary | `dict_get_variant`、`dict_set_variant`、`dict_has_variant` 接受任意 Variant 键（StringName、int、Object 等），不再限于 `String` |
+| 扩展 singleton 与引擎设置 | `engine_set/get_max_fps`、`engine_set/get_time_scale`、`os_get_name`、`project_setting_*`（含 `has`/按类型读写）等 |
+| 未知方法/参数校验 | 默认开启：类型化方法调用与 `object_call_method*`（含 `object_call_method_args`、`call_variant`）按引擎元数据校验参数个数与 Variant 类型。参数个数错配 → `HostBadArg`，类型不匹配 → `HostError`（消息带方法名与实参下标）；`JADEER_GODOT_STRICT_ARGS=0`（或 `off`）在进程首次校验前设置可关闭（之后缓存）；C 诊断导出 `jg_diag_validation_stats` 可读 memo/元数据缓存计数（不在 manifest，manifest 仍 82） |
+
+### Callable 回调与 Signal（0.5.0）
+
+`callback_register(fn)` 把 Jadeer `Callable` 注册成正整数 id；`variant_from_callable_id(id)` 取得可交给引擎的 owned Callable Variant（用完 `variant_destroy`）。把真实信号连到自定义 Callable 的最小写法：
+
+```jadeer title="app/callback.jde"
+from jadeer.godot import callback_register, callback_unregister
+from jadeer.godot import variant_from_string_name, variant_from_callable_id
+from jadeer.godot import call_variant, variant_destroy
+from jadeer.godot import array_size, array_get, variant_as_i64
+
+func on_pressed(args_vh: int) -> void:
+    # args_vh 是借用的 ARRAY Variant；引擎实参最多 8 个
+    if array_size(args_vh) == 0:
+        print("pressed")
+        return
+    var a0: int = array_get(args_vh, 0)
+    try:
+        print("pressed: ", variant_as_i64(a0))
+    finally:
+        variant_destroy(a0)
+
+func wire(button: int) -> int:
+    var id: int = callback_register(on_pressed)
+    var sn: int = variant_from_string_name("pressed")
+    var cv: int = variant_from_callable_id(id)
+    try:
+        var rv: int = call_variant(button, "connect", [sn, cv])
+        if rv != 0:
+            variant_destroy(rv)
+    finally:
+        variant_destroy(cv)
+        variant_destroy(sn)
+    return id
+```
+
+- `ui_run` 收到 `UI_EVENT_CALLBACK`（6）时，把引擎传入的实参复制成一个 ARRAY Variant，并以单个 `args_vh: int`（借用的 Variant 句柄）调用注册的回调。用 `array_size` / `array_get` 读取；`array_get` 返回的 owned Variant 由调用者 `variant_destroy`。不要保存或销毁 `args_vh` 本身。
+- 回调是 fire-and-forget：返回值被忽略，引擎侧始终观察到 `Nil`；最多 8 个引擎实参；事件队列上限 4096，溢出是 sticky fault。
+- `callback_unregister(id)` 之后该回调不再执行；若引擎仍持有已连接的 Callable，迟到的 CALLBACK 事件被静默忽略（payload 仍释放、`ui_run` 不抛错）。已开始执行的回调不可取消。
+- `callback_new(fn)` 是 `callback_register` + `variant_from_callable_id` 的便捷组合，失败时回滚注册；它返回的 Callable Variant 同样由调用者释放。
+- Signal 不能从零构造：用 `variant_signal_name(vh)` / `variant_signal_object(vh)` 读取从引擎得到的 Signal Variant（例如 `Object.get_signal_connection_list()` 返回字典里的 `signal`）。`variant_signal_object` 返回的 Variant 句柄由调用者释放。
+
+### 生成的类型化绑定（`jadeer.godot_app_bindings`）
+
+`extensions/jadeer-godot/tools/gen_godot_bindings.py` 从 Godot 4.8-stable 的类文档 XML（与适配器同一 pin `6b1d9928…`）生成 `jadeer/godot_app_bindings.jde`：38 个常用应用类各有一个 `<Class>Bindings` 类，带 `ENGINE_CLASS`、`SIGNAL_*` 名字常量、`get_<prop>`/`set_<prop>` 属性访问器与静态方法包装。所有包装的第一个参数都是目标句柄 `h: int`：
+
+```jadeer title="app/bindings.jde"
+from jadeer.godot import init, start, shutdown, node_create, node_destroy
+from jadeer.godot_app_bindings import ButtonBindings, ControlBindings, BaseButtonBindings
+
+func main() -> void:
+    init("examples/godot_headless_project")
+    start()
+    var b: int = node_create("Button")
+    ButtonBindings.set_text(b, "OK")
+    BaseButtonBindings.set_disabled(b, true)
+    ControlBindings.set_theme_type_variation(b, "PrimaryButton")
+    print(ButtonBindings.get_text(b), BaseButtonBindings.get_disabled(b))
+    node_destroy(b)
+    shutdown()
+```
+
+使用时注意：
+
+- 继承成员**不会**复制到子类绑定里（例如 `Button` 的 `disabled` 在 `BaseButtonBindings`，`visible` 在 `CanvasItemBindings`），对同一个句柄调用定义该成员的类即可。
+- 只包装标量、`String`/`StringName`/`NodePath`、向量/颜色/矩形/变换/`Quat`/`AABB` 这些能按值传递的类型；Object/Resource 引用、容器、`Packed*` 与 `*i` 整数向量类型在批次 1 不包装，用 `call_variant` 或低层接口。
+- 方法包装目前要求写出全部参数（可选参数不提供默认值），参数超过 8 个的方法不生成。
+- 生成是确定性的：输入是仓库内 pin 的 38 个 doc XML（`extensions/jadeer-godot/tools/godot_doc_classes/`）与 `godot_doc_classes.sha256` 清单；`python extensions/jadeer-godot/tools/gen_godot_bindings.py --check` 每次校验清单并逐字节比对生成结果，`sys/run-tests.ps1` 的第一道门禁也会跑它。
+
+### 从 0.4.x 升级到 0.5.0
+
+- 无破坏性 ABI/签名变更：旧 62 个 `std.godot` 函数索引与签名、33 个信号 code 与既有 opcode 不变；0.5.0 只在末尾追加 20 个函数（manifest 82 函数）。
+- 类型化方法调用与 `object_call_method*` / `call_variant` 现在默认按引擎元数据校验参数个数与 Variant 类型（E-06 补偿）。过去依赖引擎宽松行为、少传/多传参数或传错类型的代码会得到 `HostBadArg` / `HostError`；补齐参数或修正 Variant 类型即可，临时兼容可设 `JADEER_GODOT_STRICT_ARGS=0`（须在进程首次校验前设置）。
+- `call_variant` 原先只支持 0..4 个实参，0.5.0 扩到 0..16；仍最多 16（超过抛 `ValueError`，底层 `object_call_method_args` 17 个起 `HostBadArg`）。
+- Node 句柄：`object_from_variant` / `borrowed_object_from_variant` 的语义不变（仍返回 Object 命名空间句柄）；`node_destroy` / `node_free` / `node_queue_free` 现在也接受这类句柄，旧的 `object_release` 用法继续可用。
+- `set_property_variant` 的严格同类型行为不变；需要 STRING↔STRING_NAME、NODE_PATH、无损 INT↔FLOAT 或 int/float 向量转换时改用 `set_property_variant_convert`（INT→FLOAT 仅 `|i|≤2^53`，超界 `TYPE_MISMATCH`）。
+- `jadeer run` 自 0.5.0 起默认 `--max-steps unlimited`（显式 `--max-steps <n|unlimited>` 可覆盖）；`jadeer-vm` 直接调用仍默认 10,000,000 步。
 
 ## 错误与限制
 
-- 引擎与适配器的失败抛出宿主异常 `HostBadArg`、`HostBadState`、`HostIO`、`HostError` 等，消息以 `std.godot.<函数>:` 开头，不能用 `except` 捕获。例如对字符串属性调用 `get_f64` 得到 `HostError`，在 `shutdown` 之后再 `start()` 得到 `HostBadState`。
-- 高层库自己会抛出**可以捕获**的语言异常：`ValueError`（未知的信号编号、重复调用 `ui_run` 等）与 `TypeError`（值类取值器拿到的 Variant 类型不对，例如对根窗口调用 `node2d_get_position`）。
+- 引擎与适配器的失败抛出**宿主异常**，消息以 `std.godot.<函数>:` 开头，**可以用 `try` / `except` 捕获**。可以按具体类型捕获 `HostBadArg`（参数个数错误、坏/过期句柄、找不到方法/资源）、`HostBadState`（生命周期或引擎状态不对）、`HostError`（引擎调用失败/类型不匹配，如属性或参数 Variant 类型不符）；适配器的 `JExtStatus` 只映射到这三类。也可以只写 `except HostError` 兜底。例如：
+
+  ```jadeer
+  try:
+      var v: float = get_f64(label, "text")   # text 是 String，不是 float
+  except HostError as e:
+      print("caught: " + e.message)
+  ```
+
+  在 `shutdown` 之后再 `start()` 抛 `HostBadState`；对已释放或过期的句柄调用任何函数抛 `HostBadArg`。异常只终止当前调用栈，不会让 VM 或引擎状态损坏；捕获后可继续使用其他有效句柄。
+- 高层库自己会抛出**可以捕获**的语言异常：`ValueError`（未知的信号编号、重复调用 `ui_run`、`call_variant` 超过 16 个参数等）与 `TypeError`（值类取值器拿到的 Variant 类型不对，例如对根窗口调用 `node2d_get_position`，或生成的绑定解码到意外的 Variant kind）。这两类语言异常与上面的宿主异常在同一条 `try` 里都能捕获。
 - 句柄不归垃圾回收管理：丢失句柄变量不会释放原生资源。每次 `node_destroy` / `variant_destroy` / `object_release` 都要自己写。
 - 目前使用 Windows x64 + **LibGodot 4.8-stable**（tag `4.8-stable`，commit `6b1d9928…`）；窗口模式使用 OpenGL 3（`gl_compatibility`）。`jadeer-godot` 构建需要应用仓库内的 4.8 Windows cleanup patch，窗口测试工程带 `accessibility_support=2` 作为防御配置。
 - 没有 `await signal` 或 `await frame`：信号回调只在 `ui_run` 的轮询里执行，不能与事件循环组合。
+- 自定义 Callable 回调是 fire-and-forget：引擎调用它时始终得到 `Nil`（没有协程等待，返回值被忽略），最多 8 个参数；`callback_unregister` 只移 Jadeer 注册表，引擎仍持有已连接 Callable 时迟到的 CALLBACK 事件被安全忽略（payload 仍释放），已开始执行的回调不可取消；事件队列满（4096）或超过 8 个参数是 sticky fault。Signal 不能从零构造（GDExtension 无构造入口），只能从 `Object.get_signal_connection_list()` 等引擎返回值识别类型并读取 `variant_signal_name` / `variant_signal_object`。
 - 窗口模式在 `jg_init` 里调用 `DisableProcessWindowsGhosting()`：Godot 官方入口 `widechar_main()` 本来会调用它，但 LibGodot 嵌入路径不走该入口；不调用时，失焦几秒后 Windows 会把窗口替换成“（未响应）”幽灵窗口并吞掉点回来的点击。若使用旧版 `jadeer-godot-sys.dll` 出现该现象，重新构建适配器即可。
 - 窗口模式的鼠标光标由适配器接管：Godot 4.8 的窗口类注册时 `hCursor = nullptr`，且 `cursor_set_shape()` 只在形状变化时调用 `SetCursor`（通过宿主 `HINSTANCE` 加载系统光标在 LibGodot 下还会失败置空）。适配器在 `jg_start` 里给 `Engine` 窗口类安装默认箭头光标、子类化窗口过程按引擎当前 `mouse_get_mode` / `cursor_get_shape` 设置光标，并在每帧迭代后把被引擎置空的可见光标补回来。旧版适配器可能表现为“鼠标移进客户区看不见光标”。
-- 没有完整的 Godot API、通用资源加载器、多线程或 Packed 数组的高级封装；没有实现任何 IDE 应用。
+- 没有完整的 Godot API、通用资源加载器、多线程或 IDE 应用。批次 1 的生成绑定只覆盖 38 个常用应用类且不含 Object/Resource 引用与容器参数；其余类与签名、Resource 加载器、完整信号 await、多线程等属于批次 2 及以后。
+- 类型化方法调用与 `object_call_method*` / `call_variant` 都会按引擎元数据校验参数；若旧代码故意用少参/多参调用（依赖引擎默认参数），会得到 `HostBadArg`。可补齐参数，或设置 `JADEER_GODOT_STRICT_ARGS=0`（或 `off`）在进程首次校验前关闭校验。类型不匹配（例如给 OBJECT 参数传 STRING，或容器/Object 不同类型）得到 `HostError`（`TYPE_MISMATCH`）；INT↔FLOAT、STRING↔STRING_NAME、NODE_PATH↔STRING/STRING_NAME 与 OBJECT 参数接受 `NIL` 是保留的兼容转换。校验基于引擎 `get_method_list()` 元数据：取不到元数据或方法不在表中时回退到引擎旧行为；strict 开关在进程内首次校验时锁存，运行中改环境变量不生效。
+- E-07：直接破坏性方法 `free` / `queue_free` 进入统一门户；`call` / `call_deferred` / `callv` / `propagate_call` 等间接分派会在适配器门户中扫描方法名参数里的破坏性名字（String / StringName / Variant Array，**任意长度**、含嵌套数组），并保护根对象。扫描是 fail-closed 的：每次调用最多扫描 4096 个数组元素、嵌套最多 6 层，超过预算或深度时**整次调用被拒**（`UNSUPPORTED`），不会因数组过大或过深而放行。运行时动态拼接的方法名不在扫描范围，排队后的二次分派仍有残余。
 
 相关页面：[教程：用 jadeer.godot 写一个 TXT 编辑器](/docs/godot-txt-editor/)、[扩展与可选库](/docs/extensions/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[类与继承](/docs/classes/)、[路线图与限制](/docs/roadmap/)。

@@ -330,7 +330,7 @@ func main() -> void:
 :::warning as 的失败行为并不完全相同
 - 标量 `as` 类型不匹配时抛 `TypeError`，放在 `try` 中可以被 `except TypeError` 捕获。
 - `as Callable?` 失败时得到 `null`；`as Callable` 失败时抛可捕获的 `TypeError`。
-- 把 `any` 里的对象 `as` 成不相关的类失败时，当前不会进入 `except TypeError`，而是以未捕获的宿主错误结束（例如 `any` 实际持有 `Cat` 却写 `as Dog`，得到 `Uncaught HostRange`，退出码 1）。
+- 把 `any` 里的对象 `as` 成不相关的类失败时，当前不会进入 `except TypeError`，而是抛出宿主异常 `HostRange`（例如 `any` 实际持有 `Cat` 却写 `as Dog`，得到 `Uncaught HostRange`，退出码 1）。要捕获它需写 `except HostError`（或 `except HostRange`）；未捕获时退出码 1。
 
 因此不要把 `as` 当作可恢复的类型判断：**先用 `is` 确认，再 `as`**。上面的 `describe` 就是这种写法。
 :::

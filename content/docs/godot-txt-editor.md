@@ -126,8 +126,8 @@ adapter 与 LibGodot 已构建时：
 
 ```text
 ok platform: Windows x86_64
-ok manifest: ...\extensions\jadeer-godot\jadeer-extension.json (jadeer-godot-sys 0.4.0, std.godot, ABI 1, 62 functions)
-ok adapter: ...\extensions\jadeer-godot\sys\build\jadeer-godot-sys.dll (505344 bytes)
+ok manifest: ...\extensions\jadeer-godot\jadeer-extension.json (jadeer-godot-sys 0.5.0, std.godot, ABI 1, 82 functions)
+ok adapter: ...\extensions\jadeer-godot\sys\build\jadeer-godot-sys.dll (<当前构建的字节数> bytes)
 ok libgodot: ...\extensions\jadeer-godot\sys\build\godot.windows.template_release.x86_64.dll (73016832 bytes)
 ok project: ...\examples\godot_txt_editor_project\project.godot (name "Jadeer TXT Editor", 720x480, gl_compatibility, accessibility_support=2)
 doctor: 5 ok, 0 warn, 0 fail

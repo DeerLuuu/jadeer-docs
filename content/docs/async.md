@@ -442,7 +442,7 @@ func main() -> void:
 jadeer-vm: runtime error deadlock at main$async:0
 ```
 
-`spin` 最终等待的是它自己，于是死锁，退出码 5。`--max-steps` 是 `jadeer-vm` 的选项，统一命令 `jadeer run` 不提供它；需要限制步数时先 `jadeer build`，再直接运行 `jadeer-vm <镜像> --max-steps <n>`。
+`spin` 最终等待的是它自己，于是死锁，退出码 5。`--max-steps` 是 `jadeer-vm` 的选项；统一命令 `jadeer run` 也从 0.5.0 起接受 `--max-steps <n|unlimited>`，但默认值是 `unlimited`（直接运行 `jadeer-vm` 不带选项时仍是 10,000,000 步）。需要限制步数时写 `jadeer run --max-steps <n> <入口.jde>`，或先 `jadeer build` 再运行 `jadeer-vm <镜像> --max-steps <n>`。
 
 ## 诊断速查
 

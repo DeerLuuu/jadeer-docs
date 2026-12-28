@@ -241,7 +241,7 @@ mix 3.0 3.0 true
 解释：
 
 - **四个转换函数**各接受一个位置实参：
-  - `int(x)` 接受 `int`、`bool`、`float`、`String`。`int(true)` 是 1，`int(false)` 是 0，`int(3.9)` 向零截断为 3。`int("42")` 按十进制整数解析，允许两端 ASCII 空白和可选的 `+` / `-` 号；`int("2.5")`、`int("0x10")`、`int("")` 会失败（`HostBadArg`，退出码 1，不能 `except`）。
+  - `int(x)` 接受 `int`、`bool`、`float`、`String`。`int(true)` 是 1，`int(false)` 是 0，`int(3.9)` 向零截断为 3。`int("42")` 按十进制整数解析，允许两端 ASCII 空白和可选的 `+` / `-` 号；`int("2.5")`、`int("0x10")`、`int("")` 会失败（抛出宿主异常 `HostBadArg`；可用 `except HostBadArg` / `except HostError` 捕获，未捕获退出码 1）。
   - `float(x)` 接受 `float`、`int`、`bool`、`String`。`float("1.5")` 是 `1.5`，`float(2)` 是 `2.0`。字符串支持小数、科学记数法和 `inf` / `nan`。
   - `bool(x)` 接受 `bool`、`int`、`float`、`String`。整数非零、浮点数非 `0.0`、字符串非空时为 `true`；`bool("")` 和 `bool(0.0)` 都是 `false`。
   - `String(x)` 接受 `String`、`int`、`bool`、`float`，结果和打印那个值一致：`String(12)` 是 `"12"`，`String(true)` 是 `"true"`，`String(1.5)` 是 `"1.5"`。
@@ -426,7 +426,7 @@ unicode éTé
 - **所有方法只接受位置参数**：`" x ".strip_edges(left = false)` 会报 `UnknownKeywordArgument`（退出码 4）。要写 `" x ".strip_edges(false, true)`。
 - **`substr` / `left` / `right` 的零长度**：结果都是空串；上面的 `zero` 行用 `[...]` 把空串夹起来，所以看到的是 `[] [] []`。
 - **不要写 `s.len()`**：`String` 没有 `len` 方法，长度用内建函数 `len(s)`。`s.trim()` 是方法，可以直接调用。
-- **下标越界**：`"abc"[5]` 或 `"abc"[-1]` 会让程序以 `Uncaught HostRange: str.at: range`（退出码 1）终止；这和数组越界的虚拟机运行错误（退出码 5）不是同一条错误通道，但同样说明下标前应检查长度。
+- **下标越界**：`"abc"[5]` 或 `"abc"[-1]` 会抛出宿主异常 `HostRange`：未捕获时程序以 `Uncaught HostRange: str.at: range`（退出码 1）终止，可用 `except HostRange` / `except HostError` 捕获；这和数组越界的虚拟机运行错误（退出码 5，不可捕获）不是同一条错误通道，但同样说明下标前应检查长度。
 - **`for c in s` 按 Unicode 标量**：`"\r\n"` 会迭代两次，组合字符不合并；它不是按字节遍历。
 
 :::

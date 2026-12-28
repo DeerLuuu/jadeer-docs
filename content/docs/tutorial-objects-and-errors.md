@@ -442,7 +442,7 @@ nullable true
 - `is` 可用于类、枚举、接口、`Callable` 和异常类；`is not` 是它的否定。`is Callable?` 这类带问号的目标目前不支持，会报 `InvalidTypeTest`。
 
 :::danger 不要依赖失败的 as
-`as` 不是异常处理机制。把 `Cat` 实例 `as Dog` 的当前实测结果是程序以 `Uncaught HostRange: str.at: range`（退出码 1）终止，`except TypeError` 也接不住；对 `any` 中的值做标量 `as int` 类型不符时才是可捕获的 `TypeError`。因此本篇统一要求：**先用 `is` 确认，再写 `as`**；可空转换用 `as Callable?` 并检查 `null`。不要写“`try` 住 `as` 失败”的代码。
+`as` 不是异常处理机制。把 `Cat` 实例 `as Dog` 的当前实测结果是抛出宿主异常 `HostRange`（未捕获时以 `Uncaught HostRange: str.at: range` 终止，退出码 1），`except TypeError` 也接不住；捕获它要写 `except HostError` / `except HostRange`。对 `any` 中的值做标量 `as int` 类型不符时才是可捕获的 `TypeError`。因此本篇统一要求：**先用 `is` 确认，再写 `as`**；可空转换用 `as Callable?` 并检查 `null`。不要依赖 `try` 住 `as` 失败的路径。
 :::
 
 **检查点**：应看到 `dog:Rex`、`cat:喵`、`other:...`；最后两行是 `callable? true`、`nullable true`。`as` 不是 `int("42")` 那样的类型转换函数：字符串转数字用 `int(...)` / `float(...)`，见[标准库](/docs/stdlib/)。
@@ -1066,10 +1066,10 @@ BaseException
 - 用户异常类用 `extends` 继承一个内置异常类或另一个用户异常类。`ParseError` 同时满足 `is ParseError`、`is Exception`；继承链上的 handler 也会依次命中。
 - 用户异常类目前只支持“只带 message”的规范形状：类体里除了可选的 `_init(message: String) -> void`（且函数体恰为 `super._init(message)` 这一条语句）之外，不能有额外字段、其他方法、`static` 成员、类常量、泛型、`abstract` / `trait` / `interface` 组合。任何偏离都会报 `UnsupportedExceptionClass`（或者 `MissingSuperInit` 等更具体的诊断）。`message` 这个名字也不能被声明成成员。
 - `type` 检查与 `as`：异常类本身也是类，`e is ValueError` 和 `e as ValueError` 都可用；第 T4-5 节关于失败 `as` 的警告同样适用——先确认类型。
-- 不要把 `assert(false)` 与这些用户异常混淆：`assert` 抛出的 `AssertionError` 是内置异常，并且是少数能从语言代码里捕获的运行期失败（`int("abc")` 等不是，见 T4-11）。
+- 不要把 `assert(false)` 与这些用户异常混淆：`assert` 抛出的 `AssertionError` 是内置语言异常；`int("abc")`、读文件失败等宿主异常也能被 `except Host*`（基类 `HostError`）捕获，见 T4-11；虚拟机运行错误则不能捕获。
 
 :::warning 哪些不是语言异常
-`int("abc")`、读不存在的文件、数组越界、除以零等**不是**用 `raise` 产生的语言异常。前一组是宿主异常，后一组是虚拟机错误；`except` 接不住它们。T4-11 会分别给出实测输出。
+`int("abc")`、读不存在的文件、数组越界、除以零等**不是**用 `raise` 产生的语言异常。前一组是宿主异常，可用 `except Host*`（基类 `HostError`）捕获；后一组是虚拟机错误，不能用 `except` 捕获。T4-11 会分别给出实测输出。
 :::
 
 **检查点**：输出应依次包含 `value bad value true true`、`parse bad line true true`、`other true true`、`wrapped wrapped true true`、`same true root`、`ValueError: root`、`again root`、`quiet true true`、`from-null no cause`、`root-message root`。若 `QuietError.new()` 报参数个数不对，检查你是否给它写了需要 message 的 `_init`。
@@ -1251,7 +1251,7 @@ Uncaught HostBadArg: conv.int: bad-arg
   at main:2
 ```
 
-`int("abc")` 是宿主异常 `HostBadArg`。这类失败来自内建函数、标准库或运行时调用（例如 `HostNotFound`、`HostRange`、`HostIO`、`HostInvalidUtf8`）；`except` **接不住**它们。
+`int("abc")` 是宿主异常 `HostBadArg`。这类失败来自内建函数、标准库或运行时调用（例如 `HostNotFound`、`HostRange`、`HostIO`、`HostInvalidUtf8`）；它们**可以**被 `except Host*` 或基类 `except HostError` 捕获（`except ValueError` 接不住）。
 
 **但 `finally` 仍会执行。** 保存为 `t4-11-host-finally.jde`：
 
@@ -1278,6 +1278,8 @@ Uncaught HostBadArg: conv.int: bad-arg
   at main:3
 ```
 
+这个例子里的 `except ValueError` 接不住宿主异常；把 `except ValueError` 换成 `except HostBadArg as e` 或 `except HostError as e` 就能捕获，程序会打印处理器与 `finally`，然后继续执行（退出码 0）。
+
 **虚拟机错误。** 保存为 `t4-11-vm-range.jde`：
 
 ```jadeer title="t4-11-vm-range.jde"
@@ -1301,10 +1303,10 @@ jadeer-vm: runtime error range at main:0
 | 失败类型 | 例子 | 能被 `except` 接住吗 | 执行 `finally` 吗 | 未捕获时的退出码 |
 |---|---|---:|---:|---:|
 | 语言异常 | `raise ValueError.new("boom")` | 能 | 能 | 1 |
-| 宿主异常 | `int("abc")`、`read_text("missing")` | 不能 | 能 | 1 |
+| 宿主异常 | `int("abc")`、`read_text("missing")` | 能（`except Host*` / `HostError`） | 能 | 1 |
 | 虚拟机错误 | `xs[5]`、`1 // 0` | 不能 | 不能 | 5 |
 
-所以，对 `int("abc")`、缺文件、越界这类情况，要在调用**之前**做自己的检查（先看字符串格式、先 `exists`、先看 `len`），不要把它们写进期待被 `except` 接住的路径。`assert(false, "msg")` 抛出的 `AssertionError` 是例外：它可被 `except AssertionError` 捕获。
+所以，对 `int("abc")`、缺文件、越界这类情况，要区分错误通道：宿主异常可用 `except Host*`（基类 `HostError`）捕获；VM 错误（越界、除零、缺键）只能靠调用**之前**的检查（先看 `len`、先判断除数、先用 `in` / 先 `exists`）。`except ValueError` / `except Exception` 接不住宿主异常；`assert(false, "msg")` 抛出的 `AssertionError` 则可用 `except AssertionError` 捕获。
 
 **检查点**：正常输出 14 行，依次应是 `finally-return 5`、`finally-break 0`、`finally x 9`、`finally-value 1`、`replaced replacement`、`scope scope replacement`、`shadow inner`、`outer outer`、`handler-a one`、`inner cleanup`、`caught after finally deep`、`outer cleanup`、`finally x 9`、`after-finally 1`。接下来四个运行期示例的退出码分别是 1、1、1、5；对照表格确认真的是“接住 / 不接住 / 是否 finally”。
 
@@ -2110,7 +2112,7 @@ func main() -> void:
 - `enum` 成员是独立的枚举值；`static` 成员属于声明类；类内 `const` 是编译期常量。静态成员不能经实例访问，静态方法不参与虚分派。
 - `is` / `is not` 做类型测试并收窄，`as` 只对已经用 `is` 确认的值使用；可空 `as Callable?` 可以返回 `null`。泛型实参必须显式写出，运行期类型擦除。
 - `abstract class` 不能实例化，具体子类要实现抽象方法；`trait` 复制成员且 `is TraitName` 不沿 trait 的 `uses` 传递；`interface` 是约定，实现可以普通或显式，接口类型可以多态使用。
-- 语言异常用 `raise` 主动抛出；`try` / `except` / `else` / `finally` 分别负责尝试、匹配、成功后续和必做清理；`except` 只接语言异常，宿主异常执行 `finally` 但接不住，虚拟机错误既不接住也不执行 `finally`。
+- 语言异常用 `raise` 主动抛出；`try` / `except` / `else` / `finally` 分别负责尝试、匹配、成功后续和必做清理；`except` 可接 `raise` 的语言异常，也可用 `except Host*`（基类 `HostError`）接住宿主异常；`except ValueError` / `except Exception` 接不住宿主异常；虚拟机错误既不接住也不执行 `finally`。
 - `with` 用 `_enter` / `_exit` 管理资源：左进右出，异常抑制看 `_exit` 的 `true`，`_exit` 抛错会替换异常；`return` / `break` / `continue` 也会清理。只有带正确钩子的用户类（或收窄后的类值）才能作管理器。
 
 **练习**（做完一个再看下一个；验收条件都可实际运行检查）：

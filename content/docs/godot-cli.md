@@ -141,8 +141,8 @@ jadeer godot doctor [--project <dir>]
 
 ```text
 ok platform: Windows x86_64
-ok manifest: S:\jadeer\extensions\jadeer-godot\jadeer-extension.json (jadeer-godot-sys 0.4.0, std.godot, ABI 1, 62 functions)
-ok adapter: S:\jadeer\extensions\jadeer-godot\sys\build\jadeer-godot-sys.dll (505344 bytes)
+ok manifest: S:\jadeer\extensions\jadeer-godot\jadeer-extension.json (jadeer-godot-sys 0.5.0, std.godot, ABI 1, 82 functions)
+ok adapter: S:\jadeer\extensions\jadeer-godot\sys\build\jadeer-godot-sys.dll (<当前构建的字节数> bytes)
 ok libgodot: S:\jadeer\extensions\jadeer-godot\sys\build\godot.windows.template_release.x86_64.dll (73016832 bytes)
 ok project: C:\work\my-txt-editor\project.godot (name "My TXT Editor", 720x480, gl_compatibility, accessibility_support=2)
 doctor: 5 ok, 0 warn, 0 fail
@@ -178,20 +178,21 @@ jadeer godot info
 
 ```text
 cli-extension: jadeer-godot 0.1.0
-runtime-extension: jadeer-godot-sys 0.4.0 (std.godot, ABI 1, 62 functions)
+runtime-extension: jadeer-godot-sys 0.5.0 (std.godot, ABI 1, 82 functions)
 libgodot-pin: 6b1d9928daae3867beddb1110a99468b4b09cf34 (4.8-stable)
 extension-root: S:\jadeer\extensions\jadeer-godot
 cli-extension-manifest: S:\jadeer\extensions\jadeer-godot\jadeer-cli-extension.json
 runtime-manifest: S:\jadeer\extensions\jadeer-godot\jadeer-extension.json
 adapter-dll: S:\jadeer\extensions\jadeer-godot\sys\build\jadeer-godot-sys.dll
-adapter-bytes: 505344
-adapter-sha256: 4c3c5f2d899d387b2b94f8b089f538c820cad7aa570ee1de387694e9f3c9be43
+adapter-bytes: <当前构建的字节数>
+adapter-sha256: <当前构建的全字节 SHA-256>
 libgodot-dll: S:\jadeer\extensions\jadeer-godot\sys\build\godot.windows.template_release.x86_64.dll
 libgodot-bytes: 73016832
 libgodot-sha256: e3f04b98d51710751733d4ce31b513160f439616fa6ea97d310390a29f051c21
 ```
 
 - 哈希是文件**全字节 SHA-256**
+- adapter 的字节数与 SHA-256 随本机构建/链接变化（同一源码两次链接也可能不同），不要写死；以 `jadeer godot info` 的当前输出为准（`doctor` 只显示字节数、不要求固定值）
 - `libgodot-pin` 为当前 4.8-stable 的 commit
 - 文件缺失时对应行显示缺失/0，不会导致 `info` 崩溃（exit 0）
 

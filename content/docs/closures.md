@@ -312,7 +312,7 @@ true
 ```
 
 :::warning 不要把 class 的 as 失败当成 TypeError
-`as Callable` 的失败抛可捕获 `TypeError`，标量转换（如 `any` 里的 `"42"` 不能 `as int`）也抛可捕获 `TypeError`；但把 `any` 里的对象 `as` 成不相关的类而失败时，当前会走宿主错误通道（`Uncaught HostRange: str.at: range`，退出码 1），不会被 `except TypeError` 捕获。类转换前先用 `is` 判断。
+`as Callable` 的失败抛可捕获 `TypeError`，标量转换（如 `any` 里的 `"42"` 不能 `as int`）也抛可捕获 `TypeError`；但把 `any` 里的对象 `as` 成不相关的类而失败时，当前会走宿主异常通道（`Uncaught HostRange: str.at: range`，退出码 1），不会被 `except TypeError` 捕获（可写 `except HostError` / `except HostRange` 接住）。类转换前先用 `is` 判断。
 :::
 
 可空 `Callable?` 和别的可空值一样：局部变量/参数的流收窄生效（`if f != null:` 之后可调用），字段/下标/模块变量不参与收窄；未收窄直接调用报 `NullableAccess`。
