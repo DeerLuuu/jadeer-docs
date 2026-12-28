@@ -97,6 +97,12 @@ build\Release\jadeer-vm.exe build\ecs_particles.jbc --max-steps unlimited
 
 > **必须加 `--max-steps unlimited`。** `jadeer-vm` 默认的总指令预算只有 10,000,000 步，这个示例每帧大约消耗几千步，按 60fps 跑二三十秒就会耗尽，报 `runtime error step-limit at app.move_system::MoveSystem.update:0`，窗口随即卡住不再刷新。窗口程序只要开着就会一直跑帧，所以要解除预算；`jadeer run` 目前不会透传这个参数，请用 `jadeer-vm` 启动。
 
+嫌手动拼命令麻烦，也可以直接用示例自带的启动脚本：它会自动拼好 sema root、编译，并带上 `--max-steps unlimited` 启动：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File examples\godot_ecs_particles\run.ps1
+```
+
 运行时的当前目录保持为仓库根，因为代码里的 `PROJECT` 常量指向 `examples/godot_ecs_particles_project`。
 
 ✅ **检查点**：`godot doctor` 5 ok / 0 fail，sema root 已包含 `jadeer/godot.jde`、`src/`、`vendor/`。
@@ -803,6 +809,9 @@ scripts/godot_ecs_particles_smoke.ps1   真实窗口烟雾测试与截图
 
 **暂停后按钮没反应/窗口像卡住？**  
 先确认启动命令带了 `--max-steps unlimited`（否则二十多秒后 VM 步数耗尽会冻结窗口）；再确认没有先点「重置」把系统清空。示例的自动演示会用真实按钮信号验证 `frozen=true` 与 `advanced=true`。
+
+**切到别的窗口一会儿，回来标题栏显示“（未响应）”、粒子却还在动？**  
+这是 Windows 的窗口幽灵化（ghosting）：失焦几秒后系统把窗口替换成“（未响应）”幽灵窗口，幽灵窗口会吞掉点回来的点击，窗口就卡在失焦状态。Godot 官方入口 `widechar_main()` 会先调用 `DisableProcessWindowsGhosting()` 避免它，但 LibGodot 嵌入路径不走那个入口。适配器 `jadeer-godot-sys` 现在在 `jg_init` 里、创建窗口之前补上了这个调用；如果仍遇到，重新构建 `extensions\jadeer-godot\sys\build\jadeer-godot-sys.dll` 即可（构建脚本已补 `user32.lib` 链接）。
 
 **`Godot 句柄` 数为什么会涨？**  
 `jadeer.godot` 的节点与 StyleBox/Object 都是 `int` 句柄，不受 Jadeer GC 管理。`ArenaTheme` 缓存 6 个粒子 StyleBox 就是为了避免每生成一个粒子新建一份资源；退出前 `cleanup()` 按逆序释放全部句柄与主题资源，`live_handle_count()` 应为 0。
