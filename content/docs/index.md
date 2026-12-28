@@ -114,6 +114,7 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [jadeer.godot：接入 Godot](/docs/jadeer-godot/)——句柄、场景树、属性、方法调用、Variant 与窗口模式
 - [jadeer godot CLI](/docs/godot-cli/)——用 `jadeer godot init` 创建 Godot 工程，`doctor` 诊断、`info` 查看版本与哈希
 - [示例教程：用 jadeer.godot 写一个 TXT 编辑器](/docs/godot-txt-editor/)——保存/加载、历史版本、可隐藏侧栏与输入快捷键
+- [示例：用 jadeer.godot 写一个设置中心](/docs/godot-settings-center/)——M5 新控件、生成绑定、Callable 按钮桥、Theme 与 `jadeer run`
 - [jadeer-collections：数据结构库](/docs/jadeer-collections/)——队列、双端队列、环形缓冲、优先队列、LRU 缓存、前缀树、图、位集合、稀疏集合、并查集
 - [jadeer-ecs：实体组件系统](/docs/jadeer-ecs/)——Entity、ComponentStore[T]、Query、System 与 ResourceStore[T]
 - [示例教程：用 jadeer-ecs 与 jadeer.godot 写弹跳粒子池](/docs/tutorial-ecs/)——多文件渐进式桌面应用：组件、系统、浅色主题与真实窗口截图

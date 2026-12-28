@@ -74,11 +74,12 @@ examples/godot_ecs_particles/
 └── app/                     后面逐步加入的类
 ```
 
-由于当前还没有包管理器，编译时要先把 `jadeer/godot.jde` 与 `jadeer-ecs` 的 `src/`、`vendor/` 复制到同一个 sema root。下面统一把 `<sema>` 设为 `build\ecs-particles-sema`：
+由于当前还没有包管理器，编译时要先把 `jadeer/godot.jde`、Batch1 生成的 `jadeer/godot_app_bindings.jde` 与 `jadeer-ecs` 的 `src/`、`vendor/` 复制到同一个 sema root。下面统一把 `<sema>` 设为 `build\ecs-particles-sema`：
 
 ```powershell
 New-Item -ItemType Directory -Force -Path build\ecs-particles-sema\jadeer,build\ecs-particles-sema\app | Out-Null
 Copy-Item extensions\jadeer-godot\lib\jadeer\godot.jde build\ecs-particles-sema\jadeer\godot.jde
+Copy-Item extensions\jadeer-godot\lib\jadeer\godot_app_bindings.jde build\ecs-particles-sema\jadeer\godot_app_bindings.jde
 Copy-Item S:\jadeer-libs\ecs\src build\ecs-particles-sema\src -Recurse -Force
 Copy-Item S:\jadeer-libs\ecs\vendor build\ecs-particles-sema\vendor -Recurse -Force
 '{"entry": "main.jde", "semaRoot": "."}' | Set-Content -Encoding ascii build\ecs-particles-sema\jadeer.json
@@ -91,13 +92,13 @@ Copy-Item S:\jadeer-libs\ecs\vendor build\ecs-particles-sema\vendor -Recurse -Fo
 ```powershell
 Copy-Item examples\godot_ecs_particles\main.jde build\ecs-particles-sema\main.jde -Force
 Copy-Item examples\godot_ecs_particles\app\*.jde build\ecs-particles-sema\app\ -Force
-build\Release\jadeer.exe build build\ecs-particles-sema\main.jde --sema-root build\ecs-particles-sema -o build\ecs_particles.jbc
-build\Release\jadeer-vm.exe build\ecs_particles.jbc --max-steps unlimited
+# Batch1 / 0.5.0: 推荐直接用 jadeer run（默认 --max-steps unlimited，自动编译并运行）
+build\Release\jadeer.exe run build\ecs-particles-sema\main.jde --sema-root build\ecs-particles-sema
 ```
 
-> **直接运行 `jadeer-vm` 时必须加 `--max-steps unlimited`。** `jadeer-vm` 默认的总指令预算只有 10,000,000 步，这个示例每帧大约消耗几千步，按 60fps 跑二三十秒就会耗尽，报 `runtime error step-limit at app.move_system::MoveSystem.update:0`，窗口随即卡住不再刷新。从 0.5.0 起 `jadeer run` 默认以 `--max-steps unlimited` 运行程序（也接受显式 `--max-steps <n|unlimited>`），所以用 `jadeer run` 启动不会撞到预算；直接调用 `jadeer-vm` 时仍要自己加这个选项。
+> **直接运行 `jadeer-vm` 时必须加 `--max-steps unlimited`。** `jadeer-vm` 默认的总指令预算只有 10,000,000 步，这个示例每帧大约消耗几千步，按 60fps 跑二三十秒就会耗尽，报 `runtime error step-limit at app.move_system::MoveSystem.update:0`，窗口随即卡住不再刷新。从 0.5.0 起 `jadeer run` 默认以 `--max-steps unlimited` 运行程序（也接受显式 `--max-steps <n|unlimited>`），所以用 `jadeer run` 启动不会撞到预算；直接调用 `jadeer-vm` 时仍要自己加这个选项（例如 `jadeer-vm.exe build\ecs_particles.jbc --max-steps unlimited`）。
 
-嫌手动拼命令麻烦，也可以直接用示例自带的启动脚本：它会自动拼好 sema root、编译，并带上 `--max-steps unlimited` 启动：
+嫌手动拼命令麻烦，也可以直接用示例自带的启动脚本：它会自动拼好 sema root（含 `godot_app_bindings.jde`）、编译，并用 `jadeer run` 默认 unlimited 启动：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File examples\godot_ecs_particles\run.ps1
@@ -105,7 +106,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File examples\godot_ecs_particles
 
 运行时的当前目录保持为仓库根，因为代码里的 `PROJECT` 常量指向 `examples/godot_ecs_particles_project`。
 
-✅ **检查点**：`godot doctor` 5 ok / 0 fail，sema root 已包含 `jadeer/godot.jde`、`src/`、`vendor/`。
+✅ **检查点**：`godot doctor` 5 ok / 0 fail，sema root 已包含 `jadeer/godot.jde`、`jadeer/godot_app_bindings.jde`、`src/`、`vendor/`。
 
 ---
 
@@ -695,13 +696,16 @@ class SpawnSystem:
 
 ### 🧩 `ParticleWindow` 的按钮回调与清理
 
+> **0.5.0 更新**：`ParticleWindow` 使用 `jadeer.godot_app_bindings` 的 `ButtonBindings.set_text` / `LabelBindings.set_text` 替代通用 `set_string`；状态栏、暂停按钮的文字更新都有按类生成方法。`src/` 与 `vendor/` 之外，sema root 也要复制 `jadeer/godot_app_bindings.jde`。
+
+
 ```jadeer
     func on_pause_pressed() -> void:
         self.paused = not self.paused
         if self.paused:
-            set_string(self.pause_btn, "text", "继续")
+            ButtonBindings.set_text(self.pause_btn, "继续")
         else:
-            set_string(self.pause_btn, "text", "暂停")
+            ButtonBindings.set_text(self.pause_btn, "暂停")
 
     func on_reset_pressed() -> void:
         self.world.clear()
@@ -825,4 +829,4 @@ Godot 4.8 的窗口类注册时没有默认光标，且 `cursor_set_shape()` 只
 **为什么 `semaRoot` 必须是 `"."`？**  
 设成 `".."` 会把 `jadeer-ecs` 同级目录里的测试与基准 fixture 扫进项目模块导致编译失败；用 `"."` 并把 `src/`、`vendor/` 复制到项目根即可。
 
-相关页面：[jadeer-ecs：实体组件系统](/docs/jadeer-ecs/)、[jadeer.godot：接入 Godot](/docs/jadeer-godot/)、[你的第一个 Jadeer 桌面应用：TXT 编辑器](/docs/godot-txt-editor/)、[扩展与可选库](/docs/extensions/)。
+相关页面：[jadeer-ecs：实体组件系统](/docs/jadeer-ecs/)、[jadeer.godot：接入 Godot](/docs/jadeer-godot/)、[你的第一个 Jadeer 桌面应用：TXT 编辑器](/docs/godot-txt-editor/)、[示例：设置中心](/docs/godot-settings-center/)、[扩展与可选库](/docs/extensions/)。

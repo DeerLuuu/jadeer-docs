@@ -19,7 +19,7 @@ updated: 2026-12-28
 | 功能 | 使用到的能力 |
 |---|---|
 | 新建/打开/保存 TXT | `std.fs`、`LineEdit`、`Button` |
-| 编辑、撤销、重做 | `TextEdit`、`call0(editor, "undo"/"redo")` |
+| 编辑、撤销、重做 | `TextEdit`、`TextEditBindings.undo()/redo()` |
 | 历史版本预览与恢复 | `HistoryStore` + 侧栏 `ItemList` |
 | 最近访问文件 | `RecentFiles` + 侧栏 `ItemList` |
 | 可隐藏侧栏 | `Control.visible` + `control_set_position/size` |
@@ -146,12 +146,13 @@ examples/godot_txt_editor/
 └── app/                       后面逐步加入的类
 ```
 
-把示例入口、`app/` 与高层库 `jadeer/godot.jde` 放到一个可编译的 sema root：
+把示例入口、`app/` 与高层库 `jadeer/godot.jde`、`jadeer/godot_app_bindings.jde`（Batch1 生成的 38 类绑定）放到一个可编译的 sema root：
 
 ```powershell
 # 在仓库根执行；<sema> 可任意，比如 build\txt-editor-sema
 New-Item -ItemType Directory -Force -Path <sema>\jadeer,<sema>\app | Out-Null
 Copy-Item extensions\jadeer-godot\lib\jadeer\godot.jde <sema>\jadeer\godot.jde
+Copy-Item extensions\jadeer-godot\lib\jadeer\godot_app_bindings.jde <sema>\jadeer\godot_app_bindings.jde
 Copy-Item examples\godot_txt_editor\main.jde <sema>\main.jde
 Copy-Item examples\godot_txt_editor\app\*.jde <sema>\app\
 ```
@@ -161,10 +162,11 @@ Copy-Item examples\godot_txt_editor\app\*.jde <sema>\app\
 ```powershell
 Copy-Item examples\godot_txt_editor\main.jde <sema>\main.jde -Force
 Copy-Item examples\godot_txt_editor\app\*.jde <sema>\app\ -Force
-build\Release\jadeer.exe build <sema>\main.jde --sema-root <sema> -o build\txt_editor.jbc
-build\Release\jadeer-vm.exe build\txt_editor.jbc
+# Batch1 / 0.5.0: jadeer run 默认 --max-steps unlimited，直接编译并运行
+build\Release\jadeer.exe run <sema>\main.jde --sema-root <sema>
 ```
 
+> `jadeer run` 自 0.5.0 起默认以 `--max-steps unlimited` 运行程序，也接受显式 `--max-steps <n|unlimited>`；直接调用 `jadeer-vm` 时默认仍是 10,000,000 步，需要自己加 `--max-steps unlimited`。  
 > 需要构建好的 4.8 adapter；正常运行时工作目录是包含 `examples/godot_txt_editor_project/` 的仓库根。代码中的 `const PROJECT: String = "examples/godot_txt_editor_project"` 必须指向 `godot init` 生成的工程目录。
 
 ✅ **检查点**：`jadeer godot init` 生成了 `project.godot`/`main.tscn`，`godot doctor` 全部 ok；下一步会打开第一个窗口。
@@ -454,12 +456,15 @@ class Document:
 
 `Document` 完全不知道 Godot 控件；`set_text` 是“用户改了编辑器内容”的唯一入口。
 
+> **0.5.0 更新**：本示例现在使用 `jadeer.godot_app_bindings` 生成的按类绑定读写常用属性/方法：`LineEditBindings.get_text/set_text`、`TextEditBindings.get_text/set_text/undo/redo`、`LabelBindings.set_text`、`ButtonBindings.set_text`、`ItemListBindings.clear`。这些是比通用 `set_string/get_string/call0` 更安全的类型化包装；`std.godot` 底层通用接口仍然可用。
+
 ### 🧩 `TxtEditorWindow` 持有 `Document` 并接上 `text_changed`
 
 ```jadeer
 from app.document import Document
-from jadeer.godot import ui_on_pressed, ui_on_text_changed, set_string, get_string
-from jadeer.godot import call0
+from jadeer.godot import ui_on_pressed, ui_on_text_changed
+from jadeer.godot_app_bindings import ButtonBindings, LabelBindings, LineEditBindings
+from jadeer.godot_app_bindings import TextEditBindings, ItemListBindings, CanvasItemBindings
 
 class TxtEditorWindow:
     var document: Document = Document.new("notes.txt")
@@ -468,31 +473,31 @@ class TxtEditorWindow:
         self.document = doc
 
     func _update_status() -> void:
-        var p: String = get_string(self.path_edit, "text").trim()
+        var p: String = LineEditBindings.get_text(self.path_edit).trim()
         var mark: String = ""
         if self.document.dirty:
             mark = " *"
         var msg: String = "文件: " + p + mark + "  |  行: " + String(self.document.lines()) + "  字符: " + String(self.document.chars()) + "  词: " + String(self.document.words()) + "  |  历史版本: " + String(self.document.history_count())
-        set_string(self.status_label, "text", msg)
+        LabelBindings.set_text(self.status_label, msg)
 
     func on_editor_changed() -> void:
-        var current: String = get_string(self.editor, "text")
+        var current: String = TextEditBindings.get_text(self.editor)
         if current != self.document.text:
             self.document.set_text(current)
         self._update_status()
 
     func on_new_pressed() -> void:
         self.document.new_document()
-        set_string(self.path_edit, "text", "notes.txt")
-        set_string(self.editor, "text", "")
+        LineEditBindings.set_text(self.path_edit, "notes.txt")
+        TextEditBindings.set_text(self.editor, "")
         self._update_status()
 
     func on_undo_pressed() -> void:
-        call0(self.editor, "undo")
+        TextEditBindings.undo(self.editor)
         self._update_status()
 
     func on_redo_pressed() -> void:
-        call0(self.editor, "redo")
+        TextEditBindings.redo(self.editor)
         self._update_status()
 ```
 
@@ -564,21 +569,21 @@ func save_file(disk_path: String) -> String:
 
 ```jadeer
 func on_open_pressed() -> void:
-    var path: String = get_string(self.path_edit, "text").trim()
+    var path: String = LineEditBindings.get_text(self.path_edit).trim()
     if not self.document.open_file(path):
-        set_string(self.status_label, "text", "无法打开：文件不存在 " + path)
+        LabelBindings.set_text(self.status_label, "无法打开：文件不存在 " + path)
         self._say("txt-editor: open-missing " + path)
         return
-    set_string(self.editor, "text", self.document.text)
+    TextEditBindings.set_text(self.editor, self.document.text)
     self._update_status()
     self._say("txt-editor: loaded " + path + " chars=" + String(len(self.document.text)))
 
 func on_save_pressed() -> void:
-    var path: String = get_string(self.path_edit, "text").trim()
+    var path: String = LineEditBindings.get_text(self.path_edit).trim()
     if len(path) == 0:
-        set_string(self.status_label, "text", "无法保存：路径为空")
+        LabelBindings.set_text(self.status_label, "无法保存：路径为空")
         return
-    self.document.set_text(get_string(self.editor, "text"))
+    self.document.set_text(TextEditBindings.get_text(self.editor))
     self.document.save_file(path)
     self._update_status()
     self._say("txt-editor: saved " + path + " chars=" + String(len(self.document.text)))
@@ -603,7 +608,7 @@ ui_on_pressed(self.save_btn, self.on_save_pressed)
 ![第 5 步：打开/保存文件后，路径与状态栏同步，未保存标记消失](/assets/tutorial/step05-open-save.png)
 
 *图 5-1：`Document.open_file/save_file` 接入后，路径框、状态栏历史/字符统计与编辑区内容一致；打开或保存完成后不再有 `*`。*  
-这一步学会了：`std.fs` 的 `read_text/write_text`、`get_string/set_string` 与 `LineEdit` 路径输入。
+这一步学会了：`std.fs` 的 `read_text/write_text`、`LineEditBindings/TextEditBindings` 的生成属性访问 与 `LineEdit` 路径输入。
 
 ---
 
@@ -769,22 +774,22 @@ from jadeer.godot import ui_on_item_list_selected, ui_on_item_list_activated
 from jadeer.godot import item_list_add_item
 
 func _refresh_history() -> void:
-    call0(self.history_list, "clear")
+    ItemListBindings.clear(self.history_list)
     self.selected_history = -1
     self.document.refresh_history()
     for i in range(self.document.history_count()):
         var name: String = self.document.history_name(i)
         var idx: int = item_list_add_item(self.history_list, name)
-    set_string(self.preview_label, "text", "（选择历史版本以预览）")
+    LabelBindings.set_text(self.preview_label, "（选择历史版本以预览）")
     self._update_status()
 
 func on_history_selected(index: int) -> void:
     self.selected_history = index
-    set_string(self.preview_label, "text", self.document.preview_history(index))
+    LabelBindings.set_text(self.preview_label, self.document.preview_history(index))
 
 func on_history_activated(index: int) -> void:
     if self.document.restore_history(index):
-        set_string(self.editor, "text", self.document.text)
+        TextEditBindings.set_text(self.editor, self.document.text)
         self.selected_history = index
         self._update_status()
         self._say("txt-editor: restored " + self.document.history_name(index))
@@ -816,7 +821,7 @@ self._refresh_history()
 ![第 7 步：保存两版后侧栏历史版本列表出现 v00001.txt/v00002.txt，选择版本在下方预览](/assets/tutorial/step07-history.png)
 
 *图 7-1：接入 `HistoryStore` 后，保存两次产生 `v00001.txt` / `v00002.txt`；历史 `ItemList` 显示版本名，下方预览显示所选 `v00001.txt` 的内容，编辑区仍显示当前第二版。*  
-这一步学会了：**持久化格式独立为 HistoryStore**、`call0(list,"clear")`、`ItemList` 的信号区别（单击选中 vs 双击激活）。
+这一步学会了：**持久化格式独立为 HistoryStore**、`ItemListBindings.clear`、`ItemList` 的信号区别（单击选中 vs 双击激活）。
 
 ---
 
@@ -862,14 +867,14 @@ self._refresh_recent_list()
 
 ```jadeer
 func _refresh_recent_list() -> void:
-    call0(self.recent_list, "clear")
+    ItemListBindings.clear(self.recent_list)
     for i in range(self.recent.count()):
         var idx: int = item_list_add_item(self.recent_list, self.recent.get(i))
 
 func on_recent_activated(index: int) -> void:
     var path: String = self.recent.get(index)
     if len(path) > 0:
-        set_string(self.path_edit, "text", path)
+        LineEditBindings.set_text(self.path_edit, path)
         self.on_open_pressed()
 ```
 
@@ -888,10 +893,10 @@ func _toggle_sidebar() -> void:
     object_set_bool(self.sidebar, "visible", self.sidebar_visible)
     if self.sidebar_visible:
         self._place(self.editor, 222.0, 74.0, 490.0, 398.0)
-        set_string(self.sidebar_btn, "text", "隐藏侧栏")
+        ButtonBindings.set_text(self.sidebar_btn, "隐藏侧栏")
     else:
         self._place(self.editor, 8.0, 74.0, 704.0, 398.0)
-        set_string(self.sidebar_btn, "text", "显示侧栏")
+        ButtonBindings.set_text(self.sidebar_btn, "显示侧栏")
     self._update_status()
 
 func on_sidebar_pressed() -> void:
@@ -1106,4 +1111,4 @@ app/txt_editor_window.jde    TxtEditorWindow：控件、绑定方法 Callback、
 **为什么状态栏有时右侧被截断？**  
 状态标签宽度固定为 704px；长路径会超出。可把状态栏改成省略号或缩短路径显示，作为界面练习。
 
-相关页面：[jadeer.godot：接入 Godot](/docs/jadeer-godot/)、[扩展与可选库](/docs/extensions/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[工具与诊断](/docs/cli-diagnostics/)。
+相关页面：[jadeer.godot：接入 Godot](/docs/jadeer-godot/)、[示例：设置中心](/docs/godot-settings-center/)、[扩展与可选库](/docs/extensions/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[工具与诊断](/docs/cli-diagnostics/)。
