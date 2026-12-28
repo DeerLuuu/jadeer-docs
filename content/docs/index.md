@@ -35,6 +35,7 @@ updated: 2026-12-27
 | 查命令行选项 | [工具与诊断](/docs/cli-diagnostics/) |
 | 在 VS Code 中使用补全、跳转与诊断 | [VS Code 工具包与最小 LSP](/docs/vscode-lsp/) |
 | 安装或编写原生扩展、使用 jadeer.godot / jadeer-collections | [扩展与可选库](/docs/extensions/) |
+| 跟着完整应用或扩展库教程动手做 | [示例](#示例) |
 
 ## 教程系列：从入门到完整项目
 
@@ -99,6 +100,17 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [signal 信号（同步 v1）](/docs/signal/)——`signal` 声明、`emit`/`connect`/`disconnect`/`is_connected`、同步发射与组合
 - [异步：Task、await 与事件循环](/docs/async/)——协程、`Task[T]`、`await`、`spawn`、`sleep`、`yield_now`、事件循环与退出码
 
+### 示例
+
+完整应用与可选扩展库的渐进教程。每个示例都有可运行源码、真实截图或验证输出；适合在掌握入门语法后挑一个方向深入学习。
+
+- [示例教程：用 jadeer.godot 写一个 TXT 编辑器](/docs/godot-txt-editor/)——渐进式第一个桌面应用：保存/加载、历史版本、可隐藏侧栏、输入快捷键与浅色主题
+- [示例教程：用 jadeer-ecs 与 jadeer.godot 写弹跳粒子池](/docs/tutorial-ecs/)——多文件桌面应用：ECS 组件、系统、浅色主题与真实窗口截图
+- [示例：用 jadeer.godot 写一个设置中心](/docs/godot-settings-center/)——M5 新控件、生成绑定、Callable 按钮桥、Theme 与 `jadeer run`
+- [扩展教程：用 jadeer.godot_app_bindings 操作控件](/docs/tutorial-godot-bindings/)——38 类生成绑定的 headless 可运行教程（`examples/jadeer_bindings_tour`）
+- [扩展教程：jadeer-ecs 最小 ECS（控制台）](/docs/tutorial-ecs-tour/)——不打开窗口，学 Entity/ComponentStore/World/System（`examples/jadeer_ecs_tour`）
+- [扩展教程：jadeer-collections 常用容器速览](/docs/tutorial-collections-tour/)——Queue/Deque/RingBuffer/LRU/Graph/BitSet/UnionFind（`examples/jadeer_collections_tour`）
+
 ### 工程与参考
 
 适合想深入了解或参与开发的人。
@@ -113,11 +125,8 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [扩展与可选库](/docs/extensions/)——原生扩展的清单、发现规则与诊断；可选库一览
 - [jadeer.godot：接入 Godot](/docs/jadeer-godot/)——句柄、场景树、属性、方法调用、Variant 与窗口模式
 - [jadeer godot CLI](/docs/godot-cli/)——用 `jadeer godot init` 创建 Godot 工程，`doctor` 诊断、`info` 查看版本与哈希
-- [示例教程：用 jadeer.godot 写一个 TXT 编辑器](/docs/godot-txt-editor/)——保存/加载、历史版本、可隐藏侧栏与输入快捷键
-- [示例：用 jadeer.godot 写一个设置中心](/docs/godot-settings-center/)——M5 新控件、生成绑定、Callable 按钮桥、Theme 与 `jadeer run`
 - [jadeer-collections：数据结构库](/docs/jadeer-collections/)——队列、双端队列、环形缓冲、优先队列、LRU 缓存、前缀树、图、位集合、稀疏集合、并查集
 - [jadeer-ecs：实体组件系统](/docs/jadeer-ecs/)——Entity、ComponentStore[T]、Query、System 与 ResourceStore[T]
-- [示例教程：用 jadeer-ecs 与 jadeer.godot 写弹跳粒子池](/docs/tutorial-ecs/)——多文件渐进式桌面应用：组件、系统、浅色主题与真实窗口截图
 
 ## 文档约定
 

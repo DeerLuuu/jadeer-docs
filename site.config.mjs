@@ -26,11 +26,12 @@ export const primaryNav = [
   { label: "路线图", href: "/docs/roadmap/", key: "roadmap" }
 ];
 
-export const sectionOrder = ["入门", "语言指南", "工程与参考"];
+export const sectionOrder = ["入门", "语言指南", "示例", "工程与参考"];
 
 export const sectionIntro = {
   入门: "从零开始，把第一个程序跑起来。",
   语言指南: "按主题讲解 Jadeer 的语法、类型与容器，每页都有可运行的示例。",
+  示例: "完整桌面应用与可选扩展库的渐进教程，所有代码都可以直接运行。",
   工程与参考: "命令行工具、编译器与运行时的参考资料。"
 };
 

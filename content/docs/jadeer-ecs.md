@@ -2,7 +2,7 @@
 title: jadeer-ecs：实体组件系统
 description: 纯 Jadeer 实现的 ECS 库：Entity generation、ComponentStore[T]、SparseSet 存储、Query、System 接口、ResourceStore[T] 与延迟销毁的完整 API 与使用约定。
 section: 工程与参考
-order: 12
+order: 11
 updated: 2026-12-28
 ---
 

@@ -1,8 +1,8 @@
 ---
 title: 示例：用 jadeer.godot 写一个设置中心
 description: 用 M5 UI 平台与 Batch1 0.5.0 写一个完整的设置中心示例：TabContainer 分页、CheckButton/OptionButton/SpinBox、ProgressBar、RichTextLabel、ColorRect、浅色 Theme、生成绑定 jadeer.godot_app_bindings、类型化信号、Callable pressed 桥与 jadeer run 默认 unlimited。
-section: 工程与参考
-order: 14
+section: 示例
+order: 3
 updated: 2026-12-29
 ---
 

@@ -38,6 +38,13 @@ content/docs/
 │   ├── closures.md                                函数值、lambda 与闭包
 │   ├── signal.md                                  signal 信号（同步 v1）
 │   └── async.md                                   异步：Task、await 与事件循环
+├── 示例
+│   ├── godot-txt-editor.md                        教程：第一个桌面应用——TXT 编辑器
+│   ├── tutorial-ecs.md                            教程：jadeer-ecs 与 jadeer.godot 弹跳粒子池
+│   ├── godot-settings-center.md                  示例：用 jadeer.godot 写一个设置中心
+│   ├── tutorial-godot-bindings.md                扩展教程：jadeer.godot_app_bindings 生成绑定
+│   ├── tutorial-ecs-tour.md                      扩展教程：jadeer-ecs 最小 ECS（控制台）
+│   └── tutorial-collections-tour.md              扩展教程：jadeer-collections 常用容器速览
 └── 工程与参考
     ├── cli-diagnostics.md                         工具与诊断
     ├── runtime.md                                 编译器内部
@@ -50,14 +57,11 @@ content/docs/
     ├── jadeer-godot.md                            jadeer.godot：接入 Godot
     ├── jadeer-collections.md                      jadeer-collections：数据结构库
     ├── jadeer-ecs.md                              jadeer-ecs：实体组件系统
-    ├── godot-txt-editor.md                        示例教程：用 jadeer.godot 写一个 TXT 编辑器
-    ├── tutorial-ecs.md                            示例教程：用 jadeer-ecs 与 jadeer.godot 写弹跳粒子池
     ├── cli-extensions.md                          CLI 命令扩展（jadeer-cli-extension.json）
-    ├── godot-cli.md                               jadeer godot CLI：项目初始化、诊断与信息
-    └── godot-settings-center.md                   示例：用 jadeer.godot 写一个设置中心
+    └── godot-cli.md                               jadeer godot CLI：项目初始化、诊断与信息
 ```
 
-共 40 篇：入门 10 篇（总览、快速开始、项目结构与七篇教程）、语言指南 14 篇、工程与参考 16 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
+共 43 篇：入门 10 篇（总览、快速开始、项目结构与七篇教程）、语言指南 14 篇、示例 6 篇、工程与参考 13 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
 
 每篇文档顶部的 front matter 决定它属于哪个分组、如何排序：
 
