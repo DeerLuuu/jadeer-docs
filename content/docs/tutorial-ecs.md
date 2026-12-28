@@ -438,8 +438,10 @@ class ParticleWorld:
     var life: ComponentStore[Lifetime] = ComponentStore[Lifetime].new()
     var views: ComponentStore[ParticleView] = ComponentStore[ParticleView].new()
     var frame: ResourceStore[int] = ResourceStore[int].new()
+    var target: ResourceStore[int] = ResourceStore[int].new()
     var factory: ParticleFactory = ParticleFactory.new(...)
-    var target_alive: int = 12
+    var initial_target: int = 12
+    var max_target: int = 48
 
     func _init(arena0: int, theme0: ArenaTheme) -> void:
         self.arena = arena0
@@ -450,17 +452,19 @@ class ParticleWorld:
         self.views = self.world.register_component[ParticleView](ComponentStore[ParticleView].new())
         self.frame.set(0)
         self.world.register_resource(self.frame)
+        self.target.set(self.initial_target)
+        self.world.register_resource(self.target)
         self.factory = ParticleFactory.new(self.arena, self.theme, self.bounds, self.pos, self.vel, self.life, self.views)
 
     func spawn_initial(count: int) -> void:
         var i: int = 0
-        while i < count and self.world.alive_count() < self.target_alive:
+        while i < count and self.world.alive_count() < self.target.require():
             self.factory.spawn_auto(self.world, 80 + (i % 5) * 20)
             i += 1
         self.world.update(0.0)
 ```
 
-`register_component[T]` 返回同一个 store 句柄，`World` 因此能在 `destroy` 时清理实体在所有 store 中的组件；`ResourceStore[int]` 用于第 6 步的帧计数。
+`register_component[T]` 返回同一个 store 句柄，`World` 因此能在 `destroy` 时清理实体在所有 store 中的组件。目标数量 `target` 用 `ResourceStore[int]` 而不是普通 `int` 字段：系统在构造时拿到的是句柄引用，后面「加 5 个」要抬高目标时，`SpawnSystem` 能读到新值。
 
 注意 `bounds` 的四个数：粒子是 `add_child(self.arena, panel)` 挂在竞技场下的，`Position` 与 `control_set_position` 用的都是**相对竞技场的局部坐标**。竞技场尺寸是 704×386，粒子尺寸 20×20，所以粒子左上角的合法范围是 `(0, 0)` 到 `(704 - 20, 386 - 20) = (684, 366)`。如果误填屏幕绝对坐标，粒子就会在右边缘和底部跑出框。
 
@@ -603,14 +607,23 @@ class LifeSystem:
 class SpawnSystem:
     implements System
 
+    var _factory: ParticleFactory = ParticleFactory.new(...)
+    var _frame: ResourceStore[int] = ResourceStore[int].new()
+    var _target: ResourceStore[int] = ResourceStore[int].new()
+
+    func _init(factory: ParticleFactory, frame: ResourceStore[int], target: ResourceStore[int]) -> void:
+        self._factory = factory
+        self._frame = frame
+        self._target = target
+
     func update(world: World, dt: float) -> void:
         var frame: int = self._frame.require()
         self._frame.set(frame + 1)
-        if frame % 8 == 0 and world.alive_count() < self._target:
+        if frame % 8 == 0 and world.alive_count() < self._target.require():
             self._factory.spawn_auto(world, 90)
 ```
 
-`ResourceStore[int]` 在系统中充当共享帧计数器；`SpawnSystem` 每 8 帧补一个粒子，`LifeSystem` 把到期的粒子卸下。
+`ResourceStore[int]` 在系统中充当共享帧计数器与目标数量；`SpawnSystem` 每 8 帧补一个粒子，`LifeSystem` 把到期的粒子卸下。
 
 销毁顺序不能反：先 `remove_child` + `node_destroy` 释放 Godot 节点，再 `world.defer_destroy(e)` 让 `World.update` 在末尾统一 `flush_destroys()`。遍历 `query2` 结果期间直接 `world.destroy(e)` 会改变 dense 数组，`defer_destroy` 正是为这个场景准备的。
 
@@ -618,14 +631,51 @@ class SpawnSystem:
 
 ```jadeer
         self.world.add_system(LifeSystem.new(self.arena, self.life, self.views))
-        self.world.add_system(SpawnSystem.new(self.factory, self.frame, self.target_alive))
+        self.world.add_system(SpawnSystem.new(self.factory, self.frame, self.target))
 ```
 
-`ParticleWorld.clear()` 则先释放所有仍在 `views` 里的节点句柄，再调用 `world.clear()` 清空 store、资源与分配器，并把工厂的 `next_color` / `next_id` 归零，保证「重置」后布局可复现。
+再给 `ParticleWorld` 补上「加 5 个」与「重置」：
+
+```jadeer
+    func add_particles(count: int) -> int:
+        var room: int = self.max_target - self.target.require()
+        if room <= 0:
+            return 0
+        var add: int = count
+        if add > room:
+            add = room
+        self.target.set(self.target.require() + add)
+        var i: int = 0
+        while i < add:
+            self.factory.spawn_auto(self.world, 120)
+            i += 1
+        self.world.update(0.0)
+        return add
+
+    func clear() -> void:
+        var entities: Array[Entity] = self.world.query1[ParticleView](self.views)
+        for i in range(entities.size()):
+            var e: Entity = entities[i]
+            var v_opt: ParticleView? = self.views.get(e)
+            if v_opt != null:
+                var v: ParticleView = v_opt
+                remove_child(self.arena, v.handle)
+                node_destroy(v.handle)
+            self.world.destroy(e)
+        self.frame.set(0)
+        self.target.set(self.initial_target)
+        self.factory.next_color = 0
+        self.factory.next_id = 0
+```
+
+两个容易写错的地方：
+
+- **加粒子不能复用 `spawn_initial`**：`spawn_initial` 带 `alive_count() < target` 上限，池子满时点「加 5 个」一个也加不进去。`add_particles` 先把 `target` 抬高再生成，同时保留 `max_target` 上限，`SpawnSystem` 之后也会按新目标补充。
+- **重置不能调用 `world.clear()`**：`World.clear()` 会把 `_systems`、`_stores`、`_resources` 一起清空，世界里的系统全部消失，粒子从此不再移动。`clear()` 改成逐个 `world.destroy(e)`，只清实体与组件，系统、存储与资源保持注册状态。
 
 ### ▶ 运行检查
 
-长时间运行后状态栏的粒子数在 11~12 之间浮动（到期与补充交替），`Godot 句柄` 稳定在 36~37，没有泄漏；点击「重置」「加 5 个」后状态栏提示同步变化。
+长时间运行后状态栏的粒子数在 11~12 之间浮动（到期与补充交替），`Godot 句柄` 稳定在 36~37，没有泄漏；点「重置」后粒子回到 12 个并继续运动，点「加 5 个」后粒子数变成 17、句柄 42。
 
 ✅ **检查点**：粒子数在 11~12 之间（到期与补充交替），节点句柄数不随运行时间增长。
 
@@ -653,7 +703,9 @@ class SpawnSystem:
         self.world.spawn_initial(12)
 
     func on_spawn_pressed() -> void:
-        self.world.spawn_initial(5)
+        var added: int = self.world.add_particles(5)
+        self.hint = "补充 " + String(added) + " 个粒子"
+        self._update_status()
 
     func cleanup() -> void:
         self.world.clear()
@@ -666,7 +718,7 @@ class SpawnSystem:
         self._say("ecs-particles: live-before-shutdown=" + String(live_handle_count()) + " subs=" + String(ui_subscription_count()) + " input_handlers=" + String(ui_input_handler_count()))
 ```
 
-`main.jde` 解析 `--demo <dir>`（来自 `std.env.args`），把目录交给 `window.build(demo_dir)`。`_demo_step` 按 `go.txt` → 跑 90 帧 → `go2.txt` → 用 `ui_emit_signal(reset_btn, UI_SIGNAL_BUTTON_PRESSED)` 触发真实按钮回调 → 跑 20 帧 → `go3.txt` → `ui_request_quit()` 的节奏推进，烟雾测试脚本据此在固定时机抓图。
+`main.jde` 解析 `--demo <dir>`（来自 `std.env.args`），把目录交给 `window.build(demo_dir)`。`_demo_step` 按 `go.txt` → 跑 90 帧 → `go2.txt` → 用 `ui_emit_signal(reset_btn, UI_SIGNAL_BUTTON_PRESSED)` 触发真实重置回调、再发一次 `spawn_btn` 信号 → 跑 20 帧并核对首个粒子确实移动（`moved=true`）→ `go3.txt` → 发 `pause_btn` 信号验证暂停期间帧号冻结（`frozen=true`）、再发一次验证恢复后帧号继续增长（`advanced=true`）→ `ui_request_quit()`。烟雾测试脚本据此在固定时机抓图。
 
 ### ▶ 运行真实窗口烟雾测试
 
@@ -679,24 +731,26 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\godot_ecs_particles_
 预期结果：
 
 ```text
-built ...particles.jbc (171156 bytes)
+built ...particles.jbc (174073 bytes)
 window title confirmed; initial screenshot colours=44
 running screenshot colours=42
-reset screenshot colours=39
+reset screenshot colours=42
 ecs-particles: ready demo=true
 ecs-particles: demo frame90 alive=11 handles=36
-ecs-particles: demo reset-spawn ok alive=12 handles=37
+ecs-particles: demo reset-spawn ok alive=17 handles=42 moved=true
+ecs-particles: demo pause ok frozen=true
+ecs-particles: demo pause-resume ok advanced=true
 ecs-particles: demo ok
 ecs-particles: live-before-shutdown=0 subs=0 input_handlers=0
 godot_ecs_particles: ok
-GODOT_ECS_PARTICLES_SMOKE_PASS; exit=0; colors1=44; colors2=42; colors3=39
+GODOT_ECS_PARTICLES_SMOKE_PASS; exit=0; colors1=44; colors2=42; colors3=42
 ```
 
 脚本会抓三张真实窗口截图：
 
-![第 7 步：重置并补充粒子后的窗口，状态栏显示帧 20、粒子 12、句柄 37](/assets/tutorial/ecs-step07-reset.png)
+![第 7 步：重置并补充 5 个粒子后的窗口，状态栏显示帧 20、粒子 17、句柄 42](/assets/tutorial/ecs-step07-reset.png)
 
-*图 7-1：通过真实按钮信号触发重置与「加 5 个」后的画面；句柄数仍是 37，退出前为 0。*
+*图 7-1：通过真实按钮信号触发「重置」与一次「加 5 个」后的画面：粒子从 12 变成 17，且重置后仍在运动（`moved=true`）；暂停/继续验证通过，退出前句柄为 0。*
 
 ✅ **检查点**：`GODOT_ECS_PARTICLES_SMOKE_PASS`，退出码 0，`live-before-shutdown=0 subs=0 input_handlers=0`。
 
@@ -740,6 +794,15 @@ scripts/godot_ecs_particles_smoke.ps1   真实窗口烟雾测试与截图
 
 **粒子动得太快或太慢？**  
 速度感由 `ParticleWindow` 里的固定步长 `DT` 决定：每帧调用 `world.update(DT)`，`DT = 0.02` 接近实时；调大 `DT` 变快、调小变慢，不需要改 `MoveSystem`。
+
+**点「重置」后粒子不动了？**  
+检查 `ParticleWorld.clear()` 是不是调用了 `world.clear()`。`World.clear()` 会同时清空 `_systems`、`_stores`、`_resources`，系统没了粒子自然不再移动。正确做法是遍历粒子逐个 `world.destroy(e)`，保留系统与资源注册。
+
+**点「加 5 个」没反应？**  
+检查是不是用了带 `alive_count() < target` 上限的 `spawn_initial`。池子满时它一个也不会加；用 `add_particles(5)` 先抬高 `target` 再生成。
+
+**暂停后按钮没反应/窗口像卡住？**  
+先确认启动命令带了 `--max-steps unlimited`（否则二十多秒后 VM 步数耗尽会冻结窗口）；再确认没有先点「重置」把系统清空。示例的自动演示会用真实按钮信号验证 `frozen=true` 与 `advanced=true`。
 
 **`Godot 句柄` 数为什么会涨？**  
 `jadeer.godot` 的节点与 StyleBox/Object 都是 `int` 句柄，不受 Jadeer GC 管理。`ArenaTheme` 缓存 6 个粒子 StyleBox 就是为了避免每生成一个粒子新建一份资源；退出前 `cleanup()` 按逆序释放全部句柄与主题资源，`live_handle_count()` 应为 0。
