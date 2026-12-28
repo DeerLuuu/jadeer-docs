@@ -14,17 +14,10 @@ const features = [
   },
   {
     icon: "layers",
-    title: "四种内置容器",
-    text: "数组、字典、集合与元组都是语言的一部分，带有完整的类型检查。",
-    href: "/docs/types-collections/",
-    link: "类型与容器"
-  },
-  {
-    icon: "braces",
-    title: "用缩进书写",
-    text: "没有花括号，没有分号。代码的层次由缩进表达，读起来接近自然语言。",
-    href: "/docs/syntax-basics/",
-    link: "基础语法"
+    title: "泛型与抽象类型",
+    text: "泛型类、函数与方法，abstract class、trait 混入与 interface 接口，自 2026-12-22 起在自举编译器中可用。",
+    href: "/docs/generics-abstractions/",
+    link: "泛型与抽象类型"
   },
   {
     icon: "cpu",
@@ -34,11 +27,25 @@ const features = [
     link: "自举编译器"
   },
   {
-    icon: "layers",
-    title: "泛型与抽象类型",
-    text: "泛型类、函数与方法，abstract class、trait 混入与 interface 接口，自 2026-12-22 起在自举编译器中可用。",
-    href: "/docs/generics-abstractions/",
-    link: "泛型与抽象类型"
+    icon: "zap",
+    title: "原生虚拟机与垃圾回收",
+    text: "编译为字节码后在原生虚拟机执行；内置垃圾回收、C ABI 能力与完整的诊断输出。",
+    href: "/docs/native-runtime/",
+    link: "原生运行时"
+  },
+  {
+    icon: "package",
+    title: "可选扩展与桌面 UI",
+    text: "jadeer.godot 0.5.0 带来 M5 UI 平台与 38 类生成绑定；jadeer-ecs、jadeer-collections、jadeer-pathfinding 与 jadeer-navigation 提供纯 Jadeer 的运行时能力。",
+    href: "/docs/extensions/",
+    link: "扩展与可选库"
+  },
+  {
+    icon: "route",
+    title: "每个示例都能直接运行",
+    text: "从 TXT 编辑器、设置中心到 ECS 弹跳粒子池、寻路和导航，教程代码与真实输出一起入库并经过 smoke 验证。",
+    href: "/docs/#示例",
+    link: "示例与扩展教程"
   }
 ];
 
@@ -61,19 +68,70 @@ const entries = [
   },
   {
     icon: "route",
-    meta: "教程",
-    title: "词频统计",
-    text: "一步一步写出一个读取文件、统计词频的小工具。",
-    href: "/docs/tutorial-wordcount/",
-    link: "跟随教程"
+    meta: "示例",
+    title: "示例与扩展教程",
+    text: "从 TXT 编辑器、设置中心到 ECS 与导航库，代码都可以直接运行。",
+    href: "/docs/#示例",
+    link: "浏览示例"
   },
   {
     icon: "terminal",
     meta: "参考",
     title: "工具与诊断",
-    text: "两个命令行工具的完整参考，以及常见错误的处理方法。",
+    text: "统一 jadeer 命令、jadeer-vm / jadeer-jbc 参考，以及常见错误的处理方法。",
     href: "/docs/cli-diagnostics/",
     link: "查阅"
+  }
+];
+
+const examples = [
+  {
+    icon: "terminal",
+    meta: "桌面示例",
+    title: "第一个桌面应用：TXT 编辑器",
+    text: "用 jadeer.godot 与生成绑定做出可保存、历史版本、最近访问、可隐藏侧栏与浅色主题的编辑器。",
+    href: "/docs/godot-txt-editor/",
+    link: "跟着做"
+  },
+  {
+    icon: "layers",
+    meta: "桌面示例",
+    title: "设置中心：M5 UI 实战",
+    text: "TabContainer、CheckButton、OptionButton、SpinBox、Theme 与 Callable 按钮桥，使用 Batch1 0.5.0 生成绑定。",
+    href: "/docs/godot-settings-center/",
+    link: "看示例"
+  },
+  {
+    icon: "sparkles",
+    meta: "ECS 示例",
+    title: "弹跳粒子池",
+    text: "jadeer-ecs 与 jadeer.godot 合体：组件、系统、浅色主题与真实窗口截图。",
+    href: "/docs/tutorial-ecs/",
+    link: "看教程"
+  },
+  {
+    icon: "route",
+    meta: "导航库教程",
+    title: "四种导航方案",
+    text: "GridNavigator、FlowField、WaypointNavigator 与 PathFollower，从格子寻路到多单位目标流场。",
+    href: "/docs/tutorial-navigation-tour/",
+    link: "运行教程"
+  },
+  {
+    icon: "zap",
+    meta: "寻路库教程",
+    title: "常见寻路算法与平滑",
+    text: "BFS、DFS、Dijkstra、A*、Weighted A*、Greedy、Bidirectional BFS，以及 line-of-sight string pulling。",
+    href: "/docs/tutorial-pathfinding-tour/",
+    link: "运行教程"
+  },
+  {
+    icon: "package",
+    meta: "扩展参考",
+    title: "jadeer.godot 0.5.0",
+    text: "M5 UI 平台、38 类生成绑定、Callable 桥、Theme、Input 与 jadeer godot CLI。",
+    href: "/docs/jadeer-godot/",
+    link: "查 API"
   }
 ];
 
@@ -95,6 +153,19 @@ export function renderHomePage({ samples }) {
     .join("");
 
   const entryCards = entries
+    .map(
+      (item) =>
+        '<a class="portal-card" href="' + item.href + '">' +
+        `<div class="portal-card__top"><span class="portal-card__icon">${icon(item.icon, { size: 22 })}</span>${icon("arrow-up-right", { size: 19, className: "portal-card__arrow" })}</div>` +
+        `<span class="portal-card__meta">${escapeHtml(item.meta)}</span>` +
+        `<h3>${escapeHtml(item.title)}</h3>` +
+        `<p>${escapeHtml(item.text)}</p>` +
+        `<span class="portal-card__link">${escapeHtml(item.link)}${icon("arrow-right", { size: 15 })}</span>` +
+        "</a>"
+    )
+    .join("");
+
+  const exampleCards = examples
     .map(
       (item) =>
         '<a class="portal-card" href="' + item.href + '">' +
@@ -132,9 +203,9 @@ export function renderHomePage({ samples }) {
     "</div>",
     '<div class="container hero__inner">',
     '<div class="hero__copy">',
-    `<a class="release-pill" href="/docs/getting-started/"><span class="release-pill__dot"></span>静态类型 · 默认非空 · 自举编译器<span class="release-pill__arrow">${icon("arrow-right", { size: 14 })}</span></a>`,
+    `<a class="release-pill" href="/docs/#示例"><span class="release-pill__dot"></span>jadeer.godot 0.5.0 · ECS · pathfinding · navigation<span class="release-pill__arrow">${icon("arrow-right", { size: 14 })}</span></a>`,
     '<h1 id="hero-title"><span>让每一行代码，</span><em>清晰而确定。</em></h1>',
-    `<p class="hero__lead">${escapeHtml(site.tagline)}。Jadeer 用缩进组织代码，用类型保证正确，编译为字节码后由原生虚拟机执行。</p>`,
+    `<p class="hero__lead">${escapeHtml(site.tagline)}。Jadeer 用缩进组织代码，用类型保证正确，编译为字节码后由原生虚拟机执行；也可以用 jadeer.godot 驱动桌面 UI，用 jadeer-ecs 与 jadeer-navigation 构建完整应用。</p>`,
     '<div class="hero__actions">',
     `<a class="btn btn--primary" href="/docs/getting-started/">开始使用${icon("arrow-right", { size: 17 })}</a>`,
     `<a class="btn btn--ghost" href="/docs/language-overview/">${icon("book-open", { size: 17 })}了解这门语言</a>`,
@@ -142,7 +213,7 @@ export function renderHomePage({ samples }) {
     '<ul class="hero__points" aria-label="语言特性">',
     `<li>${icon("check", { size: 14 })}静态类型</li>`,
     `<li>${icon("check", { size: 14 })}默认非空</li>`,
-    `<li>${icon("check", { size: 14 })}四种容器</li>`,
+    `<li>${icon("check", { size: 14 })}可选扩展</li>`,
     `<li>${icon("check", { size: 14 })}原生垃圾回收</li>`,
     "</ul>",
     "</div>",
@@ -197,6 +268,16 @@ export function renderHomePage({ samples }) {
     "</div>",
     "</section>",
 
+    '<section class="section examples-home" id="examples" aria-labelledby="examples-home-title">',
+    '<div class="container">',
+    '<div class="section-head section-head--center"><span class="eyebrow"><i></i>EXAMPLES &amp; EXTENSIONS</span><h2 id="examples-home-title">从能跑的代码开始。</h2><p>完整桌面应用、可选库教程与可直接运行的示例代码。每个教程都有真实输出或窗口截图。</p></div>',
+    `<div class="examples-grid">${exampleCards}</div>`,
+    '<p class="examples-home__more">',
+    `<a class="text-link" href="/docs/#示例">浏览全部示例与扩展教程${icon("arrow-right", { size: 15 })}</a>`,
+    "</p>",
+    "</div>",
+    "</section>",
+
     '<section class="section roadmap-preview" id="about">',
     '<div class="container">',
     '<div class="section-head section-head--split"><div><span class="eyebrow"><i></i>SELF-HOSTING</span><h2>编译器编译它自己。</h2></div><p>Jadeer 的编译器是用 Jadeer 写的。它把自己编译成字节码，再用这份字节码编译一次，得到的结果逐字节相同。</p></div>',
@@ -214,7 +295,7 @@ export function renderHomePage({ samples }) {
     '<div class="cta__copy"><span class="eyebrow eyebrow--light"><i></i>GET STARTED</span><h2>准备好写下<br>第一行 Jadeer 了吗？</h2><p>只需要一个 C++ 编译器，十分钟内就能跑起第一个程序。</p></div>',
     '<div class="cta__actions">',
     `<a class="btn btn--light" href="/docs/getting-started/">阅读快速开始${icon("arrow-right", { size: 17 })}</a>`,
-    `<a class="btn btn--outline-light" href="/docs/tutorial-wordcount/">直接看教程</a>`,
+    `<a class="btn btn--outline-light" href="/docs/#示例">直接看示例与教程</a>`,
     "</div>",
     "</div>",
     "</div>",
