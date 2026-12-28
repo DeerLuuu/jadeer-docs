@@ -430,6 +430,7 @@ transform:
 - 目前使用 Windows x64 + **LibGodot 4.8-stable**（tag `4.8-stable`，commit `6b1d9928…`）；窗口模式使用 OpenGL 3（`gl_compatibility`）。`jadeer-godot` 构建需要应用仓库内的 4.8 Windows cleanup patch，窗口测试工程带 `accessibility_support=2` 作为防御配置。
 - 没有 `await signal` 或 `await frame`：信号回调只在 `ui_run` 的轮询里执行，不能与事件循环组合。
 - 窗口模式在 `jg_init` 里调用 `DisableProcessWindowsGhosting()`：Godot 官方入口 `widechar_main()` 本来会调用它，但 LibGodot 嵌入路径不走该入口；不调用时，失焦几秒后 Windows 会把窗口替换成“（未响应）”幽灵窗口并吞掉点回来的点击。若使用旧版 `jadeer-godot-sys.dll` 出现该现象，重新构建适配器即可。
+- 窗口模式的鼠标光标由适配器接管：Godot 4.8 的窗口类注册时 `hCursor = nullptr`，且 `cursor_set_shape()` 只在形状变化时调用 `SetCursor`（通过宿主 `HINSTANCE` 加载系统光标在 LibGodot 下还会失败置空）。适配器在 `jg_start` 里给 `Engine` 窗口类安装默认箭头光标、子类化窗口过程按引擎当前 `mouse_get_mode` / `cursor_get_shape` 设置光标，并在每帧迭代后把被引擎置空的可见光标补回来。旧版适配器可能表现为“鼠标移进客户区看不见光标”。
 - 没有完整的 Godot API、通用资源加载器、多线程或 Packed 数组的高级封装；没有实现任何 IDE 应用。
 
 相关页面：[教程：用 jadeer.godot 写一个 TXT 编辑器](/docs/godot-txt-editor/)、[扩展与可选库](/docs/extensions/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[类与继承](/docs/classes/)、[路线图与限制](/docs/roadmap/)。

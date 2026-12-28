@@ -813,6 +813,9 @@ scripts/godot_ecs_particles_smoke.ps1   真实窗口烟雾测试与截图
 **切到别的窗口一会儿，回来标题栏显示“（未响应）”、粒子却还在动？**  
 这是 Windows 的窗口幽灵化（ghosting）：失焦几秒后系统把窗口替换成“（未响应）”幽灵窗口，幽灵窗口会吞掉点回来的点击，窗口就卡在失焦状态。Godot 官方入口 `widechar_main()` 会先调用 `DisableProcessWindowsGhosting()` 避免它，但 LibGodot 嵌入路径不走那个入口。适配器 `jadeer-godot-sys` 现在在 `jg_init` 里、创建窗口之前补上了这个调用；如果仍遇到，重新构建 `extensions\jadeer-godot\sys\build\jadeer-godot-sys.dll` 即可（构建脚本已补 `user32.lib` 链接）。
 
+**鼠标移进窗口后看不见光标？**  
+Godot 4.8 的窗口类注册时没有默认光标，且 `cursor_set_shape()` 只在形状变化时才调用 `SetCursor`，所以一直保持箭头形状的窗口从不设置光标。适配器已在 `jg_start` 里给 `Engine` 窗口类安装箭头光标、按引擎当前 `cursor_get_shape()` 响应 `WM_SETCURSOR`，并在每帧迭代后补回被引擎置空的光标；使用旧版 `jadeer-godot-sys.dll` 时重新构建适配器即可。
+
 **`Godot 句柄` 数为什么会涨？**  
 `jadeer.godot` 的节点与 StyleBox/Object 都是 `int` 句柄，不受 Jadeer GC 管理。`ArenaTheme` 缓存 6 个粒子 StyleBox 就是为了避免每生成一个粒子新建一份资源；退出前 `cleanup()` 按逆序释放全部句柄与主题资源，`live_handle_count()` 应为 0。
 
