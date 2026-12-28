@@ -49,12 +49,14 @@ content/docs/
     ├── extensions.md                              扩展与可选库
     ├── jadeer-godot.md                            jadeer.godot：接入 Godot
     ├── jadeer-collections.md                      jadeer-collections：数据结构库
+    ├── jadeer-ecs.md                              jadeer-ecs：实体组件系统
     ├── godot-txt-editor.md                        示例教程：用 jadeer.godot 写一个 TXT 编辑器
+    ├── tutorial-ecs.md                            示例教程：用 jadeer-ecs 与 jadeer.godot 写 2D 粒子场景
     ├── cli-extensions.md                          CLI 命令扩展（jadeer-cli-extension.json）
     └── godot-cli.md                               jadeer godot CLI：项目初始化、诊断与信息
 ```
 
-共 37 篇：入门 10 篇（总览、快速开始、项目结构与七篇教程）、语言指南 14 篇、工程与参考 13 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
+共 39 篇：入门 10 篇（总览、快速开始、项目结构与七篇教程）、语言指南 14 篇、工程与参考 15 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
 
 每篇文档顶部的 front matter 决定它属于哪个分组、如何排序：
 
