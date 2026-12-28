@@ -8,7 +8,7 @@ updated: 2026-12-28
 
 `jadeer-ecs` 是一个**纯 Jadeer** 编写的实体组件系统库：不依赖 Godot、FFI、原生扩展或反射，可在当前 Jadeer 原生 VM 上直接运行。本地目录 `S:\jadeer-libs\ecs`，发布仓库 `DeerLuuu/jadeer-ecs`；完整测试与设计说明见该仓库的 `README.md` 与 `docs/DESIGN.md`。
 
-上手实操见 [示例教程：用 jadeer-ecs 与 jadeer.godot 写 2D 粒子场景](/docs/tutorial-ecs/)，它演示了如何用 `GodotNode` 组件把实体接到 `Node2D` 上。
+上手实操见 [示例教程：用 jadeer-ecs 与 jadeer.godot 写弹跳粒子池](/docs/tutorial-ecs/)，它用多文件渐进式搭出有窗口、有图像演示的 ECS 桌面应用。
 
 ## 安装到项目
 
@@ -210,5 +210,5 @@ p.x += 1.0
 
 ## 相关页面
 
-- [示例教程：用 jadeer-ecs 与 jadeer.godot 写 2D 粒子场景](/docs/tutorial-ecs/)
+- [示例教程：用 jadeer-ecs 与 jadeer.godot 写弹跳粒子池](/docs/tutorial-ecs/)
 - [扩展与可选库](/docs/extensions/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[泛型与抽象类型](/docs/generics-abstractions/)（`interface` / `implements`）

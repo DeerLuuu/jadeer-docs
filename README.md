@@ -51,7 +51,7 @@ content/docs/
     ├── jadeer-collections.md                      jadeer-collections：数据结构库
     ├── jadeer-ecs.md                              jadeer-ecs：实体组件系统
     ├── godot-txt-editor.md                        示例教程：用 jadeer.godot 写一个 TXT 编辑器
-    ├── tutorial-ecs.md                            示例教程：用 jadeer-ecs 与 jadeer.godot 写 2D 粒子场景
+    ├── tutorial-ecs.md                            示例教程：用 jadeer-ecs 与 jadeer.godot 写弹跳粒子池
     ├── cli-extensions.md                          CLI 命令扩展（jadeer-cli-extension.json）
     └── godot-cli.md                               jadeer godot CLI：项目初始化、诊断与信息
 ```

@@ -116,7 +116,7 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [示例教程：用 jadeer.godot 写一个 TXT 编辑器](/docs/godot-txt-editor/)——保存/加载、历史版本、可隐藏侧栏与输入快捷键
 - [jadeer-collections：数据结构库](/docs/jadeer-collections/)——队列、双端队列、环形缓冲、优先队列、LRU 缓存、前缀树、图、位集合、稀疏集合、并查集
 - [jadeer-ecs：实体组件系统](/docs/jadeer-ecs/)——Entity、ComponentStore[T]、Query、System 与 ResourceStore[T]
-- [示例教程：用 jadeer-ecs 与 jadeer.godot 写 2D 粒子场景](/docs/tutorial-ecs/)——ECS 逻辑与 Node2D 呈现分离、句柄同步与节点回收
+- [示例教程：用 jadeer-ecs 与 jadeer.godot 写弹跳粒子池](/docs/tutorial-ecs/)——多文件渐进式桌面应用：组件、系统、浅色主题与真实窗口截图
 
 ## 文档约定
 

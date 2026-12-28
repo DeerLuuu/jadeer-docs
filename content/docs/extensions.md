@@ -98,4 +98,4 @@ jadeer: compilation failed: 1 error(s), 0 warning(s)
 
 `jadeer-collections` 的模块在 `src/` 下，所以写成 `from src.queue import Queue`；`jadeer.godot` 是单个文件 `jadeer/godot.jde`，所以写成 `from jadeer.godot import init`。它内部会 `from std.godot import ...`，因此同时需要对应的原生扩展在查找路径上。
 
-相关页面：[jadeer.godot：接入 Godot](/docs/jadeer-godot/)、[教程：TXT 编辑器](/docs/godot-txt-editor/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[jadeer-ecs：实体组件系统](/docs/jadeer-ecs/)、[示例教程：用 jadeer-ecs 与 jadeer.godot 写 2D 粒子场景](/docs/tutorial-ecs/)、[项目结构](/docs/project-structure/)、[工具与诊断](/docs/cli-diagnostics/)。
+相关页面：[jadeer.godot：接入 Godot](/docs/jadeer-godot/)、[教程：TXT 编辑器](/docs/godot-txt-editor/)、[jadeer-collections：数据结构库](/docs/jadeer-collections/)、[jadeer-ecs：实体组件系统](/docs/jadeer-ecs/)、[示例教程：用 jadeer-ecs 与 jadeer.godot 写弹跳粒子池](/docs/tutorial-ecs/)、[项目结构](/docs/project-structure/)、[工具与诊断](/docs/cli-diagnostics/)。
