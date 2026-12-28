@@ -18,6 +18,8 @@ Jadeer 的核心发行版很小：语言、标准库与三个命令行工具。�
 
 更多可选库：[jadeer-ecs](/docs/jadeer-ecs/)（实体组件系统）、[jadeer-pathfinding](/docs/jadeer-pathfinding/)（寻路算法：网格/加权图/A*/Dijkstra/平滑）、[jadeer-navigation](/docs/jadeer-navigation/)（导航方案：GridNavigator/FlowField/WaypointNavigator/PathFollower，依赖 jadeer-pathfinding）。
 
+可视化实战：[遗迹寻路——jadeer-navigation × jadeer.godot](/docs/tutorial-godot-navigation-demo/)（真实窗口、A*/FlowField/路点三种视角，CC0 Kenney 素材与截图）。
+
 :::tip CLI 命令扩展
 另一类扩展是**命令行扩展**：独立清单 `jadeer-cli-extension.json` 把 `jadeer <name> ...` 注册进统一 CLI（与本文的运行时清单 `jadeer-extension.json` 完全分离，互不读取）。见 [CLI 命令扩展](/docs/cli-extensions/)：通用发现/帮助/子进程分发/退出码/信任边界；`godot` 命令完整参考见 [jadeer godot CLI](/docs/godot-cli/)（`init/doctor/info/help`）。
 :::

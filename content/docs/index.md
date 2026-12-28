@@ -112,6 +112,7 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [扩展教程：jadeer-collections 常用容器速览](/docs/tutorial-collections-tour/)——Queue/Deque/RingBuffer/LRU/Graph/BitSet/UnionFind（`examples/jadeer_collections_tour`）
 - [扩展教程：jadeer-pathfinding 算法与平滑](/docs/tutorial-pathfinding-tour/)——BFS/DFS/Dijkstra/A*/Greedy/Bidirectional、启发式与 string pulling（`examples/jadeer_pathfinding_tour`）
 - [扩展教程：jadeer-navigation 四种导航方案](/docs/tutorial-navigation-tour/)——GridNavigator、FlowField、WaypointNavigator、PathFollower（`examples/jadeer_navigation_tour`）
+- [示例：遗迹寻路——jadeer-navigation × jadeer.godot 可视化导航](/docs/tutorial-godot-navigation-demo/)——真实 1180×780 窗口、三种导航视角、CC0 素材与真实截图；A* / FlowField / 路点巡礼 + PathFollower
 
 ### 工程与参考
 

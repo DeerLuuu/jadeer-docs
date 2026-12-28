@@ -126,12 +126,12 @@ const examples = [
     link: "运行教程"
   },
   {
-    icon: "package",
-    meta: "扩展参考",
-    title: "jadeer.godot 0.5.0",
-    text: "M5 UI 平台、38 类生成绑定、Callable 桥、Theme、Input 与 jadeer godot CLI。",
-    href: "/docs/jadeer-godot/",
-    link: "查 API"
+    icon: "route",
+    meta: "可视化示例",
+    title: "遗迹寻路：导航 × Godot",
+    text: "真实 1180×780 窗口：A*、FlowField 群体、路点巡礼三种视角，使用 CC0 Kenney 像素素材与真实截图。",
+    href: "/docs/tutorial-godot-navigation-demo/",
+    link: "看实拍"
   }
 ];
 

@@ -206,4 +206,4 @@ pos=(4.0,0.0)  remaining=2  finished=false
 - `FlowField` 地图变化后必须重建；`WaypointNavigator` 需手工添加路点/边
 - `PathFollower` 不处理碰撞、转向平滑、爬坡/惯性
 
-相关页面：[jadeer-navigation：导航与路径规划](/docs/jadeer-navigation/)、[jadeer-pathfinding：寻路算法库](/docs/jadeer-pathfinding/)、[扩展教程：jadeer-pathfinding 算法与平滑](/docs/tutorial-pathfinding-tour/)、[扩展与可选库](/docs/extensions/)
+相关页面：[jadeer-navigation：导航与路径规划](/docs/jadeer-navigation/)、[jadeer-pathfinding：寻路算法库](/docs/jadeer-pathfinding/)、[扩展教程：jadeer-pathfinding 算法与平滑](/docs/tutorial-pathfinding-tour/)、[可视化示例：遗迹寻路](/docs/tutorial-godot-navigation-demo/)、[扩展与可选库](/docs/extensions/)
