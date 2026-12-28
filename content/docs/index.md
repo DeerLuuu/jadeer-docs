@@ -108,13 +108,14 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [原生运行时](/docs/native-runtime/)——垃圾回收、虚拟机与字节码格式
 - [自举编译器](/docs/selfhost-compiler/)——编译器如何编译它自己
 - [项目命令 new / init](/docs/project-commands/)——项目创建规则、三个文件的最小运行集合、Unicode 资源与退出码
-+- [路线图与限制](/docs/roadmap/)——完整的能力清单、标准库各模块的边界与开发计划
-+- [VS Code 工具包与最小 LSP](/docs/vscode-lsp/)——安装、补全、悬停、跳转、诊断与相关设置
+- [路线图与限制](/docs/roadmap/)——完整的能力清单、标准库各模块的边界与开发计划
+- [VS Code 工具包与最小 LSP](/docs/vscode-lsp/)——安装、补全、悬停、跳转、诊断与相关设置
 - [扩展与可选库](/docs/extensions/)——原生扩展的清单、发现规则与诊断；可选库一览
 - [jadeer.godot：接入 Godot](/docs/jadeer-godot/)——句柄、场景树、属性、方法调用、Variant 与窗口模式
 - [jadeer godot CLI](/docs/godot-cli/)——用 `jadeer godot init` 创建 Godot 工程，`doctor` 诊断、`info` 查看版本与哈希
 - [示例教程：用 jadeer.godot 写一个 TXT 编辑器](/docs/godot-txt-editor/)——保存/加载、历史版本、可隐藏侧栏与输入快捷键
 - [jadeer-collections：数据结构库](/docs/jadeer-collections/)——队列、双端队列、环形缓冲、优先队列、LRU 缓存、前缀树、图、位集合、稀疏集合、并查集
+- [jadeer-ecs：实体组件系统](/docs/jadeer-ecs/)——Entity、ComponentStore[T]、Query、System 与 ResourceStore[T]
 
 ## 文档约定
 
