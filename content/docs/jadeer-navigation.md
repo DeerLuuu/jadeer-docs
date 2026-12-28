@@ -11,7 +11,7 @@ updated: 2026-12-29
 - 本地目录：`S:\jadeer-libs\navigation`
 - 依赖：`S:\jadeer-libs\pathfinding`（内嵌于 `vendor/pathfinding/`）
 - 可运行教程：[扩展教程：jadeer-navigation 四种导航方案](/docs/tutorial-navigation-tour/)
-- 真实窗口可视化示例：[示例：遗迹寻路——jadeer-navigation × jadeer.godot](/docs/tutorial-godot-navigation-demo/)
+- 真实窗口游戏教程：[示例教程：遗迹寻宝——用 jadeer-navigation 做一个小游戏](/docs/tutorial-godot-navigation-demo/)（渐进式 9 步，含限时寻宝玩法循环；导航只是其中一步）
 - 独立仓库：`DeerLuuu/jadeer-navigation`、`DeerLuuu/jadeer-pathfinding`
 
 ## 为什么分成两个库

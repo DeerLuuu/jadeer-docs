@@ -47,7 +47,7 @@ content/docs/
 │   ├── tutorial-collections-tour.md              扩展教程：jadeer-collections 常用容器速览
 │   ├── tutorial-pathfinding-tour.md              扩展教程：jadeer-pathfinding 算法与平滑
 │   ├── tutorial-navigation-tour.md               扩展教程：jadeer-navigation 四种导航方案
-│   └── tutorial-godot-navigation-demo.md          示例：遗迹寻路——jadeer-navigation × jadeer.godot 可视化导航
+│   └── tutorial-godot-navigation-demo.md          示例教程：遗迹寻宝——用 jadeer-navigation 做一个小游戏
 └── 工程与参考
     ├── cli-diagnostics.md                         工具与诊断
     ├── runtime.md                                 编译器内部

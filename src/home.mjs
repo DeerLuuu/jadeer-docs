@@ -127,11 +127,11 @@ const examples = [
   },
   {
     icon: "route",
-    meta: "可视化示例",
-    title: "遗迹寻路：导航 × Godot",
-    text: "真实 1180×780 窗口：A*、FlowField 群体、路点巡礼三种视角，使用 CC0 Kenney 像素素材与真实截图。",
+    meta: "渐进式游戏教程",
+    title: "遗迹寻宝：Relic Rush",
+    text: "9 步做完一个 20 秒限时寻宝小游戏：状态机、HUD、A* 寻路、收集、倒计时、胜负与重开；导航只是其中一步。",
     href: "/docs/tutorial-godot-navigation-demo/",
-    link: "看实拍"
+    link: "开始做游戏"
   }
 ];
 
