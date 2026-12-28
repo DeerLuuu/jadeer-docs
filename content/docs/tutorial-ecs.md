@@ -92,8 +92,10 @@ Copy-Item S:\jadeer-libs\ecs\vendor build\ecs-particles-sema\vendor -Recurse -Fo
 Copy-Item examples\godot_ecs_particles\main.jde build\ecs-particles-sema\main.jde -Force
 Copy-Item examples\godot_ecs_particles\app\*.jde build\ecs-particles-sema\app\ -Force
 build\Release\jadeer.exe build build\ecs-particles-sema\main.jde --sema-root build\ecs-particles-sema -o build\ecs_particles.jbc
-build\Release\jadeer-vm.exe build\ecs_particles.jbc
+build\Release\jadeer-vm.exe build\ecs_particles.jbc --max-steps unlimited
 ```
+
+> **必须加 `--max-steps unlimited`。** `jadeer-vm` 默认的总指令预算只有 10,000,000 步，这个示例每帧大约消耗几千步，按 60fps 跑二三十秒就会耗尽，报 `runtime error step-limit at app.move_system::MoveSystem.update:0`，窗口随即卡住不再刷新。窗口程序只要开着就会一直跑帧，所以要解除预算；`jadeer run` 目前不会透传这个参数，请用 `jadeer-vm` 启动。
 
 运行时的当前目录保持为仓库根，因为代码里的 `PROJECT` 常量指向 `examples/godot_ecs_particles_project`。
 
@@ -729,6 +731,9 @@ scripts/godot_ecs_particles_smoke.ps1   真实窗口烟雾测试与截图
 
 **窗口一闪而过？**  
 第 1、2 步的 `on_process` 直接调用 `ui_request_quit()`；从第 4 步起窗口会持续运行，只有 demo 模式完成后才自动退出。
+
+**运行二三十秒后报 `runtime error step-limit` 并卡住？**  
+`jadeer-vm` 默认有 10,000,000 步的总指令预算，交互式窗口每帧都在消耗预算，跑一会儿就会耗尽。启动时加上 `--max-steps unlimited`：`jadeer-vm.exe build\ecs_particles.jbc --max-steps unlimited`。`jadeer run` 不会自动加这个参数，所以长期运行的窗口程序用 `jadeer-vm` 启动。
 
 **粒子会跑出白色竞技场？**  
 检查 `Bounds` 用的是哪套坐标。粒子挂在竞技场 `Panel` 下，`Position` 与 `control_set_position` 都是相对竞技场的局部坐标；`Bounds.new(0.0, 0.0, 684.0, 366.0)` 才是正确范围（704×386 减去粒子 20×20）。填屏幕绝对坐标会让粒子整体偏移并越过右下边界。
