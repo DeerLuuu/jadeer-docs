@@ -5,10 +5,17 @@ import { renderDocument } from "./layout.mjs";
 
 function renderSidebar(groups, currentUrl) {
   const sections = groups
-    .map(
-      (group) =>
-        '<section class="sidebar-group">' +
-        `<h2 class="sidebar-group__title">${escapeHtml(group.title)}</h2>` +
+    .map((group, index) => {
+      const groupId = `sidebar-group-${index}`;
+      const bodyId = `${groupId}-links`;
+      return (
+        `<section class="sidebar-group" data-sidebar-group="${groupId}">` +
+        '<h2 class="sidebar-group__title">' +
+        `<button class="sidebar-group__toggle" type="button" data-sidebar-toggle aria-expanded="true" aria-controls="${bodyId}">` +
+        `<span>${escapeHtml(group.title)}</span>` +
+        icon("chevron-down", { size: 14 }) +
+        "</button></h2>" +
+        `<div class="sidebar-group__body" id="${bodyId}">` +
         (group.intro ? `<p class="sidebar-group__intro">${escapeHtml(group.intro)}</p>` : "") +
         '<ul class="sidebar-links">' +
         group.pages
@@ -18,8 +25,9 @@ function renderSidebar(groups, currentUrl) {
             return `<li><a class="sidebar-link${active ? " is-active" : ""}" href="${page.url}"${active ? ' aria-current="page"' : ""}><span>${label}</span>${active ? '<i aria-hidden="true"></i>' : ""}</a></li>`;
           })
           .join("") +
-        "</ul></section>"
-    )
+        "</ul></div></section>"
+      );
+    })
     .join("");
 
   return [

@@ -2023,7 +2023,7 @@ kbd {
 }
 
 .sidebar-group {
-  margin-bottom: 25px;
+  margin-bottom: 15px;
 }
 
 .sidebar-group:last-child {
@@ -2031,12 +2031,54 @@ kbd {
 }
 
 .sidebar-group__title {
-  margin: 0 0 8px 12px;
+  margin: 0;
+}
+
+.sidebar-group__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 8px;
   color: var(--text-3);
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1.5;
   letter-spacing: 0.15em;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.sidebar-group__toggle:hover {
+  color: var(--text);
+  background: var(--bg-soft);
+}
+
+.sidebar-group__toggle svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  opacity: 0.72;
+  transition: transform 0.18s ease, opacity 0.15s ease;
+}
+
+.sidebar-group__toggle:hover svg {
+  opacity: 1;
+}
+
+.sidebar-group__toggle[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+.sidebar-group__body {
+  padding-top: 2px;
+}
+
+.sidebar-group.is-collapsed .sidebar-group__body {
+  display: none;
 }
 
 .sidebar-group__intro {

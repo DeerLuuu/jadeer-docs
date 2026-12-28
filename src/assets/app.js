@@ -77,6 +77,60 @@
     link.addEventListener("click", () => setMobileMenus(false));
   });
 
+  /* Collapsible documentation sidebar sections --------------------------- */
+  const sidebarGroups = $$(".sidebar-group", $("#docs-sidebar") || document);
+  const sidebarStorageKey = "jadeer-sidebar-collapsed";
+
+  function readCollapsedSidebarGroups() {
+    try {
+      const raw = localStorage.getItem(sidebarStorageKey);
+      if (!raw) return new Set();
+      const parsed = JSON.parse(raw);
+      return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function persistCollapsedSidebarGroups(groups) {
+    try {
+      localStorage.setItem(sidebarStorageKey, JSON.stringify(Array.from(groups)));
+    } catch {
+      /* Storage may be unavailable; collapsing still works for this page. */
+    }
+  }
+
+  const collapsedSidebarGroups = readCollapsedSidebarGroups();
+
+  function setSidebarGroupExpanded(group, expanded, persist = false) {
+    const button = $("[data-sidebar-toggle]", group);
+    const body = button ? document.getElementById(button.getAttribute("aria-controls") || "") : null;
+    if (!button || !body) return;
+    button.setAttribute("aria-expanded", String(expanded));
+    group.classList.toggle("is-collapsed", !expanded);
+    body.hidden = !expanded;
+    if (persist) {
+      const groupId = group.dataset.sidebarGroup || "";
+      if (expanded) collapsedSidebarGroups.delete(groupId);
+      else collapsedSidebarGroups.add(groupId);
+      persistCollapsedSidebarGroups(collapsedSidebarGroups);
+    }
+  }
+
+  sidebarGroups.forEach((group) => {
+    const groupId = group.dataset.sidebarGroup || "";
+    const containsActivePage = Boolean($(".sidebar-link.is-active", group));
+    setSidebarGroupExpanded(
+      group,
+      containsActivePage || !collapsedSidebarGroups.has(groupId),
+      false
+    );
+    const button = $("[data-sidebar-toggle]", group);
+    button?.addEventListener("click", () => {
+      setSidebarGroupExpanded(group, button.getAttribute("aria-expanded") !== "true", true);
+    });
+  });
+
   /* Code copy ------------------------------------------------------------- */
   async function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
