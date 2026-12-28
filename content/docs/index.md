@@ -34,7 +34,7 @@ updated: 2026-12-27
 | 理解编译器 | [编译器内部](/docs/runtime/) |
 | 查命令行选项 | [工具与诊断](/docs/cli-diagnostics/) |
 | 在 VS Code 中使用补全、跳转与诊断 | [VS Code 工具包与最小 LSP](/docs/vscode-lsp/) |
-| 安装或编写原生扩展、使用 jadeer.godot / jadeer-collections | [扩展与可选库](/docs/extensions/) |
+| 安装或编写原生扩展、使用 jadeer.godot / jadeer-collections / jadeer-ecs | [扩展与可选库](/docs/extensions/) |
 | 跟着完整应用或扩展库教程动手做 | [示例](#示例) |
 
 ## 教程系列：从入门到完整项目
@@ -110,6 +110,8 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [扩展教程：用 jadeer.godot_app_bindings 操作控件](/docs/tutorial-godot-bindings/)——38 类生成绑定的 headless 可运行教程（`examples/jadeer_bindings_tour`）
 - [扩展教程：jadeer-ecs 最小 ECS（控制台）](/docs/tutorial-ecs-tour/)——不打开窗口，学 Entity/ComponentStore/World/System（`examples/jadeer_ecs_tour`）
 - [扩展教程：jadeer-collections 常用容器速览](/docs/tutorial-collections-tour/)——Queue/Deque/RingBuffer/LRU/Graph/BitSet/UnionFind（`examples/jadeer_collections_tour`）
+- [扩展教程：jadeer-pathfinding 算法与平滑](/docs/tutorial-pathfinding-tour/)——BFS/DFS/Dijkstra/A*/Greedy/Bidirectional、启发式与 string pulling（`examples/jadeer_pathfinding_tour`）
+- [扩展教程：jadeer-navigation 四种导航方案](/docs/tutorial-navigation-tour/)——GridNavigator、FlowField、WaypointNavigator、PathFollower（`examples/jadeer_navigation_tour`）
 
 ### 工程与参考
 
@@ -127,6 +129,8 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [jadeer godot CLI](/docs/godot-cli/)——用 `jadeer godot init` 创建 Godot 工程，`doctor` 诊断、`info` 查看版本与哈希
 - [jadeer-collections：数据结构库](/docs/jadeer-collections/)——队列、双端队列、环形缓冲、优先队列、LRU 缓存、前缀树、图、位集合、稀疏集合、并查集
 - [jadeer-ecs：实体组件系统](/docs/jadeer-ecs/)——Entity、ComponentStore[T]、Query、System 与 ResourceStore[T]
+- [jadeer-pathfinding：寻路算法库](/docs/jadeer-pathfinding/)——Grid 障碍/地形权重、BFS/DFS/Dijkstra/A*/Greedy/Bidirectional、平滑与加权图
+- [jadeer-navigation：导航与路径规划](/docs/jadeer-navigation/)——GridNavigator、FlowField、WaypointNavigator、PathFollower；依赖 jadeer-pathfinding
 
 ## 文档约定
 
