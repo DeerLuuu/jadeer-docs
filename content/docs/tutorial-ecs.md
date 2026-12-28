@@ -574,7 +574,9 @@ class RenderSystem:
 
 粒子在竞技场内移动并在四壁反弹，不会越过白色卡片边界。`DT = 0.02` 是每帧固定步长，接近实时：粒子速度 50~142 像素/秒，60fps 下每秒移动约 60~170 像素，在 704×386 的场地里横穿需要几秒，肉眼节奏舒适。
 
-![第 5 步：运行 90 帧后粒子位置明显变化，全部留在竞技场白框内，状态栏帧数为 90、粒子 11、句柄 36](/assets/tutorial/ecs-step05-running.png)
+![第 5 步动图：运行中的粒子池，12 个彩色粒子在竞技场白框内反弹；真实窗口连续帧录制，状态栏帧数随时间推进](/assets/tutorial/ecs-step05-running.gif)
+
+> 上图为真实窗口连续帧录制的 GIF 动图（20 帧，约 90ms/帧，循环播放）；下面的静态截图仍可用于对照。录制脚本：`scripts/godot_ecs_particles_gif.ps1`（真实窗口帧 → `scripts/make_gif.py`）。
 
 *图 5-1：`MoveSystem` 更新 ECS 位置、`RenderSystem` 同步到 Godot 节点后的第 90 帧画面；粒子全部在白色竞技场内，句柄数保持 36 左右不变。*
 

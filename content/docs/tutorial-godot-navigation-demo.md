@@ -1,6 +1,6 @@
 ---
 title: 示例：遗迹寻路——jadeer-navigation × jadeer.godot 可视化导航
-description: 一个真实窗口的可视化导航示例：用 jadeer-navigation 的 GridNavigator、FlowField、WaypointNavigator、PathFollower 驱动 16×11 遗迹地图，jadeer.godot 0.5.0 渲染 UI 与动画；素材来自 Kenney Tiny Dungeon（CC0 1.0，随仓库保留 License）。包含三种视角截图、运行方法、素材来源、核心代码与 smoke 协议。
+description: 一个真实窗口的可视化导航示例（含真实连续帧录制的 FlowField / 路点 GIF）：用 jadeer-navigation 的 GridNavigator、FlowField、WaypointNavigator、PathFollower 驱动 16×11 遗迹地图，jadeer.godot 0.5.0 渲染 UI 与动画；素材来自 Kenney Tiny Dungeon（CC0 1.0，随仓库保留 License）。包含三种视角截图、运行方法、素材来源、核心代码与 smoke 协议。
 section: 示例
 order: 9
 updated: 2026-12-29
@@ -8,7 +8,7 @@ updated: 2026-12-29
 
 这是 [`jadeer-navigation`](/docs/jadeer-navigation/) 与 [`jadeer.godot`](/docs/jadeer-godot/) 结合的真实窗口示例：**遗迹寻路 · RELIC ROUTE**。同一张 16×11 地图提供三种可切换的导航视角，所有路径、流场和路点都由导航库实时计算。
 
-![遗迹寻路示例：群体流场视角，8 个战士沿同一 FlowField 朝宝库移动](/assets/godot-navigation-flow.png)
+![遗迹寻路动图：群体流场视角，8 个战士沿同一 FlowField 朝宝库移动并循环](/assets/godot-navigation-flow.gif)
 
 完整代码与资源：
 
@@ -21,6 +21,8 @@ updated: 2026-12-29
 - 项目 fixture：`examples/godot_navigation_demo_project/`（`project.godot`、`main.tscn`、`assets/kenney_tiny_dungeon/`）
 - 一键启动：[run.ps1](https://github.com/DeerLuuu/jadeer-godot/blob/main/examples/godot_navigation_demo/run.ps1)
 - 真实窗口 smoke：`scripts/godot_navigation_smoke.ps1`（主仓库）
+
+下面 FlowField 与路点巡礼两节使用真实 Godot 窗口连续帧录制的 **GIF 动图**（约 10 帧/秒，循环播放）；静态截图保留为 PNG。
 
 ## 三种视角
 
@@ -36,7 +38,7 @@ updated: 2026-12-29
 
 ### 2. 群体流场（`FlowField`）
 
-![FlowField 视角：暗门打开后到目标成本 110、可达 115 格，8 个角色共享同一张积分场与流向](/assets/godot-navigation-flow.png)
+![FlowField 动图：暗门打开后到目标成本 110、可达 115 格，8 个角色共享同一张积分场与流向并持续移动](/assets/godot-navigation-flow.gif)
 
 - `FlowField.build(goal)` 从宝库反向 Dijkstra，生成 `integration` 积分场
 - 地图覆盖层的明暗表示到目标的积分成本；靠近宝库颜色更亮
@@ -47,7 +49,7 @@ updated: 2026-12-29
 
 ### 3. 路点巡礼（`WaypointNavigator` + `PathFollower`）
 
-![Waypoint 视角：命名路点 camp→bridge→sigil→sun→east→vault，路费 250，六个路点，五个路径段；旅人沿路线巡游](/assets/godot-navigation-waypoint.png)
+![Waypoint 动图：命名路点 camp→bridge→sigil→sun→east→vault，路费 250，六个路点，五个路径段；旅人沿路线循环巡游](/assets/godot-navigation-waypoint.gif)
 
 - 路点图（手工路网）：
 
@@ -131,6 +133,19 @@ smoke 文件驱动的 demo 协议（`--demo <workdir>`）：
 ```
 
 这保证截图时机稳定；普通运行时没有这些文件操作，完全交互。
+
+## 录制文档 GIF
+
+两张动图由真实 Godot 窗口连续帧录制（非合成动画）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\godot_navigation_gif.ps1
+```
+
+- 驱动同一套 `--demo` 协议：`go.txt` → FlowField → `flow.txt` → Waypoint → `close.txt`
+- 使用 `Save-M5ClientShot` 抓取 20 帧 × 100ms（`build/godot-navigation/gif/frames`）
+- `scripts/make_gif.py`（Pillow）缩放至 820×542、全局 96 色调色板、循环播放
+- 输出：`build/godot-navigation/gif/godot-navigation-flow.gif` 与 `godot-navigation-waypoint.gif`
 
 ## 核心代码
 
