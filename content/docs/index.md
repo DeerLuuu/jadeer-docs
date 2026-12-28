@@ -114,6 +114,7 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [扩展教程：jadeer-navigation 四种导航方案](/docs/tutorial-navigation-tour/)——GridNavigator、FlowField、WaypointNavigator、PathFollower（`examples/jadeer_navigation_tour`）
 - [示例教程：遗迹寻宝——用 jadeer-navigation 做一个小游戏](/docs/tutorial-godot-navigation-demo/)——9 步渐进式游戏教程：开始/地图/HUD/状态机 → A* 寻路 → PathFollower 行走 → 收集 → 倒计时 → 胜负结算与重开；导航只是其中一步，含真实截图与玩法 GIF
 - [示例教程：状态机实验室——FSM、HFSM 与并行状态机](/docs/tutorial-state-machine-tour/)——地牢之门 FSM / 冒险者 HFSM（嵌套、冒泡、浅深历史）/ 门+冒险者+音乐并行；独立可运行示例 `examples/jadeer_state_machine_tour`
+- [示例教程：黑板实验室——事实、规则与状态机守卫 AI](/docs/tutorial-blackboard-tour/)——类型化黑板、Scope、watcher、上升沿规则、快照，以及与 `jadeer-state-manager` 组合的守卫 AI；独立可运行示例 `examples/jadeer_blackboard_tour`
 
 ### 工程与参考
 
@@ -134,6 +135,7 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [jadeer-pathfinding：寻路算法库](/docs/jadeer-pathfinding/)——Grid 障碍/地形权重、BFS/DFS/Dijkstra/A*/Greedy/Bidirectional、平滑与加权图
 - [jadeer-navigation：导航与路径规划](/docs/jadeer-navigation/)——GridNavigator、FlowField、WaypointNavigator、PathFollower；依赖 jadeer-pathfinding
 - [jadeer-state-manager：FSM、分层状态机与并行状态机](/docs/jadeer-state-manager/)——StateMachine、HierarchicalStateMachine、ParallelStateMachine、守卫/动作/条件、事件冒泡、浅/深历史与并行区域
+- [jadeer-blackboard：类型化共享黑板](/docs/jadeer-blackboard/)——String/int/float/bool/object 事实、Scope、精确/前缀/全量 watcher、上升沿规则、snapshot/restore 与状态机组合
 
 ## 文档约定
 

@@ -583,4 +583,4 @@ Relic Rush 以 vendored 方式内嵌本库：`vendor/state_manager/state_machine
 - 本库**没有**：事件队列、异步/延迟事件、状态图可视化、代码生成、最终状态语义、线程安全
 - 不要在 enter/exit/action 内递归 `send` 同一机器；用 `guard` + `update` 或外部驱动事件
 
-相关页面：[jadeer-state-manager：FSM、分层状态机与并行状态机](/docs/jadeer-state-manager/)、[遗迹寻宝 · Relic Rush 渐进式游戏教程](/docs/tutorial-godot-navigation-demo/)、[jadeer-navigation：导航与路径规划](/docs/jadeer-navigation/)、[扩展与可选库](/docs/extensions/)
+相关页面：[jadeer-state-manager：FSM、分层状态机与并行状态机](/docs/jadeer-state-manager/)、[示例教程：黑板实验室](/docs/tutorial-blackboard-tour/)（状态机与黑板组合的守卫 AI）、[遗迹寻宝 · Relic Rush 渐进式游戏教程](/docs/tutorial-godot-navigation-demo/)、[扩展与可选库](/docs/extensions/)

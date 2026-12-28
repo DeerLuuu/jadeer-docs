@@ -22,6 +22,8 @@ Jadeer 的核心发行版很小：语言、标准库与三个命令行工具。�
 
 状态机：[jadeer-state-manager](/docs/jadeer-state-manager/)（纯 Jadeer 的 FSM / 分层 HFSM / 并行状态机；Relic Rush 第 3 步用它的 `StateMachine` 管游戏循环）；独立渐进教程：[状态机实验室](/docs/tutorial-state-machine-tour/)。
 
+共享事实：[jadeer-blackboard](/docs/jadeer-blackboard/)（类型化黑板、Scope、watcher、上升沿规则与快照）；与状态机组合的渐进教程：[黑板实验室——守卫 AI](/docs/tutorial-blackboard-tour/)。
+
 :::tip CLI 命令扩展
 另一类扩展是**命令行扩展**：独立清单 `jadeer-cli-extension.json` 把 `jadeer <name> ...` 注册进统一 CLI（与本文的运行时清单 `jadeer-extension.json` 完全分离，互不读取）。见 [CLI 命令扩展](/docs/cli-extensions/)：通用发现/帮助/子进程分发/退出码/信任边界；`godot` 命令完整参考见 [jadeer godot CLI](/docs/godot-cli/)（`init/doctor/info/help`）。
 :::

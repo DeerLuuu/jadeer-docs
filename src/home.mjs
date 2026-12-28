@@ -36,7 +36,7 @@ const features = [
   {
     icon: "package",
     title: "可选扩展与桌面 UI",
-    text: "jadeer.godot 0.5.0 带来 M5 UI 平台与 38 类生成绑定；jadeer-ecs、jadeer-collections、jadeer-pathfinding、jadeer-navigation 与 jadeer-state-manager 提供纯 Jadeer 的运行时能力。",
+    text: "jadeer.godot 0.5.0 带来 M5 UI 平台与 38 类生成绑定；jadeer-ecs、jadeer-collections、jadeer-pathfinding、jadeer-navigation、jadeer-state-manager 与 jadeer-blackboard 提供纯 Jadeer 的运行时能力。",
     href: "/docs/extensions/",
     link: "扩展与可选库"
   },
@@ -147,6 +147,22 @@ const examples = [
     title: "jadeer-state-manager",
     text: "StateMachine、HierarchicalStateMachine、ParallelStateMachine 的完整 API、语义与边界。",
     href: "/docs/jadeer-state-manager/",
+    link: "查 API"
+  },
+  {
+    icon: "sparkles",
+    meta: "黑板教程",
+    title: "黑板实验室：事实 → 规则 → 守卫 AI",
+    text: "类型化事实、Scope、watcher、上升沿规则与快照，再与 jadeer-state-manager 组合成读取黑板事实的守卫 AI。",
+    href: "/docs/tutorial-blackboard-tour/",
+    link: "运行教程"
+  },
+  {
+    icon: "layers",
+    meta: "黑板 API",
+    title: "jadeer-blackboard",
+    text: "Blackboard / BlackboardScope / BlackboardRule / BlackboardSnapshot 的完整 API 与边界。",
+    href: "/docs/jadeer-blackboard/",
     link: "查 API"
   }
 ];

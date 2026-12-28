@@ -393,6 +393,7 @@ run.add_region("inner", another_parallel, "ignored")  # Parallel 忽略 initial 
 ## 相关页面
 
 - [示例教程：状态机实验室——FSM、HFSM 与并行状态机](/docs/tutorial-state-machine-tour/)
+- [jadeer-blackboard：类型化共享黑板](/docs/jadeer-blackboard/) 与 [示例教程：黑板实验室](/docs/tutorial-blackboard-tour/)（用黑板事实驱动状态机守卫）
 - [遗迹寻宝 · Relic Rush：渐进式游戏教程](/docs/tutorial-godot-navigation-demo/)
 - [扩展与可选库](/docs/extensions/)
 - [jadeer-navigation：导航与路径规划](/docs/jadeer-navigation/)
