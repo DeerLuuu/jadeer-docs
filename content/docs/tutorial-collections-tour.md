@@ -47,7 +47,7 @@ print(q.pop(), q.pop(), q.is_empty())   # 10 20 true
 
 - `push` 入队尾，`pop` 出队首
 - 还提供 `peek()`、`size()`、`clear()`、`to_array()`、`drain()`
-- 对空队列 `pop`/`peek` 会抛 `HostError`/`Host...`（按错误约定，消息为 `Queue is empty`）
+- 对空队列 `pop`/`peek` 会抛错（消息为 `Queue is empty`）
 
 ## 2. Deque[T]：双端队列
 

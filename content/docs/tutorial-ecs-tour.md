@@ -223,4 +223,4 @@ ECS_TOUR_PASS checks=7 alive=3
 - `World.clear()` 会清空系统/存储/资源；只清实体请逐个 `world.destroy(e)` 或使用延迟销毁（见参考页与 `examples/movement.jde`）
 - 在遍历查询结果时不要直接销毁当前 store；遵守参考页的“迭代安全”规则
 
-相关页面：[jadeer-ecs：实体组件系统](/docs/jadeer-ecs/)、[ECS 弹跳粒子池教程](/docs/tutorial-ecs/)、[扩展与可选库](/docs/extensions/)、[示例与扩展教程](/docs/godot-settings-center/)
+相关页面：[jadeer-ecs：实体组件系统](/docs/jadeer-ecs/)、[ECS 弹跳粒子池教程](/docs/tutorial-ecs/)、[扩展与可选库](/docs/extensions/)、[Settings Center 示例](/docs/godot-settings-center/)
