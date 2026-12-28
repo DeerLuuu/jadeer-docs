@@ -36,7 +36,7 @@ const features = [
   {
     icon: "package",
     title: "可选扩展与桌面 UI",
-    text: "jadeer.godot 0.5.0 带来 M5 UI 平台与 38 类生成绑定；jadeer-ecs、jadeer-collections、jadeer-pathfinding 与 jadeer-navigation 提供纯 Jadeer 的运行时能力。",
+    text: "jadeer.godot 0.5.0 带来 M5 UI 平台与 38 类生成绑定；jadeer-ecs、jadeer-collections、jadeer-pathfinding、jadeer-navigation 与 jadeer-state-manager 提供纯 Jadeer 的运行时能力。",
     href: "/docs/extensions/",
     link: "扩展与可选库"
   },
@@ -132,6 +132,22 @@ const examples = [
     text: "9 步做完一个 20 秒限时寻宝小游戏：状态机、HUD、A* 寻路、收集、倒计时、胜负与重开；导航只是其中一步。",
     href: "/docs/tutorial-godot-navigation-demo/",
     link: "开始做游戏"
+  },
+  {
+    icon: "layers",
+    meta: "状态机教程",
+    title: "状态机实验室：FSM · HFSM · Parallel",
+    text: "地牢之门、分层冒险者与并行潜行三幕：事件冒泡、浅/深历史、并行区域；独立控制台示例与 116 checks 测试。",
+    href: "/docs/tutorial-state-machine-tour/",
+    link: "运行教程"
+  },
+  {
+    icon: "package",
+    meta: "状态机 API",
+    title: "jadeer-state-manager",
+    text: "StateMachine、HierarchicalStateMachine、ParallelStateMachine 的完整 API、语义与边界。",
+    href: "/docs/jadeer-state-manager/",
+    link: "查 API"
   }
 ];
 

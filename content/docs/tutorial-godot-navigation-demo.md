@@ -145,18 +145,38 @@ var relic_cells: Array[GridPos] = [GridPos.new(13, 8), GridPos.new(13, 1), GridP
 
 ---
 
-## 第 3 步：状态机、HUD 与可点击按钮
+## 第 3 步：用 jadeer-state-manager 管游戏状态、HUD 与按钮
 
-现在加入真正的「游戏感」：状态机、计时器、圣物计数、得分和按钮状态。
-
-`NavigationWindow` 的四个状态：
+现在加入真正的「游戏感」：状态机、计时器、圣物计数、得分和按钮状态。用 `jadeer-state-manager` 的扁平 `StateMachine` 管理游戏循环，而不是散落的整数标志。
 
 ```jadeer
-const STATE_READY: int = 0
-const STATE_PLAYING: int = 1
-const STATE_WIN: int = 2
-const STATE_LOSE: int = 3
+from vendor.state_manager.state_machine import StateMachine
+
+var fsm: StateMachine = StateMachine.new()
+
+func _setup_state_machine() -> void:
+    self.fsm.add_state("ready")
+    self.fsm.add_state("playing")
+    self.fsm.add_state("win")
+    self.fsm.add_state("lose")
+    self.fsm.add_transition("ready", "playing", "start")
+    self.fsm.add_transition("playing", "win", "win")
+    self.fsm.add_transition("playing", "lose", "timeout")
+    self.fsm.add_transition("win", "ready", "retry")
+    self.fsm.add_transition("lose", "ready", "retry")
+    self.fsm.add_transition("*", "ready", "reset")   # 任意状态都能重置
+    self.fsm.start("ready")
 ```
+
+状态迁移：
+
+```text
+ready --start--> playing --win--> win --retry--> ready
+                     └--timeout--> lose --retry--> ready
+任意状态 --reset--> ready
+```
+
+`jadeer-state-manager` 是独立纯 Jadeer 库（`S:\jadeer-libs\state-manager`）；`run.ps1` / smoke / GIF 脚本会把它的 `src` 复制为 `vendor/state_manager/` 并把 `from src.` 改写成 `from vendor.state_manager.`，不需要 Godot 或 native 依赖。API 详见 [jadeer-state-manager](/docs/jadeer-state-manager/)、渐进教程见 [状态机实验室](/docs/tutorial-state-machine-tour/)。
 
 侧边栏上方是 HUD，三个数字用 `LabelBindings.set_text` 实时更新：
 
@@ -176,7 +196,7 @@ for i in range(self.relic_buttons.size()):
     if self.relic_taken[i]:
         text = self.relic_names[i] + " · 已取得"
     ButtonBindings.set_text(self.relic_buttons[i], text)
-    var disabled: bool = self.state != STATE_PLAYING or self.moving or self.relic_taken[i]
+    var disabled: bool = not self.fsm.is_state("playing") or self.moving or self.relic_taken[i]
     BaseButtonBindings.set_disabled(self.relic_buttons[i], disabled)
 ```
 
@@ -218,7 +238,7 @@ func find_raw_path(start: GridPos, goal: GridPos) -> NavPath:
 
 ```jadeer
 func _choose_relic(i: int) -> void:
-    if self.state != STATE_PLAYING or self.moving or self.relic_taken[i]:
+    if not self.fsm.is_state("playing") or self.moving or self.relic_taken[i]:
         return
     self._start_move(self.map.relic_cells[i], i)
 ```
@@ -260,11 +280,11 @@ self.walker.set_grid_path(p.points)
 
 ```jadeer
 func on_process() -> void:
-    if self.state == STATE_PLAYING:
+    if self.fsm.is_state("playing"):
         if not (self.demo_mode and self.demo_waiting):
             self.time_left -= FRAME_DT
             ...
-        if self.state == STATE_PLAYING and self.moving:
+        if self.fsm.is_state("playing") and self.moving:
             self.walker.advance(FRAME_DT)
             self._sync_hero()
             if self.walker.finished:
@@ -316,7 +336,7 @@ if arrived_kind >= 0 and arrived_kind <= 2:
 ButtonBindings.set_text(self.btn_return, "返回营地")
 if self.relics_collected < 3:
     ButtonBindings.set_text(self.btn_return, "返回营地 · 还差 " + String(3 - self.relics_collected) + " 件")
-BaseButtonBindings.set_disabled(self.btn_return, self.state != STATE_PLAYING or self.moving or self.relics_collected < 3)
+BaseButtonBindings.set_disabled(self.btn_return, not self.fsm.is_state("playing") or self.moving or self.relics_collected < 3)
 ```
 
 集齐 3 件后，「返回营地」变为可用；点击后 `_choose_camp()` 走 `_start_move(self.map.camp, 3)`。
@@ -332,7 +352,7 @@ BaseButtonBindings.set_disabled(self.btn_return, self.state != STATE_PLAYING or 
 计时器是玩法循环的压力来源。`on_process()` 每帧推进固定步长：
 
 ```jadeer
-if self.state == STATE_PLAYING:
+if self.fsm.is_state("playing"):
     if not (self.demo_mode and self.demo_waiting):
         self.time_left -= FRAME_DT
         if self.time_left <= 0.0:
@@ -356,7 +376,9 @@ func _tick_timer() -> void:
 
 ```jadeer
 func _on_time_up() -> void:
-    self.state = STATE_LOSE
+    if not self.fsm.is_state("playing"):
+        return
+    self.fsm.send("timeout")          # playing -> lose
     self.time_left = 0.0
     self.moving = false
     ...
@@ -378,8 +400,8 @@ func _on_time_up() -> void:
 
 ```jadeer
 elif arrived_kind == 3:
-    self.state = STATE_WIN
     self.score = self.relics_collected * 100 + int(self.time_left * 10.0)
+    self.fsm.send("win")              # playing -> win
     self._update_ui()
     self._show_win_modal()
 ```
@@ -505,8 +527,8 @@ scripts/make_gif.py                  Pillow 合成
 职责边界：
 
 - `TempleMap` 只负责地图/导航，不依赖 UI
-- `NavigationWindow` 负责游戏状态、时间、目标、收集、结算、UI 与清理
-- `PathFollower` 只负责沿路径移动；它不是整个游戏
+- `NavigationWindow` 负责游戏状态（`StateMachine`）、时间、目标、收集、结算、UI 与清理
+- `StateMachine`（`jadeer-state-manager`）只负责游戏状态迁移；`PathFollower` 只负责沿路径移动；它们都不是整个游戏
 - CC0 素材只影响表现，不进入游戏规则
 
 ## 可以继续扩展

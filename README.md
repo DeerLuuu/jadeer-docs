@@ -47,7 +47,8 @@ content/docs/
 │   ├── tutorial-collections-tour.md              扩展教程：jadeer-collections 常用容器速览
 │   ├── tutorial-pathfinding-tour.md              扩展教程：jadeer-pathfinding 算法与平滑
 │   ├── tutorial-navigation-tour.md               扩展教程：jadeer-navigation 四种导航方案
-│   └── tutorial-godot-navigation-demo.md          示例教程：遗迹寻宝——用 jadeer-navigation 做一个小游戏
+│   ├── tutorial-godot-navigation-demo.md          示例教程：遗迹寻宝——用 jadeer-navigation 做一个小游戏
+│   └── tutorial-state-machine-tour.md             示例教程：状态机实验室——FSM、HFSM 与并行状态机
 └── 工程与参考
     ├── cli-diagnostics.md                         工具与诊断
     ├── runtime.md                                 编译器内部
@@ -63,10 +64,11 @@ content/docs/
     ├── cli-extensions.md                          CLI 命令扩展（jadeer-cli-extension.json）
     ├── godot-cli.md                               jadeer godot CLI：项目初始化、诊断与信息
     ├── jadeer-pathfinding.md                      jadeer-pathfinding：寻路算法库
-    └── jadeer-navigation.md                       jadeer-navigation：导航与路径规划
+    ├── jadeer-navigation.md                       jadeer-navigation：导航与路径规划
+    └── jadeer-state-manager.md                    jadeer-state-manager：FSM、分层状态机与并行状态机
 ```
 
-共 48 篇：入门 10 篇（总览、快速开始、项目结构与七篇教程）、语言指南 14 篇、示例 9 篇、工程与参考 15 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
+共 50 篇：入门 10 篇（总览、快速开始、项目结构与七篇教程）、语言指南 14 篇、示例 10 篇、工程与参考 16 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
 
 每篇文档顶部的 front matter 决定它属于哪个分组、如何排序：
 

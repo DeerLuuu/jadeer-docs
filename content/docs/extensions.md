@@ -20,6 +20,8 @@ Jadeer 的核心发行版很小：语言、标准库与三个命令行工具。�
 
 可视化游戏教程：[遗迹寻宝——用 jadeer-navigation 做一个小游戏](/docs/tutorial-godot-navigation-demo/)（渐进式 9 步：状态机、HUD、A* 寻路、收集、倒计时、胜负与重开；CC0 Kenney 素材与截图）。
 
+状态机：[jadeer-state-manager](/docs/jadeer-state-manager/)（纯 Jadeer 的 FSM / 分层 HFSM / 并行状态机；Relic Rush 第 3 步用它的 `StateMachine` 管游戏循环）；独立渐进教程：[状态机实验室](/docs/tutorial-state-machine-tour/)。
+
 :::tip CLI 命令扩展
 另一类扩展是**命令行扩展**：独立清单 `jadeer-cli-extension.json` 把 `jadeer <name> ...` 注册进统一 CLI（与本文的运行时清单 `jadeer-extension.json` 完全分离，互不读取）。见 [CLI 命令扩展](/docs/cli-extensions/)：通用发现/帮助/子进程分发/退出码/信任边界；`godot` 命令完整参考见 [jadeer godot CLI](/docs/godot-cli/)（`init/doctor/info/help`）。
 :::
