@@ -430,7 +430,7 @@ class ParticleWorld:
     var world: World = World.new()
     var arena: int = 0
     var theme: ArenaTheme = ArenaTheme.new()
-    var bounds: Bounds = Bounds.new(16.0, 60.0, 692.0, 418.0)
+    var bounds: Bounds = Bounds.new(0.0, 0.0, 684.0, 366.0)
     var pos: ComponentStore[Position] = ComponentStore[Position].new()
     var vel: ComponentStore[Velocity] = ComponentStore[Velocity].new()
     var life: ComponentStore[Lifetime] = ComponentStore[Lifetime].new()
@@ -459,6 +459,8 @@ class ParticleWorld:
 ```
 
 `register_component[T]` 返回同一个 store 句柄，`World` 因此能在 `destroy` 时清理实体在所有 store 中的组件；`ResourceStore[int]` 用于第 6 步的帧计数。
+
+注意 `bounds` 的四个数：粒子是 `add_child(self.arena, panel)` 挂在竞技场下的，`Position` 与 `control_set_position` 用的都是**相对竞技场的局部坐标**。竞技场尺寸是 704×386，粒子尺寸 20×20，所以粒子左上角的合法范围是 `(0, 0)` 到 `(704 - 20, 386 - 20) = (684, 366)`。如果误填屏幕绝对坐标，粒子就会在右边缘和底部跑出框。
 
 在 `ParticleWindow.build()` 末尾加两行并调节状态栏：
 
@@ -549,7 +551,7 @@ class RenderSystem:
         if self.paused:
             return
         self.frame += 1
-        self.world.update(0.35)
+        self.world.update(0.02)
         self._update_status()
 ```
 
@@ -557,11 +559,11 @@ class RenderSystem:
 
 ### ▶ 运行检查
 
-粒子在竞技场内移动并在四壁反弹；`dt = 0.35` 让每帧位移肉眼可见，便于观察与截图。
+粒子在竞技场内移动并在四壁反弹，不会越过白色卡片边界。`DT = 0.02` 是每帧固定步长，接近实时：粒子速度 50~142 像素/秒，60fps 下每秒移动约 60~170 像素，在 704×386 的场地里横穿需要几秒，肉眼节奏舒适。
 
-![第 5 步：运行 30 帧后粒子位置明显变化，状态栏帧数为 30、句柄数仍为 37](/assets/tutorial/ecs-step05-running.png)
+![第 5 步：运行 90 帧后粒子位置明显变化，全部留在竞技场白框内，状态栏帧数为 90、粒子 11、句柄 36](/assets/tutorial/ecs-step05-running.png)
 
-*图 5-1：`MoveSystem` 更新 ECS 位置、`RenderSystem` 同步到 Godot 节点后的第 30 帧画面；句柄数保持 37 不变。*
+*图 5-1：`MoveSystem` 更新 ECS 位置、`RenderSystem` 同步到 Godot 节点后的第 90 帧画面；粒子全部在白色竞技场内，句柄数保持 36 左右不变。*
 
 ✅ **检查点**：粒子运动、反弹正常，`live_handle_count()` 不随帧数增长。
 
@@ -621,9 +623,9 @@ class SpawnSystem:
 
 ### ▶ 运行检查
 
-长时间运行后状态栏仍显示 `粒子 12 | Godot 句柄 37`，没有泄漏；点击「重置」「加 5 个」后状态栏提示同步变化。
+长时间运行后状态栏的粒子数在 11~12 之间浮动（到期与补充交替），`Godot 句柄` 稳定在 36~37，没有泄漏；点击「重置」「加 5 个」后状态栏提示同步变化。
 
-✅ **检查点**：粒子数量稳定在 12，节点句柄数不随运行时间增长。
+✅ **检查点**：粒子数在 11~12 之间（到期与补充交替），节点句柄数不随运行时间增长。
 
 ---
 
@@ -662,7 +664,7 @@ class SpawnSystem:
         self._say("ecs-particles: live-before-shutdown=" + String(live_handle_count()) + " subs=" + String(ui_subscription_count()) + " input_handlers=" + String(ui_input_handler_count()))
 ```
 
-`main.jde` 解析 `--demo <dir>`（来自 `std.env.args`），把目录交给 `window.build(demo_dir)`。`_demo_step` 按 `go.txt` → 跑 30 帧 → `go2.txt` → 用 `ui_emit_signal(reset_btn, UI_SIGNAL_BUTTON_PRESSED)` 触发真实按钮回调 → 跑 20 帧 → `go3.txt` → `ui_request_quit()` 的节奏推进，烟雾测试脚本据此在固定时机抓图。
+`main.jde` 解析 `--demo <dir>`（来自 `std.env.args`），把目录交给 `window.build(demo_dir)`。`_demo_step` 按 `go.txt` → 跑 90 帧 → `go2.txt` → 用 `ui_emit_signal(reset_btn, UI_SIGNAL_BUTTON_PRESSED)` 触发真实按钮回调 → 跑 20 帧 → `go3.txt` → `ui_request_quit()` 的节奏推进，烟雾测试脚本据此在固定时机抓图。
 
 ### ▶ 运行真实窗口烟雾测试
 
@@ -676,16 +678,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\godot_ecs_particles_
 
 ```text
 built ...particles.jbc (171156 bytes)
-window title confirmed; initial screenshot colours=45
-running screenshot colours=45
-reset screenshot colours=40
+window title confirmed; initial screenshot colours=44
+running screenshot colours=42
+reset screenshot colours=39
 ecs-particles: ready demo=true
-ecs-particles: demo frame30 alive=12 handles=37
+ecs-particles: demo frame90 alive=11 handles=36
 ecs-particles: demo reset-spawn ok alive=12 handles=37
 ecs-particles: demo ok
 ecs-particles: live-before-shutdown=0 subs=0 input_handlers=0
 godot_ecs_particles: ok
-GODOT_ECS_PARTICLES_SMOKE_PASS; exit=0; colors1=45; colors2=45; colors3=40
+GODOT_ECS_PARTICLES_SMOKE_PASS; exit=0; colors1=44; colors2=42; colors3=39
 ```
 
 脚本会抓三张真实窗口截图：
@@ -727,6 +729,12 @@ scripts/godot_ecs_particles_smoke.ps1   真实窗口烟雾测试与截图
 
 **窗口一闪而过？**  
 第 1、2 步的 `on_process` 直接调用 `ui_request_quit()`；从第 4 步起窗口会持续运行，只有 demo 模式完成后才自动退出。
+
+**粒子会跑出白色竞技场？**  
+检查 `Bounds` 用的是哪套坐标。粒子挂在竞技场 `Panel` 下，`Position` 与 `control_set_position` 都是相对竞技场的局部坐标；`Bounds.new(0.0, 0.0, 684.0, 366.0)` 才是正确范围（704×386 减去粒子 20×20）。填屏幕绝对坐标会让粒子整体偏移并越过右下边界。
+
+**粒子动得太快或太慢？**  
+速度感由 `ParticleWindow` 里的固定步长 `DT` 决定：每帧调用 `world.update(DT)`，`DT = 0.02` 接近实时；调大 `DT` 变快、调小变慢，不需要改 `MoveSystem`。
 
 **`Godot 句柄` 数为什么会涨？**  
 `jadeer.godot` 的节点与 StyleBox/Object 都是 `int` 句柄，不受 Jadeer GC 管理。`ArenaTheme` 缓存 6 个粒子 StyleBox 就是为了避免每生成一个粒子新建一份资源；退出前 `cleanup()` 按逆序释放全部句柄与主题资源，`live_handle_count()` 应为 0。
