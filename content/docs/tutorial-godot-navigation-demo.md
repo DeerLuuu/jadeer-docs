@@ -450,7 +450,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\godot_navigation_gif
 ```
 
 - 驱动 `start.txt` + `go.txt`，在日轮圣物路线上抓取真实窗口连续帧
-- `scripts/make_gif.py`（Pillow）合成 780×516 GIF，循环播放
+- `scripts/make_gif.py`（Pillow）合成 720×476 GIF，循环播放
 - 输出：`build/godot-navigation/gif/relic-rush-gameplay.gif`（也就是本页顶部的动图）
 
 ---
