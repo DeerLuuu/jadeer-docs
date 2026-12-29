@@ -209,15 +209,60 @@ JBC: wrote .\hello\app\main_direct.jbc bytes 1102 modules 5 functions 5 classes 
 
 ## 项目清单 jadeer.json
 
-项目模式除了用 `--sema-root` 指定，还可以在项目根放一个 `jadeer.json`：
+`jadeer new` / `init` 会生成一份最小的 `jadeer.json`；它是项目的可选配置清单，不是包管理器清单（没有依赖、版本或远程下载）。当前支持的字段：
 
 ```json
 {
-  "semaRoot": "."
+  "$schema": "https://example.invalid/jadeer.schema.json",
+  "name": "my-app",
+  "description": "My Jadeer project",
+  "semaRoot": ".",
+  "entry": "app/main.jde",
+  "build": {
+    "outDir": "build",
+    "artifactName": "my-app.jbc"
+  },
+  "run": {
+    "maxSteps": 100000
+  }
 }
 ```
 
-没有给 `--sema-root` 时，`jadeer build` / `check` / `run` 从入口文件所在目录逐级向上查找最近的 `jadeer.json`，用它的 `semaRoot`（相对清单所在目录）作为源码根；省略 `semaRoot` 时清单所在的目录就是源码根。显式的 `--sema-root` 优先于清单；清单无法解析或 `semaRoot` 不是非空字符串时以退出码 3 失败。`jadeer new` / `init` 会自动生成这份 `{ "semaRoot": "." }` 模板；`init` 只补写缺失的清单，不覆盖已有配置。它当前只记录源码根，不是包清单。
+| 字段 | 类型 | 含义 |
+|---|---|---|
+| `$schema` | 非空字符串，可选 | JSON Schema 地址，给编辑器/工具提示用；`jadeer` 不会联网读取它 |
+| `name` | 非空字符串，可选 | 项目名称元数据；当前不改变编译行为 |
+| `description` | 字符串，可选 | 项目描述元数据；当前不改变编译行为 |
+| `semaRoot` | 非空字符串或 `null`，可选 | 源码根；相对清单目录或绝对路径；省略/`null` 时是清单所在目录 |
+| `entry` | 非空字符串，可选 | 默认入口，相对清单目录或绝对路径；`build` / `check` / `run` / `symbols` 未给入口参数时使用 |
+| `build.outDir` | 非空字符串，可选 | `jadeer build` 未给 `-o` 时的输出目录，相对清单目录或绝对路径；缺失目录会自动创建 |
+| `build.artifactName` | 非空文件名，可选 | 输出文件名；不能包含 `/` 或 `\`，不能是 `.` 或 `..`；建议以 `.jbc` 结尾 |
+| `run.maxSteps` | `"unlimited"` 或非负整数，可选 | `jadeer run` 的默认 VM 步数预算；命令行 `--max-steps` 优先 |
+
+规则：
+
+- 未知字段（包括 `build` / `run` 内的未知字段）被忽略，便于向前兼容。
+- 清单必须是 JSON 对象；字段类型/取值不合法时退出码 3，stderr 为 `jadeer: error: invalid jadeer.json: <路径>: <原因>`。
+- `semaRoot` 省略或为 `null` 时使用清单目录；显式字符串必须是有效路径。
+- `entry` 省略时，若命令行也没有入口参数，则 `build` / `check` / `run` / `symbols` 以退出码 2 报 `missing entry file (no 'entry' in jadeer.json)`；没有清单时仍报原有的 `missing entry file`。
+- `build` 输出优先级：显式 `-o` > 清单 `build.outDir` / `build.artifactName` > 默认（入口路径的 `.jde` 换成 `.jbc`）。
+  - 只设置 `outDir`：文件名取入口的 basename（`.jde` → `.jbc`），写入 `outDir`。
+  - 只设置 `artifactName`：写入清单所在目录。
+  - 两者都设置：写入 `outDir/artifactName`。
+  - 显式 `-o` 时不使用清单的构建输出配置，也不会自动创建清单的 `outDir`。
+- `run.maxSteps` 接受 JSON 字符串 `"unlimited"` 或非负 JSON 整数；`--max-steps` 显式给出时覆盖清单值。负数、浮点数、数字字符串和其它值均为配置错误。
+- `name` / `description` / `$schema` 当前只做类型校验与元数据保留用途，不改变编译/运行行为。
+
+### 清单发现与优先级
+
+| 情况 | 行为 |
+|---|---|
+| 给了入口参数、没有 `--sema-root` | 从入口所在目录向上查找最近 `jadeer.json`；使用它的 `semaRoot`、`build`、`run` 等配置；显式入口覆盖 `entry` |
+| 没给入口参数 | 从当前目录向上查找最近 `jadeer.json` 并读取 `entry`；同时使用其 `semaRoot` / `build` / `run` 配置 |
+| 给了入口参数和 `--sema-root` | 按原有行为**绕过清单发现**；`--sema-root` 指定源码根 |
+| 没有入口参数但有 `--sema-root` | 仍需要清单提供 `entry`；`--sema-root` 覆盖清单 `semaRoot`，其它字段仍生效 |
+| 没有入口、没有清单 | 退出码 2，`missing entry file` |
+| 有入口、没有清单 | 单文件模式（需要项目模式时用 `--sema-root` 或创建 `jadeer.json`） |
 
 ```text
 myapp\
@@ -227,10 +272,11 @@ myapp\
 ```
 
 ```powershell
-jadeer run .\app\main.jde       # 自动发现 jadeer.json，以 myapp 为源码根
+jadeer run                 # 使用 jadeer.json 的 entry（若配置）
+jadeer run .\app\main.jde  # 显式入口优先
 ```
 
-这让“把第三方库的源码复制到项目根下”的做法不需要每次都写 `--sema-root`，例如[扩展与可选库](/docs/extensions/)里介绍的库。
+`jadeer new` / `init` 生成最小清单 `{\n  "semaRoot": "."\n}\n`；`init` 只补写缺失的清单，不覆盖已有自定义清单。
 
 ## 查看编译器的中间结果
 

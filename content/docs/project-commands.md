@@ -128,7 +128,7 @@ func main() -> void:
 
 - `init` 写入的模板与 `new` 完全相同（第一行注释仍是 `created by jadeer new.`），所以两种方式生成的文件可以互相幂等识别。
 - `jadeer.json` 让项目进入项目模式；`jadeer run main.jde` 仍可单文件运行，而多文件项目会自动使用该清单的 `semaRoot`。
-- 当前项目清单只读取 `semaRoot`，未知字段会被忽略。
+- 当前支持的项目清单字段：`$schema`、`name`、`description`、`semaRoot`、`entry`、`build.outDir`、`build.artifactName`、`run.maxSteps`；未知字段会被忽略。字段类型、优先级与默认值见[项目结构：项目清单](/docs/project-structure/#项目清单-jadeerjson)。
 - 在项目目录内 `jadeer check main.jde` → 退出码 0，stdout `jadeer: check ok: main.jde`；`jadeer run main.jde` → 退出码 0，stdout 精确为 `Hello, Jadeer!` 加一个换行，stderr 为空。
 - 模板不导入任何模块，只用到最基本的函数声明与 `print`，可以直接编译运行。
 

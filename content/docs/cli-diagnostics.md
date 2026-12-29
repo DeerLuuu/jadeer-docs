@@ -84,7 +84,7 @@ cd .\demo; ..\build\Release\jadeer.exe run main.jde; cd ..
 
 ### 项目清单 jadeer.json
 
-没有给 `--sema-root` 时，`build` / `check` / `run` 会从入口文件所在目录开始逐级向上查找名为 `jadeer.json` 的文件，**最近的一份生效**：
+没有给 `--sema-root` 时，`build` / `check` / `run` / `symbols` 从入口文件所在目录开始逐级向上查找名为 `jadeer.json` 的文件，**最近的一份生效**；未给入口参数时从当前目录向上查找：
 
 ```json
 {
@@ -93,9 +93,10 @@ cd .\demo; ..\build\Release\jadeer.exe run main.jde; cd ..
 ```
 
 - `semaRoot` 是相对清单所在目录（或绝对）的源码根路径；省略或为 `null` 时，清单所在的目录就是源码根。
-- 找到清单就进入项目模式，诊断文档里的 `mode` 是 `project`、`semaRoot` 是解析后的绝对路径；显式给出 `--sema-root` 时以选项为准，不再查找清单。
-- 清单读取失败、不是合法 JSON、顶层不是对象，或 `semaRoot` 不是非空字符串，都以退出码 3 失败，stderr 是 `jadeer: error: invalid jadeer.json: <路径>: <原因>`（读不到时是 `cannot read jadeer.json: …`）。文件开头的 UTF-8 BOM 会被忽略，未知字段不影响。
-- `jadeer new` / `init` 现在会生成这个文件（内容 `{"semaRoot": "."}`）；`init` 只补写缺失的 `jadeer.json`，不覆盖已有配置。它当前只告诉 `jadeer` 源码根在哪里，不是包清单：没有依赖、版本或构建配置，未知字段会被忽略。
+- 找到清单就进入项目模式，诊断文档里的 `mode` 是 `project`、`semaRoot` 是解析后的绝对路径。显式给出 `--sema-root` 且给出入口时以选项为准并绕过清单；没有入口时需要清单提供 `entry`，`--sema-root` 覆盖 `semaRoot`。
+- 清单读取失败、不是合法 JSON、顶层不是对象，或字段类型/取值不合法，都以退出码 3 失败，stderr 是 `jadeer: error: invalid jadeer.json: <路径>: <原因>`（读不到时是 `cannot read jadeer.json: …`）。文件开头的 UTF-8 BOM 会被忽略，未知字段不影响。
+- 支持的字段：`$schema`、`name`、`description`、`semaRoot`、`entry`、`build.outDir`、`build.artifactName`、`run.maxSteps`。`entry` 在未给入口参数时作为默认入口；`build` 字段决定未给 `-o` 时的默认输出；`run.maxSteps` 是未给 `--max-steps` 时的默认步数预算。完整类型、优先级与错误规则见[项目结构：项目清单](/docs/project-structure/#项目清单-jadeerjson)。
+- `jadeer new` / `init` 会生成最小清单（内容 `{"semaRoot": "."}`）；`init` 只补写缺失的 `jadeer.json`，不覆盖已有配置。它不是包清单：没有依赖、版本或远程下载。
 
 典型用法是把第三方库的源码放在项目根下，在根目录放一份 `jadeer.json`，之后在项目里的任何子目录运行 `jadeer run <入口>` 都不需要再写 `--sema-root`：
 
