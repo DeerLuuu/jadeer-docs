@@ -276,7 +276,7 @@ jadeer run                 # 使用 jadeer.json 的 entry（若配置）
 jadeer run .\app\main.jde  # 显式入口优先
 ```
 
-`jadeer new` / `init` 生成最小清单 `{\n  "semaRoot": "."\n}\n`；`init` 只补写缺失的清单，不覆盖已有自定义清单。
+`jadeer new` / `init` 生成的默认清单包含：`name`（取目标目录名）、`description: ""`、`semaRoot: "."`、`entry: "main.jde"`、`build.outDir: "build"`、`build.artifactName: "main.jbc"`、`run.maxSteps: "unlimited"`；`init` 只补写缺失的清单，不覆盖已有自定义清单。`$schema` 默认不写入（当前没有发布的 JSON Schema URL）。
 
 ## 查看编译器的中间结果
 

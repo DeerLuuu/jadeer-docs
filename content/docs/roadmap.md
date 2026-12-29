@@ -226,7 +226,7 @@ updated: 2026-12-27
 | 更多平台 | 把 Linux 与 macOS 纳入正式验证与发布范围 |
 | 编辑器体验 | 在已交付的最小 LSP / VS Code 工具包（0.11.0）基础上，继续完善跨文件导航、引用/重命名、代码动作与更多语法支持 |
 | 语言服务器与调试 | 扩展最小 LSP（跨文件/项目符号索引、workspaceSymbol、semanticTokens、pull diagnostics 等）与调试器；补齐 REPL 等交互式工具 |
-| 项目与包管理 | 在 `jadeer.json`（目前只记录源码根）之上提供项目配置、依赖管理与包解析；保持 `new`/`init` 模板与统一命令的兼容 |
+| 项目与包管理 | 在 `jadeer.json`（当前已支持项目元数据、semaRoot、entry、build/run 默认值）之上提供依赖管理与包解析；保持 `new`/`init` 模板与统一命令的兼容 |
 
 ### 远期：更强的语言能力
 

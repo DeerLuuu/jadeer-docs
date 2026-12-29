@@ -18,7 +18,7 @@ cd demo
 ..\jadeer.exe run main.jde
 ```
 
-最后一条命令输出 `Hello, Jadeer!`。`jadeer new <path>` 创建新目录并写入固定的 `main.jde` 与 `jadeer.json` 模板：目标是新目录或已存在的空目录，缺失的父目录会自动创建；不覆盖已有文件，不生成 git 仓库，不联网。`jadeer init [path]` 在已有目录中补上同一个 `main.jde` 与缺失的 `jadeer.json`：默认当前目录，绝不创建目录；已有 `main.jde` 只有与模板逐字节相同时才幂等成功，已有 `jadeer.json` 不会被覆盖。完整规则见[项目命令 new / init](/docs/project-commands/)。
+最后一条命令输出 `Hello, Jadeer!`。`jadeer new <path>` 创建新目录并写入固定的 `main.jde` 模板与 `jadeer.json` 默认清单（`name` 取目标目录名）：目标是新目录或已存在的空目录，缺失的父目录会自动创建；不覆盖已有文件，不生成 git 仓库，不联网。`jadeer init [path]` 在已有目录中补上同一个 `main.jde` 与缺失的 `jadeer.json`：默认当前目录，绝不创建目录；已有 `main.jde` 只有与模板逐字节相同时才幂等成功，已有 `jadeer.json` 不会被覆盖。完整规则见[项目命令 new / init](/docs/project-commands/)。
 
 :::tip 在 VS Code 里写 Jadeer
 仓库根的 VS Code 扩展（0.11.0）默认启用**最小 LSP**：补全、hover、单文件跳转、文档符号、折叠与来自统一 native `jadeer` 的诊断，无需 `npm install`。安装、设置（`jadeer.lsp.*`，复用 `jadeer.toolkit.cliPath`）与已知限制见 [VS Code 工具包与最小 LSP](/docs/vscode-lsp/)。这不影响纯 native 运行链路：编译器、VM、固定点均未改变。
@@ -124,7 +124,7 @@ New-Item -ItemType Directory -Path .\out -Force | Out-Null   # 后面的 out 输
 - `check --json` 与 `--diagnostics-json <路径>` 产出 **schemaVersion 1** 的紧凑 JSON 文档：`ok`、`summary`、`diagnostics[]`（`severity`/`phase`/`code`/`message`/`module` 与可选的 `file`/`span`）等；成功时是合法的空诊断文档。完整字段说明见[工具与诊断](/docs/cli-diagnostics/#结构化诊断-jsonschemaversion-1)。`--diagnostics-json` 只适用于 `build` / `check` / `run`，`new` / `init` 不接受它。
 - 多模块项目要加 `--sema-root <项目根>`，入口必须位于该目录下：`jadeer run .\hello\app\main.jde --sema-root .\hello`。示例项目与导入规则见[项目结构](/docs/project-structure/)。
 - `JADEER_STAGE1` / `JADEER_VM` 可覆盖工具链定位（显式覆盖无效即退出 3，不回退）。`JADEER_SOURCE_ROOT` 是旧布局的可选覆盖：显式设置但目录中没有可读的 `compiler/src/lexer/unicode_scalars.txt` 时仍退出 3；未设置时不需要源码根。
-- 项目创建：`jadeer new <path>` / `jadeer init [path]` 生成固定的 `main.jde` 与 `jadeer.json` 模板，不生成 git 仓库或依赖清单；它们只接受 `-h` / `--help` 这类帮助选项，详见[项目命令 new / init](/docs/project-commands/)。
+- 项目创建：`jadeer new <path>` / `jadeer init [path]` 生成固定的 `main.jde` 与 `jadeer.json` 默认清单，不生成 git 仓库或依赖清单；它们只接受 `-h` / `--help` 这类帮助选项，详见[项目命令 new / init](/docs/project-commands/)。
 
 ### 底层等效命令（`jadeer-vm` + `stage1.jbc`）
 
