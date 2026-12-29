@@ -102,7 +102,7 @@ jadeer: compilation failed: 1 error(s), 0 warning(s)
 
 ## 可选库怎样使用
 
-可选库是普通的 Jadeer 源码，不需要清单或动态库。把库的源码目录放进项目的源码根，再用 `from <路径> import ...` 导入；项目根放一个 `jadeer.json`（内容是 `{ "semaRoot": "." }`）可以让 `jadeer run` / `build` / `check` 自动进入项目模式，省掉 `--sema-root`。
+可选库是普通的 Jadeer 源码，不需要清单或动态库。把库的源码目录放进项目的源码根，再用 `from <路径> import ...` 导入；项目根的 `jadeer.json`（`jadeer new` / `init` 自动生成，内容是 `{ "semaRoot": "." }`）可以让 `jadeer run` / `build` / `check` 自动进入项目模式，省掉 `--sema-root`。
 
 `jadeer-collections` 的模块在 `src/` 下，所以写成 `from src.queue import Queue`；`jadeer.godot` 是单个文件 `jadeer/godot.jde`，所以写成 `from jadeer.godot import init`。它内部会 `from std.godot import ...`，因此同时需要对应的原生扩展在查找路径上。
 

@@ -85,7 +85,7 @@ cd demo
 
 如果 `jadeer.exe` 位于源码仓库的 `build\Release` 下，把上面的 `.\jadeer.exe` 换成 `.\build\Release\jadeer.exe`（先回到仓库根，再按同样的顺序执行）。
 
-已有目录用 `jadeer init [path]` 补上同一个 `main.jde`（默认当前目录；不创建目录；不覆盖内容不同的 `main.jde`）。两者只生成 `main.jde`，不生成 `.git`、`.gitignore`、README 或任何项目清单；完整规则、输出、退出码与幂等/冲突行为见[项目命令](/docs/project-commands/)。
+已有目录用 `jadeer init [path]` 补上同一个 `main.jde` 与缺失的 `jadeer.json`（默认当前目录；不创建目录；不覆盖内容不同的 `main.jde` 或已有 `jadeer.json`）。两者生成 `main.jde` 与 `jadeer.json` 两个文件，不生成 `.git`、`.gitignore`、README 或包管理器清单；完整规则、输出、退出码与幂等/冲突行为见[项目命令](/docs/project-commands/)。
 
 ## 多文件项目
 
@@ -217,7 +217,7 @@ JBC: wrote .\hello\app\main_direct.jbc bytes 1102 modules 5 functions 5 classes 
 }
 ```
 
-没有给 `--sema-root` 时，`jadeer build` / `check` / `run` 从入口文件所在目录逐级向上查找最近的 `jadeer.json`，用它的 `semaRoot`（相对清单所在目录）作为源码根；省略 `semaRoot` 时清单所在的目录就是源码根。显式的 `--sema-root` 优先于清单；清单无法解析或 `semaRoot` 不是非空字符串时以退出码 3 失败。`jadeer new` / `init` 不会创建它，需要时手写——它只记录源码根，不是包清单。
+没有给 `--sema-root` 时，`jadeer build` / `check` / `run` 从入口文件所在目录逐级向上查找最近的 `jadeer.json`，用它的 `semaRoot`（相对清单所在目录）作为源码根；省略 `semaRoot` 时清单所在的目录就是源码根。显式的 `--sema-root` 优先于清单；清单无法解析或 `semaRoot` 不是非空字符串时以退出码 3 失败。`jadeer new` / `init` 会自动生成这份 `{ "semaRoot": "." }` 模板；`init` 只补写缺失的清单，不覆盖已有配置。它当前只记录源码根，不是包清单。
 
 ```text
 myapp\

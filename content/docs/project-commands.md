@@ -3,10 +3,10 @@ title: 项目命令 new / init
 description: 用 jadeer new 创建新项目、用 jadeer init 初始化已有目录：行为、生成的文件、输出、退出码，以及三个文件的最小运行集合。
 section: 工程与参考
 order: 5
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
-统一命令 `jadeer` 提供两个轻量的项目创建命令：`jadeer new <path>` 与 `jadeer init [path]`。它们只生成一个固定的 `main.jde` 模板，不引入包清单、依赖管理或版本控制。想先上手写程序，可以从[教程 1：词频统计](/docs/tutorial-wordcount/)开始；多文件项目与工具链见[教程 6：多文件项目、标准库与工具链](/docs/tutorial-project-and-tooling/)。
+统一命令 `jadeer` 提供两个轻量的项目创建命令：`jadeer new <path>` 与 `jadeer init [path]`。它们生成固定的 `main.jde` 与 `jadeer.json` 模板，不引入依赖管理或版本控制。想先上手写程序，可以从[教程 1：词频统计](/docs/tutorial-wordcount/)开始；多文件项目与工具链见[教程 6：多文件项目、标准库与工具链](/docs/tutorial-project-and-tooling/)。
 
 ## 只需三个文件
 
@@ -51,14 +51,14 @@ cd demo
 
 | 目标目录的状态 | 行为 |
 |---|---|
-| 不存在 | 创建目标及缺失的父目录，写入 `main.jde` |
-| 已存在且为空 | 接受，只写入 `main.jde` |
+| 不存在 | 创建目标及缺失的父目录，写入 `main.jde` 与 `jadeer.json` |
+| 已存在且为空 | 接受，写入 `main.jde` 与 `jadeer.json` |
 | 已存在且非空（含隐藏文件、`.git`、空子目录） | 拒绝：退出码 3，`project directory is not empty: <路径>`；不修改任何内容 |
 | 已存在但不是目录 | 拒绝：退出码 3，`project path exists and is not a directory: <路径>`；不修改 |
 | 是文件系统根（如 `C:\`） | 拒绝：退出码 3，`refusing to initialize a filesystem root: <路径>` |
 
 - 没有 `--force`、`--name`、`--template`、`--quiet`、`--no-git` 等选项；只支持 `-h` / `--help`。以 `-` 开头的路径需写成 `.\-name` 这类不会被当作选项的形式；直接写 `-name` 会被当作未知选项并以退出码 2 拒绝。
-- 不自动 `git init`，不生成 `.git`、`.gitignore`、README、LICENSE 或任何项目清单；唯一写入的文件是 `main.jde`。
+- 不自动 `git init`，不生成 `.git`、`.gitignore`、README、LICENSE 或包管理器清单；写入 `main.jde` 与 `jadeer.json` 两个文件。
 - 成功时 stdout 是固定 5 行：`jadeer: created project: <path>`、空行、`Next steps:`、`  cd "<path>"`、`  jadeer run main.jde`。`<path>` 原样回显调用者给的文本。用 `demo` 实测：
 
 ```text
@@ -83,14 +83,14 @@ cd .\existing-dir
 
 | `main.jde` 的状态 | 行为 |
 |---|---|
-| 不存在 | 写入 90 字节模板，退出码 0；成功块的首行是 `jadeer: initialized project: <path>` |
-| 已存在且字节**完全等于**模板 | 幂等成功（退出码 0，不写盘）；stdout 单行 `jadeer: project already initialized: <path>` |
+| 不存在 | 写入 `main.jde` 模板（以及缺失的 `jadeer.json`），退出码 0；成功块的首行是 `jadeer: initialized project: <path>` |
+| 已存在且字节**完全等于**模板 | `main.jde` 保持不动；若 `jadeer.json` 不存在则补写模板，已存在则保持不动。退出码 0；stdout 单行 `jadeer: project already initialized: <path>` |
 | 已存在但内容不同（包括被编辑器改成 CRLF、加了 BOM 或多了空行） | 拒绝：退出码 3，`main.jde already exists with different content: <path>\main.jde`；不改动 |
 | 无法读取（例如 `main.jde` 是目录） | 拒绝：退出码 3，`cannot read main.jde: <path>\main.jde: <系统给出的原因>` |
 
 - `init` **绝不创建目录**：目标不存在时退出 3，消息为 `project directory not found: <path>`；目标存在但不是目录时退出 3，消息为 `project path is not a directory: <path>`。目标是文件系统根时拒绝（与 `new` 相同的 `refusing to initialize a filesystem root: <path>`）。
-- `init` 允许目录中已有任意其它文件/子目录（`.git`、README 等一律保持原样）。它只可能新建 `main.jde`。
-- 重复执行是安全的：只要 `main.jde` 没被改动就成功且不写盘；被改动后报告冲突，绝不覆盖。
+- `init` 允许目录中已有任意其它文件/子目录（`.git`、README 等一律保持原样）。它只可能新建 `main.jde` 或缺失的 `jadeer.json`；已存在的 `jadeer.json`（包括自定义配置）绝不会被覆盖。
+- 重复执行是安全的：`main.jde` 与 `jadeer.json` 都已存在且 `main.jde` 未被改动时成功且不写盘；`main.jde` 被改动后报告冲突，绝不覆盖；缺失的 `jadeer.json` 会被补写。
 - 首次初始化成功块与 `new` 格式相同，只是首行动词不同。在空目录执行 `jadeer init`（默认当前目录）实测：
 
 ```text
@@ -109,7 +109,7 @@ jadeer: project already initialized: .
 
 ## 生成的文件与模板
 
-`new` 与 `init` 只生成一个 90 字节的 `main.jde`（UTF-8 无 BOM、LF 换行、4 空格缩进、末尾恰一个 LF）：
+`new` 与 `init` 生成 90 字节的 `main.jde`（UTF-8 无 BOM、LF 换行、4 空格缩进、末尾恰一个 LF）：
 
 ```jadeer title="main.jde"
 # Jadeer project created by jadeer new.
@@ -118,7 +118,17 @@ func main() -> void:
     print("Hello, Jadeer!")
 ```
 
+并生成 22 字节的项目清单 `jadeer.json`：
+
+```json title="jadeer.json"
+{
+  "semaRoot": "."
+}
+```
+
 - `init` 写入的模板与 `new` 完全相同（第一行注释仍是 `created by jadeer new.`），所以两种方式生成的文件可以互相幂等识别。
+- `jadeer.json` 让项目进入项目模式；`jadeer run main.jde` 仍可单文件运行，而多文件项目会自动使用该清单的 `semaRoot`。
+- 当前项目清单只读取 `semaRoot`，未知字段会被忽略。
 - 在项目目录内 `jadeer check main.jde` → 退出码 0，stdout `jadeer: check ok: main.jde`；`jadeer run main.jde` → 退出码 0，stdout 精确为 `Hello, Jadeer!` 加一个换行，stderr 为空。
 - 模板不导入任何模块，只用到最基本的函数声明与 `print`，可以直接编译运行。
 
@@ -127,8 +137,8 @@ func main() -> void:
 | 情形 | 退出码 | stdout | stderr |
 |---|---:|---|---|
 | `new` 成功 | 0 | 5 行成功块，首行 `jadeer: created project: <path>` | 空 |
-| `init` 首次成功（新建 `main.jde`） | 0 | 5 行成功块，首行 `jadeer: initialized project: <path>` | 空 |
-| `init` 已初始化（no-op） | 0 | 单行 `jadeer: project already initialized: <path>` | 空 |
+| `init` 首次成功（新建 `main.jde`；必要时补写 `jadeer.json`） | 0 | 5 行成功块，首行 `jadeer: initialized project: <path>` | 空 |
+| `init` 已初始化（必要时补写缺失的 `jadeer.json`） | 0 | 单行 `jadeer: project already initialized: <path>` | 空 |
 | 顶层 `--help` / `--version`，或子命令 `-h` / `--help` | 0 | 帮助文本 / `jadeer 1.0.0` | 空 |
 | 用法错误（`new` 缺路径、空路径、多余参数、未知选项、`--`；`init` 同类错误） | 2 | 空 | 两行：`jadeer: usage error: <细节>` 与 `Try 'jadeer --help' for more information.` |
 | 路径/冲突/权限/I/O 等运行期失败 | 3 | 空 | 一行 `jadeer: error: <细节>` |
@@ -143,13 +153,13 @@ func main() -> void:
 .\jadeer.exe init --help
 ```
 
-顶层帮助列出全部五个子命令（`new` / `init` / `build` / `run` / `check`）并说明顶层选项；`new --help` 与 `init --help` 分别给出各自的用法与退出码。`-h` / `--help` 优先于其它用法错误：例如 `jadeer new --force --help` 仍打印 `new` 的帮助并退出 0，不会创建任何文件。`--version` 只在顶层识别，`jadeer new --version` 是未知选项（退出码 2）。
+顶层帮助列出 `new` / `init` / `build` / `run` / `check` / `symbols` 等子命令并说明顶层选项；`new --help` 与 `init --help` 分别给出各自的用法与退出码。`-h` / `--help` 优先于其它用法错误：例如 `jadeer new --force --help` 仍打印 `new` 的帮助并退出 0，不会创建任何文件。`--version` 只在顶层识别，`jadeer new --version` 是未知选项（退出码 2）。
 
 ## 已知边界
 
 :::note 平台与能力边界
 - 本页列出的行为在当前 Windows x64 构建上实测；其它平台未在本页验证。
-- 不提供 `jadeer test`、包管理器/依赖解析、项目模板选项、自动 git、网络下载、`--force` 覆盖或 `--quiet` 等能力，也不会创建 `jadeer.json`（这个只记录源码根的清单需要手写，见[项目结构](/docs/project-structure/#项目清单-jadeerjson)）。
+- 不提供 `jadeer test`、包管理器/依赖解析、项目模板选项、自动 git、网络下载、`--force` 覆盖或 `--quiet` 等能力。`jadeer.json` 由 `new` / `init` 生成，当前它只记录源码根 `semaRoot`；它不是依赖清单或构建脚本，未知字段会被忽略（见[项目结构](/docs/project-structure/#项目清单-jadeerjson)）。
 - `init` 的幂等判断是**逐字节**比较：同一段代码若被编辑器转换为 CRLF 或带上 BOM，也会被视为与模板不同而拒绝。想重新初始化，请先自行处理已有的 `main.jde`。
 - 创建的是项目骨架，不是可运行项目模板库；生成后如何组织多个文件见[项目结构](/docs/project-structure/)，如何编译、运行与诊断见[工具与诊断](/docs/cli-diagnostics/)。
 :::

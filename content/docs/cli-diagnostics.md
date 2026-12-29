@@ -17,8 +17,8 @@ Jadeer 提供三个命令行工具：
 ## 统一 jadeer 命令
 
 ```text
-jadeer new <path>            # 新建项目目录 + main.jde（仅 -h/--help）
-jadeer init [path]           # 初始化已有目录（默认当前目录；仅 -h/--help）
+jadeer new <path>            # 新建项目目录 + main.jde + jadeer.json（仅 -h/--help）
+jadeer init [path]           # 初始化已有目录 + 缺失的 jadeer.json（默认当前目录；仅 -h/--help）
 jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]
 jadeer check <entry.jde> [--sema-root <dir>] [--json] [--diagnostics-json <path>]
 jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>] [--max-steps <n|unlimited>] [-- <program args>...]
@@ -29,7 +29,7 @@ jadeer --version            # jadeer 1.0.0
 
 `jadeer` 是用 C11 编写的原生可执行文件（源码在 `runtime-native/tools/jadeer.c`，构建产物是 `build\Release\jadeer.exe`），不依赖 Rust、Node 或任何第三方库。它可以在**任意 cwd** 下工作：默认从可执行文件所在目录及其祖先目录定位 `stage1.jbc` 与 `jadeer-vm`。
 
-`new` / `init` 是最小、非交互的项目创建命令：只生成固定的 `main.jde` 模板，不生成 `.git`/清单、不联网、不启动编译器或 VM，只接受 `-h`/`--help`。参数与错误文案见[项目命令](/docs/project-commands/)。
+`new` / `init` 是最小、非交互的项目创建命令：生成固定的 `main.jde` 与 `jadeer.json` 模板，不生成 `.git` 或依赖清单，不联网，不启动编译器或 VM，只接受 `-h`/`--help`。参数与错误文案见[项目命令](/docs/project-commands/)。
 
 ### 常用示例
 
@@ -95,7 +95,7 @@ cd .\demo; ..\build\Release\jadeer.exe run main.jde; cd ..
 - `semaRoot` 是相对清单所在目录（或绝对）的源码根路径；省略或为 `null` 时，清单所在的目录就是源码根。
 - 找到清单就进入项目模式，诊断文档里的 `mode` 是 `project`、`semaRoot` 是解析后的绝对路径；显式给出 `--sema-root` 时以选项为准，不再查找清单。
 - 清单读取失败、不是合法 JSON、顶层不是对象，或 `semaRoot` 不是非空字符串，都以退出码 3 失败，stderr 是 `jadeer: error: invalid jadeer.json: <路径>: <原因>`（读不到时是 `cannot read jadeer.json: …`）。文件开头的 UTF-8 BOM 会被忽略，未知字段不影响。
-- `jadeer new` / `init` **不会**创建这个文件，需要时手写。它只告诉 `jadeer` 源码根在哪里，不是包清单：没有依赖、版本或构建配置。
+- `jadeer new` / `init` 现在会生成这个文件（内容 `{"semaRoot": "."}`）；`init` 只补写缺失的 `jadeer.json`，不覆盖已有配置。它当前只告诉 `jadeer` 源码根在哪里，不是包清单：没有依赖、版本或构建配置，未知字段会被忽略。
 
 典型用法是把第三方库的源码放在项目根下，在根目录放一份 `jadeer.json`，之后在项目里的任何子目录运行 `jadeer run <入口>` 都不需要再写 `--sema-root`：
 
@@ -263,7 +263,7 @@ jadeer: compilation failed: 1 error(s), 0 warning(s)
 :::note 退出码与 I/O 的边界
 - 子命令只有 `new` / `init` / `build` / `run` / `check`（外加顶层 `--help`/`--version`）。没有 `jadeer compile`：产出镜像用 `jadeer build`；`jadeer test`、包管理、watch、LSP 不在范围内。
 - `jadeer build` 没有 `--emit-jbc` 选项（实测报 `unknown option '--emit-jbc'`，退出码 2）；要直接控制 `--emit-jbc` 与 `--diagnostics-json` 的组合，请使用底层编译器。
-- `new` / `init` 只生成固定的 `main.jde`，不覆盖已有文件（`init` 仅在字节完全等于模板时幂等成功），不生成 git 仓库或 `jadeer.json`，不联网，且不需要编译器/VM/源码根。
+- `new` / `init` 生成固定的 `main.jde` 与缺失的 `jadeer.json`，不覆盖已有文件（`init` 对 `main.jde` 仅在字节完全等于模板时幂等成功；已有 `jadeer.json` 保持不变），不生成 git 仓库，不联网，且不需要编译器/VM/源码根。
 - 缺失/不可读的入口、无效的 `--sema-root`、输出父目录不存在、诊断文件写失败等 I/O 问题**不产生 schema 诊断**，由 `jadeer` 以退出码 3 报告（`jadeer: error: …`）。
 - 缺失的**被导入本地模块**与非法 UTF-8 源码同样不产生 schema 诊断：编译器在加载/读入阶段就失败，编译子进程以 1 退出，`jadeer` 报 `jadeer: error: compiler failed (jadeer-vm exit 1)` 并退出 3。直接驱动编译器时可以看到底层原因，分别是 `Uncaught HostNotFound: fs.read_text: not-found` 与 `Uncaught HostInvalidUtf8: fs.read_text: invalid-utf8`。
 - 以 `--diagnostics-json` 写文档时，退出码 3 的失败路径不写；`check --json` 在退出码 3 时也不会向 stdout 输出文档。
