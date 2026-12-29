@@ -152,6 +152,79 @@ ui: subscriptions 0
 
 用户真实的点击与关闭窗口同样走这几个信号：按钮点击对应 `ui_on_pressed`，窗口的关闭按钮对应 `ui_on_close_requested`。
 
+## 低 CPU 模式（low processor mode）
+
+Godot 的 low processor mode 用来降低应用空闲时的 CPU 唤醒。它是**项目级/OS 级设置**，不是帧率上限：
+
+- `application/run/low_processor_mode=true`：启用低处理器模式
+- `application/run/low_processor_mode_sleep_usec`：空闲 sleep 的微秒数，例如 `10000`
+
+### 1. 通过 `project.godot` 配置（推荐）
+
+作为正式配置入口，在项目根目录的 `project.godot` 中写入：
+
+```ini
+[application]
+
+run/low_processor_mode=true
+run/low_processor_mode_sleep_usec=10000
+```
+
+可以用 `jadeer godot init --low-cpu` 生成带这两项的 `project.godot`；不传 `--low-cpu` 时保持默认模板不变：
+
+```powershell
+jadeer godot init .\my-game --low-cpu
+```
+
+### 2. 通过 `jadeer.godot` 运行时 API 设置
+
+```jadeer
+from jadeer.godot import engine_set_low_processor_mode, engine_get_low_processor_mode
+from jadeer.godot import engine_get_low_processor_mode_sleep_usec
+
+engine_set_low_processor_mode(true, 10000)
+print(engine_get_low_processor_mode())
+print(engine_get_low_processor_mode_sleep_usec())
+```
+
+接口：
+
+| API | 说明 |
+|---|---|
+| `engine_set_low_processor_mode(enabled: bool, sleep_usec: int = 10000)` | 设置 `OS.low_processor_usage_mode` 与 `OS.low_processor_usage_mode_sleep_usec`；`sleep_usec` 为负数时抛 `ValueError` |
+| `engine_get_low_processor_mode() -> bool` | 读取当前 low processor mode |
+| `engine_get_low_processor_mode_sleep_usec() -> int` | 读取当前 sleep 微秒数 |
+
+### 3. low processor mode 与 `max_fps` 的区别
+
+| 设置 | 作用 |
+|---|---|
+| `engine_set_max_fps(n)` / `Engine.max_fps` | 控制**活跃帧**的最大频率；是帧率上限，不是空闲休眠 |
+| `low_processor_mode` | 在不需要重绘/无输入时减少引擎唤醒与重绘，从而降低空闲 CPU |
+| `low_processor_mode_sleep_usec` | low processor mode 的 sleep 粒度；只影响低处理器模式 |
+
+两者不是替代关系。持续动画/游戏应使用 `max_fps` 控制帧率；工具类/编辑器类窗口应用可同时开启 low processor mode 降低空闲 CPU。
+
+推荐组合：
+
+```jadeer
+from jadeer.godot import engine_set_max_fps, engine_set_low_processor_mode
+
+# 活跃帧率上限
+engine_set_max_fps(60)
+# 空闲时降低 CPU；10ms sleep 可按应用响应要求调整
+engine_set_low_processor_mode(true, 10000)
+```
+
+也可以只在 `project.godot` 中配置低处理器模式，再由应用运行时用 `engine_set_max_fps` 调整上限。
+
+### 4. headless（无窗口）不默认开启
+
+- `init(project_path)` 固定使用无窗口模式，不会自动写入或设置 `low_processor_mode`。
+- 未在 `project.godot` 或运行时 API 中显式启用时，`engine_get_low_processor_mode()` 保持引擎默认值（通常为 `false`）。
+- 无窗口模式下引擎自身已有 `OS::add_frame_delay` 的帧延迟行为；这与应用显式开启 low processor mode 是两回事。
+- 自动化测试/基准保持默认即可；如确实需要，也可以显式调用 `engine_set_low_processor_mode`，但会改变帧调度，应单独评估。
+
 ## 值类
 
 九个纯数据类，字段全是 `float`，`_init` 的参数顺序与字段顺序一致。
@@ -437,7 +510,7 @@ transform:
 | Node ↔ Object 句柄 | `node_from_variant(vh)`（= `object_from_variant`）、`borrowed_node_from_variant(vh)`（= `borrowed_object_from_variant`）仍返回 **Object 命名空间**句柄：树内 Node 为 TREE-OWNED，脱离树 Node 为 SHIM-OWNED。`object_release` 与 `node_destroy` 对 TREE 只退句柄、对 SHIM 销毁子树；`node_free` 对所有这类句柄都立即销毁子树（TREE 节点也会从树中摘除）并退役子树内两套命名空间句柄；`node_queue_free` 入引擎删除队列，下一轮 `iteration()` / `ui_poll` 后两命名空间句柄一起失效；其它 `jg_node_*` API 仍只接受 Node 命名空间句柄 |
 | 属性转换与类型化读写 | `set_property_variant_convert(h, prop, vh)` 支持 STRING↔STRING_NAME、NODE_PATH↔STRING/STRING_NAME、INT↔FLOAT（无损：INT→FLOAT 仅 `|i|≤2^53`，FLOAT→INT 仅有限整数值）、Vector2↔Vector2i / Vector3↔Vector3i / Vector4↔Vector4i / Rect2↔Rect2i；其余返回 `TYPE_MISMATCH`（`HostError`）。`object_get_*` / `object_set_*` 覆盖 bool/int/float/String/StringName/Vector2/3/4/Color/Rect2/Transform2D/3D/Quat/AABB |
 | 变体键 Dictionary | `dict_get_variant`、`dict_set_variant`、`dict_has_variant` 接受任意 Variant 键（StringName、int、Object 等），不再限于 `String` |
-| 扩展 singleton 与引擎设置 | `engine_set/get_max_fps`、`engine_set/get_time_scale`、`os_get_name`、`project_setting_*`（含 `has`/按类型读写）等 |
+| 扩展 singleton 与引擎设置 | `engine_set/get_max_fps`、`engine_set/get_time_scale`、`engine_set_low_processor_mode`、`engine_get_low_processor_mode`、`engine_get_low_processor_mode_sleep_usec`、`os_get_name`、`project_setting_*`（含 `has`/按类型读写）等 |
 | 未知方法/参数校验 | 默认开启：类型化方法调用与 `object_call_method*`（含 `object_call_method_args`、`call_variant`）按引擎元数据校验参数个数与 Variant 类型。参数个数错配 → `HostBadArg`，类型不匹配 → `HostError`（消息带方法名与实参下标）；`JADEER_GODOT_STRICT_ARGS=0`（或 `off`）在进程首次校验前设置可关闭（之后缓存）；C 诊断导出 `jg_diag_validation_stats` 可读 memo/元数据缓存计数（不在 manifest，manifest 仍 82） |
 
 ### Callable 回调与 Signal（0.5.0）
