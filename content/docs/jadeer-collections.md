@@ -1,6 +1,6 @@
 ---
 title: jadeer-collections：数据结构库
-description: 纯 Jadeer 实现的附加数据结构库：Queue、Deque、RingBuffer、PriorityQueue、IntPriorityQueue、LRUCache、Trie、Graph、BitSet、SparseSet、UnionFind 的用法、完整 API 与错误约定。
+description: 纯 Jadeer 实现的附加数据结构库：Queue、Deque、RingBuffer、PriorityQueue、IntPriorityQueue、LRUCache、Trie、Graph、SymbolGraph、BitSet、SparseSet、UnionFind 的用法、完整 API 与错误约定。
 section: 工程与参考
 order: 10
 updated: 2026-12-27
@@ -9,7 +9,7 @@ updated: 2026-12-27
 `jadeer-collections` 是一个**纯 Jadeer** 编写的附加库：十一种常用数据结构（十个模块），只用语言核心与标准库，没有 native 代码，也不依赖 Jadeer 主仓库。它不是标准库的一部分，需要把源码放进自己的项目里再用。
 
 - 源码仓库：[DeerLuuu/jadeer-collections](https://github.com/DeerLuuu/jadeer-collections)
-- 每种结构一个模块，都在库的 `src/` 目录下：`queue.jde`、`deque.jde`、`ring_buffer.jde`、`priority_queue.jde`、`lru_cache.jde`、`trie.jde`、`graph.jde`、`bitset.jde`、`sparse_set.jde`、`union_find.jde`。
+- 每种结构一个模块，都在库的 `src/` 目录下：`queue.jde`、`deque.jde`、`ring_buffer.jde`、`priority_queue.jde`、`lru_cache.jde`、`trie.jde`、`graph.jde`、`symbol_graph.jde`、`bitset.jde`、`sparse_set.jde`、`union_find.jde`。
 
 ## 安装到项目
 
@@ -32,6 +32,8 @@ myapp\
 ```
 
 有了这个清单，`jadeer run main.jde`、`jadeer build`、`jadeer check` 会自动进入项目模式，不需要再写 `--sema-root`（见[项目结构](/docs/project-structure/)）。
+
+也可以使用离线包管理：把库目录放在项目 `vendor/jadeer-collections/`，在项目 `jadeer.json` 中声明依赖 `"jadeer-collections": { "version": "0.1.0" }`，运行 `jadeer deps install`，然后直接使用 `from jadeer_collections.graph import Graph`。详见[离线包管理](/docs/package-management/)。
 
 ## 快速开始
 
@@ -283,10 +285,12 @@ true false 2
 | `has_node(id)` / `has_edge(src, to)` | 是否存在 |
 | `remove_edge(src, to) -> bool` / `remove_node(id) -> bool` | 删除；返回是否真的删掉了 |
 | `neighbors(id) -> Array[int]` / `degree(id) -> int` | 后继节点 / 出度 |
+| `in_neighbors(id) -> Array[int]` / `in_degree(id) -> int` | 前驱节点 / 入度（内部维护反向邻接表） |
+| `reverse() -> Graph` | 返回所有边方向相反的新图（保留节点和边权） |
 | `edge_weight(src, to) -> float?` | 边权；没有这条边返回 `null` |
 | `nodes() -> Array[int]` / `adjacency() -> Dictionary[int, Array[int]]` | 全部节点 / 邻接表 |
 | `node_count() -> int` / `edge_count() -> int` / `is_empty() -> bool` / `clear()` | 计数与清空 |
-| `bfs(start) -> Array[int]` / `dfs(start) -> Array[int]` | 从 `start` 出发的广度 / 深度优先遍历（只含可达节点） |
+| `bfs(start, max_depth = -1) -> Array[int]` / `dfs(start, max_depth = -1) -> Array[int]` | 从 `start` 出发的遍历；起点深度为 0，非负 `max_depth` 限制深度，负数不限制 |
 | `topological_sort() -> Array[int]?` | 拓扑序；有环时返回 `null` |
 | `has_cycle() -> bool` | 是否有向有环 |
 | `dijkstra(start) -> Dictionary[int, float]` | `start` 到各可达节点的最短距离 |
@@ -320,6 +324,45 @@ true true 3 3
 ```
 
 到节点 3 的最短距离是 3（经 1 → 2 → 3），不是直达的 4。边是有向的，所以 `edge_weight(3, 1)` 是 `null`。
+
+## SymbolGraph
+
+`src.symbol_graph` 提供带边类型的符号关系图 `SymbolGraph` 与元数据节点 `SymbolNode`，适合代码调用图、依赖图、影响范围查询。
+
+- 节点使用 String 符号 ID；内部映射到 `Graph` 的 int 节点
+- 每种关系 `kind`（`calls` / `references` / `imports` / `implements` 等）单独建图
+- 同时维护反向图
+- `add_edge` 端点不存在时自动创建占位 `SymbolNode`
+- `bfs/reverse_bfs/dfs/reverse_dfs` 均支持 `max_depth`
+
+常用 API：
+
+```text
+add_node(node: SymbolNode) -> bool
+add_edge(kind, source: String, target: String, weight = 1.0) -> bool
+neighbors(symbol_id, kind) / reverse_neighbors(symbol_id, kind)
+callers(symbol_id) / callees(symbol_id)
+references(symbol_id) / referenced_by(symbol_id)
+imports(symbol_id) / imported_by(symbol_id)
+implementations(symbol_id) / implementers(symbol_id)
+bfs(symbol_id, kind, max_depth = -1) -> Array[String]
+reverse_bfs(...) / dfs(...) / reverse_dfs(...)
+remove_edge(kind, source, target) / remove_node(symbol_id)
+edge_count(kind = "") / has_edge(kind, source, target) / edge_weight(...)
+```
+
+```jadeer
+from src.symbol_graph import SymbolNode, SymbolGraph
+
+var sg: SymbolGraph = SymbolGraph.new()
+var n: SymbolNode = SymbolNode.new()
+n.id = "sym:demo:main::demo_fsm"
+n.kind = "function"
+sg.add_node(n)
+sg.add_edge("calls", "sym:demo:main::demo_fsm", "sym:demo:main::_check")
+print(sg.callees("sym:demo:main::demo_fsm"))
+print(sg.callers("sym:demo:main::_check"))
+```
 
 ## BitSet
 

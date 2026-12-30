@@ -209,7 +209,7 @@ JBC: wrote .\hello\app\main_direct.jbc bytes 1102 modules 5 functions 5 classes 
 
 ## 项目清单 jadeer.json
 
-`jadeer new` / `init` 会生成一份最小的 `jadeer.json`；它是项目的可选配置清单，不是包管理器清单（没有依赖、版本或远程下载）。当前支持的字段：
+`jadeer new` / `init` 会生成一份默认的 `jadeer.json`。项目构建相关字段由 `jadeer` 读取；`version`、`dependencies`、`sourceRoot`、`exports` 由离线包管理器 `jadeer deps` 使用（见[离线包管理](/docs/package-management/)）。
 
 ```json
 {
@@ -238,6 +238,10 @@ JBC: wrote .\hello\app\main_direct.jbc bytes 1102 modules 5 functions 5 classes 
 | `build.outDir` | 非空字符串，可选 | `jadeer build` 未给 `-o` 时的输出目录，相对清单目录或绝对路径；缺失目录会自动创建 |
 | `build.artifactName` | 非空文件名，可选 | 输出文件名；不能包含 `/` 或 `\`，不能是 `.` 或 `..`；建议以 `.jbc` 结尾 |
 | `run.maxSteps` | `"unlimited"` 或非负整数，可选 | `jadeer run` 的默认 VM 步数预算；命令行 `--max-steps` 优先 |
+| `version` | 字符串，可选 | 包版本；`jadeer deps` 用于精确版本校验，编译器项目模式忽略 |
+| `dependencies` | 对象，可选 | 本地 vendored 依赖声明，`{ "name": { "version": "..." } }`；必须放在项目 `vendor/`，不访问网络 |
+| `sourceRoot` | 字符串，可选 | 包对外暴露的模块源码子目录（默认 `.`）；`sourceRoot` 下所有 `.jde` 自动映射到包命名空间 |
+| `exports` | 对象，可选 | 额外模块别名映射；`sourceRoot` 已自动暴露全部模块时可为空或省略 |
 
 规则：
 

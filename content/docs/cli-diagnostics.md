@@ -8,7 +8,7 @@ updated: 2026-12-27
 
 Jadeer 提供三个命令行工具：
 
-- **`jadeer`**：统一入口，包含 `new` / `init` / `build` / `run` / `check`；负责创建项目、定位工具链、编译、报告退出码与结构化诊断；
+- **`jadeer`**：统一入口，包含 `new` / `init` / `build` / `run` / `check` / `symbols` / `deps`；负责创建项目、定位工具链、编译、报告退出码与结构化诊断，以及离线 vendored 包管理；
 - **`jadeer-vm`**：加载并运行 `.jbc` 镜像（编译器本身也是一个 `.jbc` 镜像）；
 - **`jadeer-jbc`**：只读地检查字节码镜像。
 
@@ -22,12 +22,15 @@ jadeer init [path]           # 初始化已有目录 + 缺失的 jadeer.json（�
 jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]
 jadeer check <entry.jde> [--sema-root <dir>] [--json] [--diagnostics-json <path>]
 jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>] [--max-steps <n|unlimited>] [-- <program args>...]
+jadeer deps <install|check|tree|list|why> [--project <dir>]
 
 jadeer --help | -h
 jadeer --version            # jadeer 1.0.0
 ```
 
 `jadeer` 是用 C11 编写的原生可执行文件（源码在 `runtime-native/tools/jadeer.c`，构建产物是 `build\Release\jadeer.exe`），不依赖 Rust、Node 或任何第三方库。它可以在**任意 cwd** 下工作：默认从可执行文件所在目录及其祖先目录定位 `stage1.jbc` 与 `jadeer-vm`。
+
+`jadeer deps` 是纯离线的 vendored 包管理命令：解析项目 `vendor/<name>/` 中的本地包清单，生成 `jadeer.lock.json` 与 `.jadeer/modules.json`；编译器项目模式自动读取 module map，支持 `from <package>.<module> import ...`。详见[离线包管理](/docs/package-management/)。
 
 `new` / `init` 是最小、非交互的项目创建命令：生成固定的 `main.jde` 与 `jadeer.json` 模板，不生成 `.git` 或依赖清单，不联网，不启动编译器或 VM，只接受 `-h`/`--help`。参数与错误文案见[项目命令](/docs/project-commands/)。
 
