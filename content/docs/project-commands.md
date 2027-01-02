@@ -2,7 +2,7 @@
 title: 项目命令 new / init
 description: 用 jadeer new 创建新项目、用 jadeer init 初始化已有目录：行为、生成的文件、输出、退出码，以及三个文件的最小运行集合。
 section: 工程与参考
-order: 5
+order: 6
 updated: 2026-12-29
 ---
 

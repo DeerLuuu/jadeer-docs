@@ -2,7 +2,7 @@
 title: 自举编译器
 description: Jadeer 的编译器由 Jadeer 自己写成。本页介绍它的工作流程、什么是自举固定点，以及如何亲自验证它。
 section: 工程与参考
-order: 4
+order: 5
 updated: 2026-12-25
 ---
 

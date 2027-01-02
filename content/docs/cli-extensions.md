@@ -2,13 +2,13 @@
 title: CLI 命令扩展（jadeer-cli-extension.json）
 description: 通用 jadeer CLI 扩展机制：独立清单 schema v1、发现顺序（JADEER_EXTENSION_PATH 与 cwd/extensions）、帮助、子进程分发、退出码与信任边界；以及首个扩展命令 jadeer godot init/doctor/info/help。
 section: 工程与参考
-order: 12
+order: 13
 updated: 2026-12-28
 ---
 
 `jadeer` 除了内置的 `new`/`init`/`build`/`check`/`run`，还支持**通用 CLI 命令扩展**：在扩展目录根部放一份独立的 `jadeer-cli-extension.json`，即可注册 `jadeer <name> ...` 命令。它与运行时扩展清单 `jadeer-extension.json`（`std.<模块>` 动态库 ABI）**完全分离**，互不读取。core 只认识清单/命令/可执行文件等通用概念，不含任何 Godot/LibGodot 名称或分支。最常见的使用者是 `jadeer-godot` 扩展的 `godot` 命令（CLI 0.1.0）。
 
-冻结契约：[docs/JADEER_CLI_EXTENSION_CONTRACT_2026-12-28.md](https://github.com/DeerLuuu/jadeer/blob/main/docs/JADEER_CLI_EXTENSION_CONTRACT_2026-12-28.md)（v1.0 + append-only errata E-01/E-02）。
+清单格式（`manifest_version` 1、`abi_version` 1）与发现规则是稳定的接口；仓库里的 `jadeer godot` 命令就是一个按本文规则编写的 CLI 扩展，见 [jadeer godot CLI](/docs/godot-cli/)。
 
 ## 清单（schema v1）
 

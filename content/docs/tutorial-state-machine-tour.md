@@ -15,8 +15,8 @@ updated: 2026-12-29
 完整教程代码：
 
 - [examples/jadeer_state_machine_tour/main.jde](https://github.com/DeerLuuu/jadeer-state-manager/blob/main/examples/state_machine_tour/main.jde)
-- 库源码：`S:\jadeer-libs\state-manager\src\`
-- 库测试：`S:\jadeer-libs\state-manager\tests\state_manager_test.jde`
+- 库源码：`<libs>\state-manager\src\`
+- 库测试：`<libs>\state-manager\tests\state_manager_test.jde`
 
 ## 快速运行
 
@@ -25,7 +25,7 @@ $stage = 'build\jadeer-state-machine-tour-sema'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force -Path "$stage\src" | Out-Null
 Copy-Item examples\jadeer_state_machine_tour\main.jde "$stage\main.jde"
-Copy-Item S:\jadeer-libs\state-manager\src\* "$stage\src" -Force
+Copy-Item <libs>\state-manager\src\* "$stage\src" -Force
 .\build\Release\jadeer.exe run "$stage\main.jde" --sema-root $stage
 ```
 
@@ -64,7 +64,7 @@ STATE_MACHINE_TOUR_PASS checks=62
 运行库测试：
 
 ```powershell
-cd S:\jadeer-libs\state-manager
+cd <libs>\state-manager
 S:\jadeer\build\Release\jadeer.exe run tests\state_manager_test.jde --sema-root .
 # STATE_MANAGER_TESTS_PASS checks=116
 ```
@@ -499,7 +499,7 @@ current() -> String         # "region=state;..." 观测摘要
 库自带的 116 checks 测试覆盖三类机器；独立 tour 的 62 checks 覆盖三幕示例。
 
 ```powershell
-cd S:\jadeer-libs\state-manager
+cd <libs>\state-manager
 S:\jadeer\build\Release\jadeer.exe run main.jde --sema-root .
 S:\jadeer\build\Release\jadeer.exe run tests\state_manager_test.jde --sema-root .
 ```
@@ -569,7 +569,7 @@ if fsm.is_state("playing"):
 
 这样 `StateMachine` 是唯一状态来源；UI 禁用、目标选择、计时、移动和胜负结算都只查询 `fsm.is_state("playing")` 等，不再维护独立的 `int state`。
 
-Relic Rush 以 vendored 方式内嵌本库：`vendor/state_manager/state_machine.jde`（导入改写为 `from vendor.state_manager.*`）；`run.ps1` / smoke / GIF 脚本会自动 staging `S:\jadeer-libs\state-manager\src` 并完成改写。
+Relic Rush 以 vendored 方式内嵌本库：`vendor/state_manager/state_machine.jde`（导入改写为 `from vendor.state_manager.*`）；`run.ps1` / smoke / GIF 脚本会自动 staging `<libs>\state-manager\src` 并完成改写。
 
 ---
 

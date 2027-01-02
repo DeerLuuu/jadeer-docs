@@ -2,13 +2,13 @@
 title: jadeer-blackboard：类型化共享黑板
 description: 纯 Jadeer 的 Blackboard 库 API 参考：String/int/float/bool/object 类型化存储、点号命名空间 Scope、精确/前缀/全局 watcher、上升沿条件-动作规则、snapshot/restore、revision 与对象浅引用；含与 jadeer-state-manager 的组合模式、示例、测试与边界。
 section: 工程与参考
-order: 17
+order: 18
 updated: 2026-12-29
 ---
 
 `jadeer-blackboard` 是纯 Jadeer 的共享知识库（Blackboard）。它把“当前世界是什么样”集中成类型化事实，供 AI、状态机、游戏循环、任务系统读取与写入，并在变化时通知监听者。它不依赖 Godot、FFI、native 或第三方库。
 
-- 本地目录：`S:\jadeer-libs\blackboard`
+- 本地目录：`<libs>\blackboard`
 - 独立仓库：<https://github.com/DeerLuuu/jadeer-blackboard>
 - 组合示例：`examples/blackboard_tour/main.jde`（独立仓库）／主仓库 `examples/jadeer_blackboard_tour/main.jde`
 - 渐进式教程：[示例教程：黑板实验室——事实、规则与状态机守卫 AI](/docs/tutorial-blackboard-tour/)
@@ -18,7 +18,7 @@ updated: 2026-12-29
 
 ```powershell
 New-Item -ItemType Directory -Force -Path <sema>\src | Out-Null
-Copy-Item S:\jadeer-libs\blackboard\src\*.jde <sema>\src\ -Force
+Copy-Item <libs>\blackboard\src\*.jde <sema>\src\ -Force
 ```
 
 ```jadeer
@@ -31,7 +31,7 @@ from src.blackboard_rule import BlackboardRule
 ## 运行示例与测试
 
 ```powershell
-cd S:\jadeer-libs\blackboard
+cd <libs>\blackboard
 jadeer run main.jde --sema-root .
 jadeer run tests\blackboard_test.jde --sema-root .
 ```

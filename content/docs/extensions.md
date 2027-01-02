@@ -2,8 +2,8 @@
 title: 扩展与可选库
 description: Jadeer 的 Native Extension 机制（jadeer-extension.json、发现规则、std.<模块> 绑定与 MissingExtension 诊断），以及 jadeer.godot、jadeer-collections 等可选库的概览与安装方式。
 section: 工程与参考
-order: 8
-updated: 2026-12-27
+order: 9
+updated: 2027-01-02
 ---
 
 Jadeer 的核心发行版很小：语言、标准库与三个命令行工具。其余能力分两类提供——**原生扩展**（一个 DLL 加一份清单，给语言增加一个 `std.<模块>`）和**可选库**（纯 Jadeer 源码，复制进项目即可使用）。它们都不进入核心，也不影响不使用它们的程序。
@@ -13,6 +13,9 @@ Jadeer 的核心发行版很小：语言、标准库与三个命令行工具。�
 | `jadeer-godot` | 原生扩展 + 可选库 | 经 LibGodot 4.8 接入 Godot 引擎：低层 `std.godot` 模块（0.5.0：82 函数 / 74 exports），以及纯 Jadeer 高层门面 `jadeer.godot`（更多 UI 节点、Theme、Input System、transform/offset，Batch 1 类型桥与生成绑定） | [jadeer.godot：接入 Godot](/docs/jadeer-godot/) |
 | `jadeer-collections` | 可选库 | 十一种数据结构：队列、双端队列、环形缓冲、优先队列、LRU 缓存、前缀树、图、位集合、稀疏集合、并查集 | [jadeer-collections：数据结构库](/docs/jadeer-collections/) |
 | `jadeer-ecs` | 可选库 | Entity / ComponentStore[T] / Query / System / ResourceStore[T]，纯 Jadeer 实现 | [jadeer-ecs：实体组件系统](/docs/jadeer-ecs/) |
+| `jadeer-rag` | 可选应用 | 本地检索索引：扫描 Jadeer 项目、Markdown 与 JSON，建立 BM25 + 字段化模糊 + RRF 索引；`index` / `incremental` / `search` / `serve` | [jadeer-rag：本地检索索引](/docs/jadeer-rag/) |
+
+下文各库页面与教程里的 `<libs>` 指你存放这些库源码的目录（例如把各仓库克隆到同一个 `libs\` 目录下）；`<sema>`、`$stage` 之类则是教程当前项目的源码根或暂存目录。
 
 完整实战教程：[示例教程：用 jadeer.godot 写一个 TXT 编辑器](/docs/godot-txt-editor/)（保存/加载、历史版本、可隐藏侧栏、最近访问与 Input 快捷键）。
 
@@ -23,6 +26,8 @@ Jadeer 的核心发行版很小：语言、标准库与三个命令行工具。�
 状态机：[jadeer-state-manager](/docs/jadeer-state-manager/)（纯 Jadeer 的 FSM / 分层 HFSM / 并行状态机；Relic Rush 第 3 步用它的 `StateMachine` 管游戏循环）；独立渐进教程：[状态机实验室](/docs/tutorial-state-machine-tour/)。
 
 共享事实：[jadeer-blackboard](/docs/jadeer-blackboard/)（类型化黑板、Scope、watcher、上升沿规则与快照）；与状态机组合的渐进教程：[黑板实验室——守卫 AI](/docs/tutorial-blackboard-tour/)。
+
+本地检索：[jadeer-rag](/docs/jadeer-rag/)（给代码与文档建一个可模糊查询的本地索引；纯 Jadeer 实现，通过 `jadeer symbols` 读取项目符号，并用离线包管理引入 `jadeer-collections`）。
 
 :::tip CLI 命令扩展
 另一类扩展是**命令行扩展**：独立清单 `jadeer-cli-extension.json` 把 `jadeer <name> ...` 注册进统一 CLI（与本文的运行时清单 `jadeer-extension.json` 完全分离，互不读取）。见 [CLI 命令扩展](/docs/cli-extensions/)：通用发现/帮助/子进程分发/退出码/信任边界；`godot` 命令完整参考见 [jadeer godot CLI](/docs/godot-cli/)（`init/doctor/info/help`）。

@@ -3,7 +3,7 @@ title: 工具与诊断
 description: 统一 jadeer 命令、结构化诊断 JSON、jadeer-vm 与 jadeer-jbc 的命令行参考，以及诊断码与运行期错误速查。
 section: 工程与参考
 order: 1
-updated: 2026-12-27
+updated: 2027-01-02
 ---
 
 Jadeer 提供三个命令行工具：
@@ -23,6 +23,7 @@ jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json 
 jadeer check <entry.jde> [--sema-root <dir>] [--json] [--diagnostics-json <path>]
 jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>] [--max-steps <n|unlimited>] [-- <program args>...]
 jadeer deps <install|check|tree|list|why> [--project <dir>]
+jadeer symbols [<entry.jde>] [--sema-root <dir>] (-o <out.json> | --stdout)
 
 jadeer --help | -h
 jadeer --version            # jadeer 1.0.0
@@ -262,10 +263,36 @@ jadeer: compilation failed: 1 error(s), 0 warning(s)
 
 `check --json` 时不再输出这些人类文本；编译失败也只在 stdout 输出 JSON 文档（退出码 4）。
 
+### 符号导出 `jadeer symbols`
+
+`jadeer symbols` 跑完编译器前端（词法、语法、语义与 HIR 降级），把一个入口文件或一个项目的**符号与关系**导出为确定性的 JSON 文档（`format` 为 `jadeer-symbols`，`schemaVersion` 1）。它不写 `.jbc`，也不运行任何用户程序。工具链、IDE 插件与 [`jadeer-rag`](/docs/jadeer-rag/) 这样的检索工具都用它来理解代码结构。
+
+```powershell
+jadeer symbols main.jde --stdout          # 文档写到 stdout，其它什么都不打印
+jadeer symbols main.jde -o symbols.json    # 原子地写到文件；stdout 保持为空
+jadeer symbols --stdout                    # 入口取自最近的 jadeer.json 的 entry 字段
+```
+
+- `-o` 与 `--stdout` 必须且只能给一个；诊断一律写到 stderr。失败时 `-o` 的目标文件保持原样，也不会留下临时文件。
+- `--sema-root` 与自动发现 `jadeer.json` 的规则和 `build` / `check` 相同：没有清单时按单文件模式导出。
+- 退出码：0 成功；2 用法错误（例如没有给入口、清单里也没有 `entry`：`jadeer: usage error: missing entry file (no 'entry' in jadeer.json)`）；3 环境、工具链、输入或输出错误；4 编译失败。
+
+文档是紧凑的单行 JSON，顶层字段：
+
+| 字段 | 内容 |
+|---|---|
+| `schemaVersion` / `format` / `mode` / `entry` | 固定为 `1`、`jadeer-symbols`；`mode` 是 `project` 或 `single`；`entry` 是入口模块名 |
+| `files` | 每个源文件的 `path` 与 `module` 名 |
+| `modules` | 每个模块的 `name`、`file`、`doc` 与 `imports` |
+| `symbols` | 每个符号一条记录：`name`、`qualifiedName`（如 `main::Bot._init`）、`kind`（`class`、`method`、`field`、`function`、`const` 等）、`module`、`container`、`span`（1 起始的行列与偏移）、`doc`、`signature`、`type` |
+| `edges` | 符号之间的关系：`kind` 为 `calls`、`imports` 或 `references`，`source` 与 `target` 是限定名（`imports` 的两端是模块名），并带出现位置的 `span` |
+
+对一个含 `class Bot` 与 `from lib.greeter import greet` 的小项目，导出里有 `main::Bot`、`main::Bot._init`、`lib.greeter::greet` 这样的符号，以及 `main::Bot.talk → lib.greeter::greet`（`calls`）、`main → lib.greeter`（`imports`）、`main::Bot._init → main::Bot.name`（`references`）这样的边。
+
 ### 统一命令的边界
 
 :::note 退出码与 I/O 的边界
-- 子命令只有 `new` / `init` / `build` / `run` / `check`（外加顶层 `--help`/`--version`）。没有 `jadeer compile`：产出镜像用 `jadeer build`；`jadeer test`、包管理、watch、LSP 不在范围内。
+- 编译相关的子命令只有 `new` / `init` / `build` / `run` / `check` / `symbols`，加上离线的 `deps`（外加顶层 `--help`/`--version` 与 CLI 扩展提供的命令）。没有 `jadeer compile`：产出镜像用 `jadeer build`；`jadeer test`、watch 不在范围内，LSP 由独立的 VS Code 扩展提供。
 - `jadeer build` 没有 `--emit-jbc` 选项（实测报 `unknown option '--emit-jbc'`，退出码 2）；要直接控制 `--emit-jbc` 与 `--diagnostics-json` 的组合，请使用底层编译器。
 - `new` / `init` 生成固定的 `main.jde` 与缺失的 `jadeer.json`，不覆盖已有文件（`init` 对 `main.jde` 仅在字节完全等于模板时幂等成功；已有 `jadeer.json` 保持不变），不生成 git 仓库，不联网，且不需要编译器/VM/源码根。
 - 缺失/不可读的入口、无效的 `--sema-root`、输出父目录不存在、诊断文件写失败等 I/O 问题**不产生 schema 诊断**，由 `jadeer` 以退出码 3 报告（`jadeer: error: …`）。

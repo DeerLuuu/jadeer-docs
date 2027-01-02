@@ -8,7 +8,7 @@ func split_words(text: String) -> Array[String]:
     var i: int = 0
     while i < len(text):
         var ch: String = text[i]
-        if ch == " " or ch == "\n":
+        if ch == " " or ch == "\n" or ch == "\r":
             if len(current) > 0:
                 words.append(current)
                 current = ""

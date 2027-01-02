@@ -11,9 +11,9 @@ updated: 2026-12-29
 完整教程代码：
 
 - [examples/jadeer_navigation_tour/main.jde](https://github.com/DeerLuuu/jadeer-godot/blob/main/examples/jadeer_navigation_tour/main.jde)
-- 导航库：`S:\jadeer-libs\navigation\src\`
-- 依赖库（内嵌副本）：`S:\jadeer-libs\navigation\vendor\pathfinding\`
-- 测试：`S:\jadeer-libs\navigation\tests\navigation_test.jde`（51 checks）
+- 导航库：`<libs>\navigation\src\`
+- 依赖库（内嵌副本）：`<libs>\navigation\vendor\pathfinding\`
+- 测试：`<libs>\navigation\tests\navigation_test.jde`（51 checks）
 - 底层算法教程：[jadeer-pathfinding 算法与平滑](/docs/tutorial-pathfinding-tour/)（53 checks）
 
 ## 快速运行
@@ -25,8 +25,8 @@ $stage = 'build\jadeer-navigation-tour-sema'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force -Path "$stage\src", "$stage\vendor\pathfinding" | Out-Null
 Copy-Item examples\jadeer_navigation_tour\main.jde "$stage\main.jde"
-Copy-Item S:\jadeer-libs\navigation\src\* "$stage\src" -Recurse -Force
-Copy-Item S:\jadeer-libs\navigation\vendor\pathfinding\* "$stage\vendor\pathfinding" -Recurse -Force
+Copy-Item <libs>\navigation\src\* "$stage\src" -Recurse -Force
+Copy-Item <libs>\navigation\vendor\pathfinding\* "$stage\vendor\pathfinding" -Recurse -Force
 .\build\Release\jadeer.exe run "$stage\main.jde" --sema-root $stage
 ```
 
@@ -45,7 +45,7 @@ NAVIGATION_DEMO_OK
 运行库测试：
 
 ```powershell
-cd S:\jadeer-libs\navigation
+cd <libs>\navigation
 S:\jadeer\build\Release\jadeer.exe run tests\navigation_test.jde --sema-root .
 # NAVIGATION_TESTS_PASS checks=51
 ```

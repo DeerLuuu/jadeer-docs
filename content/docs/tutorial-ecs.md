@@ -80,8 +80,8 @@ examples/godot_ecs_particles/
 New-Item -ItemType Directory -Force -Path build\ecs-particles-sema\jadeer,build\ecs-particles-sema\app | Out-Null
 Copy-Item extensions\jadeer-godot\lib\jadeer\godot.jde build\ecs-particles-sema\jadeer\godot.jde
 Copy-Item extensions\jadeer-godot\lib\jadeer\godot_app_bindings.jde build\ecs-particles-sema\jadeer\godot_app_bindings.jde
-Copy-Item S:\jadeer-libs\ecs\src build\ecs-particles-sema\src -Recurse -Force
-Copy-Item S:\jadeer-libs\ecs\vendor build\ecs-particles-sema\vendor -Recurse -Force
+Copy-Item <libs>\ecs\src build\ecs-particles-sema\src -Recurse -Force
+Copy-Item <libs>\ecs\vendor build\ecs-particles-sema\vendor -Recurse -Force
 '{"entry": "main.jde", "semaRoot": "."}' | Set-Content -Encoding ascii build\ecs-particles-sema\jadeer.json
 ```
 

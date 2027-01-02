@@ -36,7 +36,7 @@ const features = [
   {
     icon: "package",
     title: "可选扩展与桌面 UI",
-    text: "jadeer.godot 0.5.0 带来 M5 UI 平台与 38 类生成绑定；jadeer-ecs、jadeer-collections、jadeer-pathfinding、jadeer-navigation、jadeer-state-manager 与 jadeer-blackboard 提供纯 Jadeer 的运行时能力。",
+    text: "jadeer.godot 0.5.0 带来 M5 UI 平台与 38 类生成绑定；jadeer-ecs、jadeer-collections、jadeer-pathfinding、jadeer-navigation、jadeer-state-manager 与 jadeer-blackboard 提供纯 Jadeer 的运行时能力；jadeer-rag 给代码与文档建本地检索索引。",
     href: "/docs/extensions/",
     link: "扩展与可选库"
   },

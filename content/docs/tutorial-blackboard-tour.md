@@ -16,16 +16,16 @@ updated: 2026-12-29
 完整代码：
 
 - [examples/jadeer_blackboard_tour/main.jde](https://github.com/DeerLuuu/jadeer-blackboard/blob/main/examples/blackboard_tour/main.jde)
-- 库源码：`S:\jadeer-libs\blackboard\src\`
-- 独立黑板演示：`S:\jadeer-libs\blackboard\main.jde`（14 checks）
-- 库测试：`S:\jadeer-libs\blackboard\tests\blackboard_test.jde`（87 checks）
+- 库源码：`<libs>\blackboard\src\`
+- 独立黑板演示：`<libs>\blackboard\main.jde`（14 checks）
+- 库测试：`<libs>\blackboard\tests\blackboard_test.jde`（87 checks）
 
 ## 快速运行
 
 先跑只有黑板的演示：
 
 ```powershell
-cd S:\jadeer-libs\blackboard
+cd <libs>\blackboard
 S:\jadeer\build\Release\jadeer.exe run main.jde --sema-root .
 S:\jadeer\build\Release\jadeer.exe run tests\blackboard_test.jde --sema-root .
 ```
@@ -47,8 +47,8 @@ $stage = 'build\jadeer-blackboard-tour-sema'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force -Path "$stage\src" | Out-Null
 Copy-Item examples\jadeer_blackboard_tour\main.jde "$stage\main.jde"
-Copy-Item S:\jadeer-libs\blackboard\src\* "$stage\src" -Force
-Copy-Item S:\jadeer-libs\state-manager\src\* "$stage\src" -Force
+Copy-Item <libs>\blackboard\src\* "$stage\src" -Force
+Copy-Item <libs>\state-manager\src\* "$stage\src" -Force
 .\build\Release\jadeer.exe run "$stage\main.jde" --sema-root $stage
 ```
 

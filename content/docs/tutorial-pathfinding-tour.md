@@ -11,8 +11,8 @@ updated: 2026-12-29
 完整教程代码：
 
 - [examples/jadeer_pathfinding_tour/main.jde](https://github.com/DeerLuuu/jadeer-godot/blob/main/examples/jadeer_pathfinding_tour/main.jde)
-- 库源码：`S:\jadeer-libs\pathfinding\src\`
-- 库自带测试：`S:\jadeer-libs\pathfinding\tests\pathfinding_test.jde`
+- 库源码：`<libs>\pathfinding\src\`
+- 库自带测试：`<libs>\pathfinding\tests\pathfinding_test.jde`
 
 ## 快速运行
 
@@ -21,7 +21,7 @@ $stage = 'build\jadeer-pathfinding-tour-sema'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force -Path "$stage\src" | Out-Null
 Copy-Item examples\jadeer_pathfinding_tour\main.jde "$stage\main.jde"
-Copy-Item S:\jadeer-libs\pathfinding\src\* "$stage\src" -Recurse -Force
+Copy-Item <libs>\pathfinding\src\* "$stage\src" -Recurse -Force
 .\build\Release\jadeer.exe run "$stage\main.jde" --sema-root $stage
 ```
 
@@ -39,7 +39,7 @@ PATHFINDING_DEMO_OK
 运行库测试：
 
 ```powershell
-cd S:\jadeer-libs\pathfinding
+cd <libs>\pathfinding
 S:\jadeer\build\Release\jadeer.exe run tests\pathfinding_test.jde --sema-root .
 # PATHFINDING_TESTS_PASS checks=53
 ```

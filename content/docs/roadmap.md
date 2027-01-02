@@ -2,8 +2,8 @@
 title: 路线图与限制
 description: Jadeer 当前能做什么、还不能做什么，以及接下来的开发方向。
 section: 工程与参考
-order: 6
-updated: 2026-12-27
+order: 7
+updated: 2027-01-02
 ---
 
 本页是 Jadeer 当前能力、已知限制与后续方向的索引。每个领域的具体用法与完整边界见对应页面；这里给出一张可以逐项查阅的总表。
@@ -28,7 +28,7 @@ updated: 2026-12-27
 | 工具链 | `jadeer new`/`init`/`build`/`run`/`check`；`jadeer-vm`、`jadeer-jbc`；结构化诊断（`schemaVersion` 1）；退出码与 `--diagnostics-json` | [工具与诊断](/docs/cli-diagnostics/)、[项目命令](/docs/project-commands/) |
 | 编辑器支持 | 仓库根的 `jadeer-language` VS Code 扩展（**0.11.0**）：TextMate 高亮、snippets、本地安全格式化；**默认启用的最小 LSP**（内置零依赖 Node.js 服务器 + 客户端，不用 `vscode-languageclient`）：补全、hover、单文件跳转定义、文档符号、折叠、来自 native `jadeer check --json` 的诊断（精准 UTF-16 range、脏缓冲影子工作区、不写用户树） | [VS Code 工具包与最小 LSP](/docs/vscode-lsp/) |
 | 异步 | 单线程协作式事件循环：协程（函数体含 `await`）、`Task[T]`、`await`、`spawn[T]`、`sleep`（虚拟时钟）、`yield_now`；抽象方法与接口方法可用 `async` 声明协程契约 | [异步：Task、await 与事件循环](/docs/async/) |
-| 扩展与可选库 | 原生扩展机制：`jadeer-extension.json` 清单把一个 DLL 的函数登记为 `std.<模块>`；可选库 `jadeer.godot`（接入 Godot）与 `jadeer-collections`（数据结构） | [扩展与可选库](/docs/extensions/)、[jadeer.godot](/docs/jadeer-godot/)、[jadeer-collections](/docs/jadeer-collections/) |
+| 扩展与可选库 | 原生扩展机制：`jadeer-extension.json` 清单把一个 DLL 的函数登记为 `std.<模块>`；CLI 命令扩展把 `jadeer <name>` 注册进统一命令；可选库 `jadeer.godot`（接入 Godot）、`jadeer-collections`、`jadeer-ecs`、`jadeer-pathfinding`、`jadeer-navigation`、`jadeer-state-manager`、`jadeer-blackboard`，以及本地检索应用 `jadeer-rag` | [扩展与可选库](/docs/extensions/)、[CLI 命令扩展](/docs/cli-extensions/)、[jadeer-rag](/docs/jadeer-rag/) |
 
 标准库的当前导出：
 
@@ -69,7 +69,7 @@ updated: 2026-12-27
 | 能力 | 当前情况 |
 |---|---|
 | `jadeer test` | 没有内置测试子命令；可以用 `jadeer run` 运行测试程序，或用 `check` 检查静态诊断 |
-| 包管理 | 没有包管理器、依赖清单或远程包解析；`jadeer.json` 只记录源码根。项目通过源码目录与相对导入组织，第三方库靠复制源码 |
+| 包管理 | 有离线的 vendored 包管理：`jadeer deps` 解析 `vendor/<name>/` 下的本地包，校验版本并生成 `jadeer.lock.json` 与 `.jadeer/modules.json`；没有远程仓库、git 或 registry 形式的依赖源，也不联网。见[包管理](/docs/package-management/) |
 | 完整 LSP 与调试器 | **最小 LSP** 已随 VS Code 扩展 0.11.0 交付（默认启用：补全/hover/单文件跳转/符号/折叠/诊断；见 [VS Code 工具包与最小 LSP](/docs/vscode-lsp/)）；跨文件/工作区符号、references、rename、codeAction、semanticTokens、LSP formatting、pull diagnostics 与调试器尚未提供 |
 | REPL、watch、独立格式化命令 | 统一 `jadeer` 没有这些子命令；VS Code 扩展内有轻量格式化功能 |
 | 其它平台 | 当前主要在 Windows x64 上验证；Linux 与 macOS 尚未作为正式支持平台 |
@@ -226,7 +226,7 @@ updated: 2026-12-27
 | 更多平台 | 把 Linux 与 macOS 纳入正式验证与发布范围 |
 | 编辑器体验 | 在已交付的最小 LSP / VS Code 工具包（0.11.0）基础上，继续完善跨文件导航、引用/重命名、代码动作与更多语法支持 |
 | 语言服务器与调试 | 扩展最小 LSP（跨文件/项目符号索引、workspaceSymbol、semanticTokens、pull diagnostics 等）与调试器；补齐 REPL 等交互式工具 |
-| 项目与包管理 | 在 `jadeer.json`（当前已支持项目元数据、semaRoot、entry、build/run 默认值）之上提供依赖管理与包解析；保持 `new`/`init` 模板与统一命令的兼容 |
+| 项目与包管理 | 在已有的离线 vendored 依赖之上，评估远程或 git 形式的包源与版本解析；保持 `new`/`init` 模板与统一命令的兼容 |
 
 ### 远期：更强的语言能力
 

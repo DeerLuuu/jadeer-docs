@@ -14,15 +14,15 @@ updated: 2026-12-29
 
 ## 快速运行
 
-`jadeer-ecs` 库位于 `S:\jadeer-libs\ecs`（也可用 README 中独立仓库 `DeerLuuu/jadeer-ecs`）。在仓库根：
+`jadeer-ecs` 库位于 `<libs>\ecs`（也可用 README 中独立仓库 `DeerLuuu/jadeer-ecs`）。在仓库根：
 
 ```powershell
 $stage = 'build\jadeer-ecs-tour-sema'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force -Path "$stage\src", "$stage\vendor" | Out-Null
 Copy-Item examples\jadeer_ecs_tour\main.jde "$stage\main.jde"
-Copy-Item S:\jadeer-libs\ecs\src\* "$stage\src" -Recurse -Force
-Copy-Item S:\jadeer-libs\ecs\vendor\* "$stage\vendor" -Recurse -Force
+Copy-Item <libs>\ecs\src\* "$stage\src" -Recurse -Force
+Copy-Item <libs>\ecs\vendor\* "$stage\vendor" -Recurse -Force
 .\build\Release\jadeer.exe run "$stage\main.jde" --sema-root $stage
 ```
 
@@ -36,7 +36,7 @@ drone:  x=-2.0 y=4.0
 ECS_TOUR_PASS checks=7 alive=3
 ```
 
-> 如果 `jadeer-ecs` 不在 `S:\jadeer-libs\ecs`，把 `src/`、`vendor/` 换成本地库路径。  
+> 如果 `jadeer-ecs` 不在 `<libs>\ecs`，把 `src/`、`vendor/` 换成本地库路径。
 > `jadeer run` 默认以 `--max-steps unlimited` 运行，但本控制台程序只需很少步数。
 
 ## 教程代码在做什么
@@ -213,7 +213,7 @@ ECS_TOUR_PASS checks=7 alive=3
 更多 API 细节（`query3`、`deferred destroy`、`ResourceStore`、`generation`、迭代安全等）：
 
 - [jadeer-ecs：实体组件系统](/docs/jadeer-ecs/) 参考页
-- 库自身示例：`S:\jadeer-libs\ecs\main.jde`、`examples\movement.jde`
+- 库自身示例：`<libs>\ecs\main.jde`、`examples\movement.jde`
 - 独立仓库 `DeerLuuu/jadeer-ecs`
 
 ## 当前边界

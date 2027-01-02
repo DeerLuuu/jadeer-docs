@@ -14,7 +14,7 @@ export const site = {
     "Jadeer 官方中文文档：语言指南、快速开始、可运行示例与教程，以及编译器、运行时和 jadeer.godot / jadeer-ecs / jadeer-collections / jadeer-pathfinding / jadeer-navigation 扩展库参考。",
   version: "1.0.0",
   statusLabel: "文档",
-  updated: "2026-12-29"
+  updated: "2027-01-02"
 };
 
 export const primaryNav = [

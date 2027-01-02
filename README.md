@@ -52,6 +52,7 @@ content/docs/
 │   └── tutorial-blackboard-tour.md                示例教程：黑板实验室——事实、规则与状态机守卫 AI
 └── 工程与参考
     ├── cli-diagnostics.md                         工具与诊断
+    ├── package-management.md                      离线包管理（vendor 依赖与 jadeer.lock.json）
     ├── runtime.md                                 编译器内部
     ├── native-runtime.md                          原生运行时
     ├── selfhost-compiler.md                       自举编译器
@@ -67,10 +68,11 @@ content/docs/
     ├── jadeer-pathfinding.md                      jadeer-pathfinding：寻路算法库
     ├── jadeer-navigation.md                       jadeer-navigation：导航与路径规划
     ├── jadeer-state-manager.md                    jadeer-state-manager：FSM、分层状态机与并行状态机
-    └── jadeer-blackboard.md                       jadeer-blackboard：类型化共享黑板
+    ├── jadeer-blackboard.md                       jadeer-blackboard：类型化共享黑板
+    └── jadeer-rag.md                              jadeer-rag：本地检索索引
 ```
 
-共 52 篇：入门 10 篇（总览、快速开始、项目结构与七篇教程）、语言指南 14 篇、示例 11 篇、工程与参考 17 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
+共 54 篇：入门 10 篇（总览、快速开始、项目结构与七篇教程）、语言指南 14 篇、示例 11 篇、工程与参考 19 篇。树中的顺序与各篇 front matter 的 `section` / `order` 一致。
 
 每篇文档顶部的 front matter 决定它属于哪个分组、如何排序：
 

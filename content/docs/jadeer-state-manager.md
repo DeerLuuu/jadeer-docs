@@ -2,7 +2,7 @@
 title: jadeer-state-manager：FSM、分层状态机与并行状态机
 description: 纯 Jadeer 的状态机库完整 API 参考：StateMachine（事件/条件转换、守卫、动作、钩子、优先级、全局转换）、HierarchicalStateMachine（嵌套状态、事件冒泡、LCA 进出、浅/深历史）、ParallelStateMachine（正交区域、广播/定向事件、all_in/any_in）与 Transition/StateMachineLike；含语义规则、安装、测试与边界。
 section: 工程与参考
-order: 16
+order: 17
 updated: 2026-12-29
 ---
 
@@ -18,7 +18,7 @@ updated: 2026-12-29
 
 不依赖 Godot、FFI、native 扩展、反射或第三方库；同步、确定性，全部核心是纯 Jadeer。
 
-- 本地目录：`S:\jadeer-libs\state-manager`
+- 本地目录：`<libs>\state-manager`
 - 可运行示例：`examples/jadeer_state_machine_tour/main.jde`（地牢之门 FSM / 冒险者 HFSM / 并行潜行）
 - 渐进式教程：[示例教程：状态机实验室——FSM、HFSM 与并行状态机](/docs/tutorial-state-machine-tour/)
 - 实际游戏用例：[遗迹寻宝 · Relic Rush](/docs/tutorial-godot-navigation-demo/) 用 `StateMachine` 驱动 READY / PLAYING / WIN / LOSE
@@ -31,7 +31,7 @@ updated: 2026-12-29
 ```powershell
 # 仓库根；<sema> 替换成你的 sema root
 New-Item -ItemType Directory -Force -Path <sema>\src | Out-Null
-Copy-Item S:\jadeer-libs\state-manager\src\*.jde <sema>\src\ -Force
+Copy-Item <libs>\state-manager\src\*.jde <sema>\src\ -Force
 ```
 
 ```jadeer
@@ -45,7 +45,7 @@ from src.parallel_state_machine import ParallelStateMachine
 ## 运行示例与测试
 
 ```powershell
-cd S:\jadeer-libs\state-manager
+cd <libs>\state-manager
 jadeer run main.jde --sema-root .
 jadeer run tests\state_manager_test.jde --sema-root .
 ```

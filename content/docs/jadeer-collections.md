@@ -2,7 +2,7 @@
 title: jadeer-collections：数据结构库
 description: 纯 Jadeer 实现的附加数据结构库：Queue、Deque、RingBuffer、PriorityQueue、IntPriorityQueue、LRUCache、Trie、Graph、SymbolGraph、BitSet、SparseSet、UnionFind 的用法、完整 API 与错误约定。
 section: 工程与参考
-order: 10
+order: 11
 updated: 2026-12-27
 ---
 

@@ -4,7 +4,7 @@ navTitle: 文档总览
 description: 从哪里开始阅读 Jadeer 文档，以及七篇项目驱动教程（六篇主线加一篇异步进阶）的入口。
 section: 入门
 order: 0
-updated: 2026-12-27
+updated: 2027-01-02
 ---
 
 这里是 Jadeer 的官方文档。Jadeer 是一门静态类型编程语言：源码编译为字节码，再由原生虚拟机执行。
@@ -35,6 +35,7 @@ updated: 2026-12-27
 | 查命令行选项 | [工具与诊断](/docs/cli-diagnostics/) |
 | 在 VS Code 中使用补全、跳转与诊断 | [VS Code 工具包与最小 LSP](/docs/vscode-lsp/) |
 | 安装或编写原生扩展、使用 jadeer.godot / jadeer-collections / jadeer-ecs | [扩展与可选库](/docs/extensions/) |
+| 给代码与文档建一个可模糊查询的本地索引 | [jadeer-rag：本地检索索引](/docs/jadeer-rag/) |
 | 跟着完整应用或扩展库教程动手做 | [示例](#示例) |
 
 ## 教程系列：从入门到完整项目
@@ -121,6 +122,7 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 适合想深入了解或参与开发的人。
 
 - [工具与诊断](/docs/cli-diagnostics/)——统一 `jadeer` 命令、结构化诊断 JSON、`jadeer-vm`/`jadeer-jbc` 参考，以及常见错误
+- [离线包管理](/docs/package-management/)——`jadeer deps`：vendored 依赖、`jadeer.lock.json` 与模块映射
 - [编译器内部](/docs/runtime/)——跟随一个程序走完编译的六个阶段
 - [原生运行时](/docs/native-runtime/)——垃圾回收、虚拟机与字节码格式
 - [自举编译器](/docs/selfhost-compiler/)——编译器如何编译它自己
@@ -136,6 +138,7 @@ Jadeer 用缩进划分代码块，每条语句占一行。程序从 `main` 函�
 - [jadeer-navigation：导航与路径规划](/docs/jadeer-navigation/)——GridNavigator、FlowField、WaypointNavigator、PathFollower；依赖 jadeer-pathfinding
 - [jadeer-state-manager：FSM、分层状态机与并行状态机](/docs/jadeer-state-manager/)——StateMachine、HierarchicalStateMachine、ParallelStateMachine、守卫/动作/条件、事件冒泡、浅/深历史与并行区域
 - [jadeer-blackboard：类型化共享黑板](/docs/jadeer-blackboard/)——String/int/float/bool/object 事实、Scope、精确/前缀/全量 watcher、上升沿规则、snapshot/restore 与状态机组合
+- [jadeer-rag：本地检索索引](/docs/jadeer-rag/)——扫描 Jadeer 项目、Markdown 与 JSON，建立 BM25 + 模糊 + RRF 索引；`index` / `incremental` / `search` / `serve`
 
 ## 文档约定
 

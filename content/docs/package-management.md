@@ -3,7 +3,7 @@ title: 离线包管理
 description: Jadeer 离线 vendored 包管理：vendor 目录布局、jadeer.json 包清单、sourceRoot 自动模块映射、jadeer.lock.json 与 jadeer deps 命令。
 section: 工程与参考
 order: 2
-updated: 2026-12-30
+updated: 2027-01-02
 ---
 
 Jadeer 当前提供 **纯本地、离线的源码包管理**：用户自行下载/解压依赖，依赖必须放在项目目录的 `vendor/` 中并随项目提交。包管理器不访问网络，不提供 registry、publish、search 或自动下载。
@@ -42,6 +42,8 @@ my-project/
   }
 }
 ```
+
+这个清单来自 `jadeer-rag`——一个用 `jadeer-collections` 的图结构做符号关系检索的项目，它自己的用法见 [jadeer-rag：本地检索索引](/docs/jadeer-rag/)。
 
 第一版只支持项目内 vendored 依赖：
 

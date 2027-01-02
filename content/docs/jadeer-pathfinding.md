@@ -2,13 +2,13 @@
 title: jadeer-pathfinding：寻路算法库
 description: 纯 Jadeer 的通用寻路算法库（jadeer-navigation 的底层依赖）：Grid 障碍与地形权重、Manhattan/Chebyshev/Octile/Zero 启发式、BFS/DFS/Dijkstra/A*/Weighted A*/Greedy/Bidirectional BFS、line-of-sight 与 string pulling、WeightedGraph Dijkstra、MinHeap；含完整 API、成本模型、运行测试与边界。
 section: 工程与参考
-order: 14
+order: 15
 updated: 2026-12-29
 ---
 
 `jadeer-pathfinding` 是纯 Jadeer 的通用寻路算法库，也是 [`jadeer-navigation`](/docs/jadeer-navigation/) 的依赖。它不包含 UI、路点管理或流场——只专注可复用的网格/加权图算法与路径后处理。
 
-- 本地目录：`S:\jadeer-libs\pathfinding`
+- 本地目录：`<libs>\pathfinding`
 - 内嵌副本：`jadeer-navigation/vendor/pathfinding/`
 - 可运行教程：[扩展教程：jadeer-pathfinding 算法与平滑](/docs/tutorial-pathfinding-tour/)
 - 独立仓库：`DeerLuuu/jadeer-pathfinding`

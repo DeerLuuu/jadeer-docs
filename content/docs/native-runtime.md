@@ -2,7 +2,7 @@
 title: 原生运行时
 description: runtime-native 的内部结构：垃圾回收、字节码虚拟机、内建函数、.jbc 文件格式，以及如何构建和测试。
 section: 工程与参考
-order: 3
+order: 4
 updated: 2026-12-27
 ---
 

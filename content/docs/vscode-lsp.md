@@ -2,7 +2,7 @@
 title: VS Code 巩具包与最小 LSP
 description: 在 VS Code 中使用 Jadeer 扩展：安装、默认启用的最小语言服务器（补全、hover、跳转、文档符号、折叠、来自 jadeer check 的诊断）、相关设置与已知限制。
 section: 工程与参考
-order: 7
+order: 8
 updated: 2026-12-26
 ---
 

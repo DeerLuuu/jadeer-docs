@@ -2,11 +2,11 @@
 title: jadeer-ecs：实体组件系统
 description: 纯 Jadeer 实现的 ECS 库：Entity generation、ComponentStore[T]、SparseSet 存储、Query、System 接口、ResourceStore[T] 与延迟销毁的完整 API 与使用约定。
 section: 工程与参考
-order: 11
+order: 12
 updated: 2026-12-28
 ---
 
-`jadeer-ecs` 是一个**纯 Jadeer** 编写的实体组件系统库：不依赖 Godot、FFI、原生扩展或反射，可在当前 Jadeer 原生 VM 上直接运行。本地目录 `S:\jadeer-libs\ecs`，发布仓库 `DeerLuuu/jadeer-ecs`；完整测试与设计说明见该仓库的 `README.md` 与 `docs/DESIGN.md`。
+`jadeer-ecs` 是一个**纯 Jadeer** 编写的实体组件系统库：不依赖 Godot、FFI、原生扩展或反射，可在当前 Jadeer 原生 VM 上直接运行。本地目录 `<libs>\ecs`，发布仓库 `DeerLuuu/jadeer-ecs`；完整测试与设计说明见该仓库的 `README.md` 与 `docs/DESIGN.md`。
 
 上手实操见 [示例教程：用 jadeer-ecs 与 jadeer.godot 写弹跳粒子池](/docs/tutorial-ecs/)，它用多文件渐进式搭出有窗口、有图像演示的 ECS 桌面应用。
 

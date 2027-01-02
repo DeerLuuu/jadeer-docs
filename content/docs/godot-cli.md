@@ -2,7 +2,7 @@
 title: jadeer godot CLI：项目初始化、诊断与信息
 description: jadeer-godot 扩展提供的 godot CLI 命令（CLI 0.1.0）：用 godot init 创建 720×480 的 Godot 4.8 项目夹具，用 godot doctor 诊断平台/manifest/adapter/LibGodot/工程，用 godot info 查看版本、pin、路径与 SHA-256，以及 help/--version、退出码、发现与信任边界。
 section: 工程与参考
-order: 13
+order: 14
 updated: 2026-12-28
 ---
 

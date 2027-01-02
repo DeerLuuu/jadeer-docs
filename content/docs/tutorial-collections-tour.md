@@ -14,14 +14,14 @@ updated: 2026-12-29
 
 ## 快速运行
 
-`jadeer-collections` 位于 `S:\jadeer-libs\collections`。在仓库根：
+`jadeer-collections` 位于 `<libs>\collections`。在仓库根：
 
 ```powershell
 $stage = 'build\jadeer-collections-tour-sema'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force -Path "$stage\src" | Out-Null
 Copy-Item examples\jadeer_collections_tour\main.jde "$stage\main.jde"
-Copy-Item S:\jadeer-libs\collections\src\* "$stage\src" -Recurse -Force
+Copy-Item <libs>\collections\src\* "$stage\src" -Recurse -Force
 .\build\Release\jadeer.exe run "$stage\main.jde" --sema-root $stage
 ```
 
@@ -31,7 +31,7 @@ Copy-Item S:\jadeer-libs\collections\src\* "$stage\src" -Recurse -Force
 COLLECTIONS_TOUR_PASS checks=10
 ```
 
-> 如果本地库路径不同，替换 `S:\jadeer-libs\collections`。  
+> 如果本地库路径不同，替换 `<libs>\collections`。
 > 该库是纯 Jadeer，不需要 `jadeer-godot` 或 Godot 窗口。
 
 ## 1. Queue[T]：FIFO 队列

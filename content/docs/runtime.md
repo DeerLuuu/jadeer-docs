@@ -2,7 +2,7 @@
 title: 编译器内部
 description: 跟随一个真实程序走完编译的每个阶段，看源码如何一步步变成字节码。
 section: 工程与参考
-order: 2
+order: 3
 updated: 2026-12-27
 ---
 

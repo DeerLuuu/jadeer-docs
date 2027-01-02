@@ -2,14 +2,14 @@
 title: jadeer-navigation：导航与路径规划
 description: 纯 Jadeer 的导航库，依赖 jadeer-pathfinding：GridNavigator（地形权重/策略/string pulling）、FlowField（群体共享积分场）、WaypointNavigator（命名路点网络）、PathFollower（连续移动），以及依赖嵌入方式、完整 API、测试与边界。
 section: 工程与参考
-order: 15
+order: 16
 updated: 2026-12-29
 ---
 
 `jadeer-navigation` 是建立在独立算法库 [`jadeer-pathfinding`](/docs/jadeer-pathfinding/) 之上的纯 Jadeer 导航库。它把常见寻路算法组合成**针对不同场景的导航方案**，不依赖 Godot、FFI、native 扩展或反射。
 
-- 本地目录：`S:\jadeer-libs\navigation`
-- 依赖：`S:\jadeer-libs\pathfinding`（内嵌于 `vendor/pathfinding/`）
+- 本地目录：`<libs>\navigation`
+- 依赖：`<libs>\pathfinding`（内嵌于 `vendor/pathfinding/`）
 - 可运行教程：[扩展教程：jadeer-navigation 四种导航方案](/docs/tutorial-navigation-tour/)
 - 真实窗口游戏教程：[示例教程：遗迹寻宝——用 jadeer-navigation 做一个小游戏](/docs/tutorial-godot-navigation-demo/)（渐进式 9 步，含限时寻宝玩法循环；导航只是其中一步）
 - 独立仓库：`DeerLuuu/jadeer-navigation`、`DeerLuuu/jadeer-pathfinding`
@@ -35,8 +35,8 @@ jadeer-navigation      方案：GridNavigator / FlowField / WaypointNavigator / 
 ```powershell
 # 在仓库根；<sema> 替换成你的 sema root
 New-Item -ItemType Directory -Force -Path <sema>\src,<sema>\vendor\pathfinding | Out-Null
-Copy-Item S:\jadeer-libs\navigation\src\* <sema>\src\ -Recurse -Force
-Copy-Item S:\jadeer-libs\navigation\vendor\pathfinding\* <sema>\vendor\pathfinding\ -Recurse -Force
+Copy-Item <libs>\navigation\src\* <sema>\src\ -Recurse -Force
+Copy-Item <libs>\navigation\vendor\pathfinding\* <sema>\vendor\pathfinding\ -Recurse -Force
 ```
 
 然后：
@@ -149,7 +149,7 @@ src/path_follower.jde    PathFollower
 ## 运行示例与测试
 
 ```powershell
-cd S:\jadeer-libs\navigation
+cd <libs>\navigation
 <repo>\build\Release\jadeer.exe run main.jde --sema-root .
 <repo>\build\Release\jadeer.exe run tests\navigation_test.jde --sema-root .
 ```
@@ -164,7 +164,7 @@ NAVIGATION_TESTS_PASS checks=51
 对应底层算法库：
 
 ```powershell
-cd S:\jadeer-libs\pathfinding
+cd <libs>\pathfinding
 <repo>\build\Release\jadeer.exe run main.jde --sema-root .
 <repo>\build\Release\jadeer.exe run tests\pathfinding_test.jde --sema-root .
 ```

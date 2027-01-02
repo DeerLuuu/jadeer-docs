@@ -176,7 +176,7 @@ ready --start--> playing --win--> win --retry--> ready
 任意状态 --reset--> ready
 ```
 
-`jadeer-state-manager` 是独立纯 Jadeer 库（`S:\jadeer-libs\state-manager`）；`run.ps1` / smoke / GIF 脚本会把它的 `src` 复制为 `vendor/state_manager/` 并把 `from src.` 改写成 `from vendor.state_manager.`，不需要 Godot 或 native 依赖。API 详见 [jadeer-state-manager](/docs/jadeer-state-manager/)、渐进教程见 [状态机实验室](/docs/tutorial-state-machine-tour/)。
+`jadeer-state-manager` 是独立纯 Jadeer 库（`<libs>\state-manager`）；`run.ps1` / smoke / GIF 脚本会把它的 `src` 复制为 `vendor/state_manager/` 并把 `from src.` 改写成 `from vendor.state_manager.`，不需要 Godot 或 native 依赖。API 详见 [jadeer-state-manager](/docs/jadeer-state-manager/)、渐进教程见 [状态机实验室](/docs/tutorial-state-machine-tour/)。
 
 侧边栏上方是 HUD，三个数字用 `LabelBindings.set_text` 实时更新：
 

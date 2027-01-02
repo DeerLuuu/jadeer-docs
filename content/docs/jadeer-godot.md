@@ -2,7 +2,7 @@
 title: jadeer.godot：接入 Godot
 description: 可选的 Jadeer × LibGodot 4.8 接入：安装 jadeer-godot 扩展与高层库 jadeer.godot，用句柄操作场景树、属性、方法调用与 Variant；窗口模式下用 ui_run、控件与信号、更多 UI 节点、Theme、Input System 与 UI transform/offset 搭建界面。
 section: 工程与参考
-order: 9
+order: 10
 updated: 2026-12-28
 ---
 
