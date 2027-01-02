@@ -301,7 +301,7 @@ demo 等待 `<demo-dir>/go.txt`；之后在 `on_process` 中发出保存/恢复�
 - 把「通知位置」变成可拖动的预览卡片
 - 用 `FileDialog` 选择设置保存位置
 - 新增主题切换页面（`SettingsTheme` 支持多套 palette）
-- 把 `CheckBox` 的图标换成自己的纹理（需要后续批次的图片加载）
+- 把 `CheckBox` 的图标换成自己的纹理（需要后续版本的图片加载）
 - 使用 `ui_on_tab_changed` 在切换 Tab 时自动保存/校验
 
 ---
